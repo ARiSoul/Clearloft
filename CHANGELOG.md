@@ -4,6 +4,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-01
+
 ### Fixed
 
 - **"Update and restart" closed the app without updating.** The download progress changed the screen from a background thread, which makes WinUI close the app. The update now downloads, applies and restarts. Copies of 0.1.0 and 0.1.1 cannot update themselves: install this version once with `Clearloft-win-Setup.exe`, over the old one.
@@ -57,6 +59,7 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/ARiSoul/Clearloft/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ARiSoul/Clearloft/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ARiSoul/Clearloft/releases/tag/v0.1.0
