@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
-using System.Globalization;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Clearloft.App.Services;
 using Clearloft.Core;
+using Clearloft.Localization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Clearloft.App.ViewModels;
 
@@ -12,24 +12,57 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IDiskScanner _scanner;
     private readonly IDriveService _driveService;
     private readonly IFolderPicker _folderPicker;
+    private readonly ISettingsStore _settings;
+    private readonly IShellService _shell;
+    private readonly int _startupLanguageIndex;
+    private string? _currentPath;
 
-    public MainViewModel(IDiskScanner scanner, IDriveService driveService, IFolderPicker folderPicker, CleanupViewModel cleanup)
+    public MainViewModel(
+        IDiskScanner scanner,
+        IDriveService driveService,
+        IFolderPicker folderPicker,
+        ISettingsStore settings,
+        IShellService shell,
+        CleanupViewModel cleanup,
+        OperationViewModel operation,
+        ItemActionsViewModel itemActions)
     {
         _scanner = scanner;
         _driveService = driveService;
         _folderPicker = folderPicker;
+        _settings = settings;
+        _shell = shell;
         Cleanup = cleanup;
-        Title = "Escolhe um disco";
-        Status = "Clica num disco à esquerda para ver onde está o espaço ocupado.";
+        Operation = operation;
+        ItemActions = itemActions;
+        Operation.Completed += OnOperationCompleted;
+
+        Title = Loc.Get("Main_ChooseDrive");
+        Status = Loc.Get("Main_Hint");
+
+        string? language = settings.Load().Language;
+        _startupLanguageIndex = Math.Max(0, Languages.ToList().FindIndex(o => o.Code == language));
+        SelectedLanguageIndex = _startupLanguageIndex;
     }
 
     public CleanupViewModel Cleanup { get; }
+
+    /// <summary>The running file operation (cleanup or item action) and its result.</summary>
+    public OperationViewModel Operation { get; }
+
+    public ItemActionsViewModel ItemActions { get; }
+
+    public bool IsElevated => _shell.IsElevated;
+
+    public bool CanRestartAsAdministrator => !_shell.IsElevated;
 
     public ObservableCollection<DriveItemViewModel> Drives { get; } = [];
 
     public ObservableCollection<TreeRowViewModel> Rows { get; } = [];
 
     public ObservableCollection<LargestFileViewModel> LargestFiles { get; } = [];
+
+    public IReadOnlyList<LanguageOption> Languages { get; } = AppLanguages.Options();
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -40,6 +73,32 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ScanFolderCommand))]
     public partial bool IsScanning { get; set; }
+
+    [ObservableProperty]
+    public partial int SelectedLanguageIndex { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsRestartNeeded { get; set; }
+
+    partial void OnSelectedLanguageIndexChanged(int value)
+    {
+        if (value < 0 || value >= Languages.Count)
+        {
+            return;
+        }
+
+        _settings.Save(_settings.Load() with { Language = Languages[value].Code });
+        IsRestartNeeded = value != _startupLanguageIndex;
+    }
+
+    [RelayCommand]
+    private void Restart() => _shell.RestartApp(ScanArguments());
+
+    /// <summary>Restarts as administrator, and scans the current folder again there.</summary>
+    [RelayCommand]
+    private void RestartAsAdministrator() => _shell.RestartAsAdministrator(ScanArguments());
+
+    private string[] ScanArguments() => _currentPath is null ? [] : [App.ScanArgument, _currentPath];
 
     public void LoadDrives()
     {
@@ -59,14 +118,16 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         IsScanning = true;
+        _currentPath = path;
         Rows.Clear();
         LargestFiles.Clear();
         Cleanup.Reset();
         Title = path;
-        Status = "A preparar a análise…";
+        Status = Loc.Get("Main_Preparing");
 
         // Progress<T> runs the callback on the UI thread, because it is created here.
-        var progress = new Progress<ScanProgress>(p => Status = FormatProgress(p));
+        var progress = new Progress<ScanProgress>(p => Status = Loc.Format(
+            "Main_Progress", p.Files, p.Directories, ByteSize.Format(p.AllocatedBytes), p.Elapsed));
 
         try
         {
@@ -76,15 +137,16 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            Status = "Análise cancelada.";
+            Status = Loc.Get("Main_Cancelled");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Status = $"Não foi possível analisar: {ex.Message}";
+            Status = Loc.Format("Main_Failed", ex.Message);
         }
         finally
         {
             IsScanning = false;
+            LoadDrives(); // Free space changes after a cleanup.
         }
     }
 
@@ -100,6 +162,15 @@ public sealed partial class MainViewModel : ObservableObject
 
     private bool CanScanFolder() => !IsScanning;
 
+    /// <summary>After files were removed, scan the same folder again so every total is right.</summary>
+    private async void OnOperationCompleted(object? sender, EventArgs e)
+    {
+        if (_currentPath is not null && ScanCommand.CanExecute(_currentPath))
+        {
+            await ScanCommand.ExecuteAsync(_currentPath);
+        }
+    }
+
     private void ShowResult(ScanResult result)
     {
         DirectoryNode root = result.Root;
@@ -108,13 +179,12 @@ public sealed partial class MainViewModel : ObservableObject
 
         foreach (LargestFile file in result.LargestFiles)
         {
-            LargestFiles.Add(new LargestFileViewModel(file));
+            LargestFiles.Add(new LargestFileViewModel(file, ItemActions));
         }
 
         ScanStatistics stats = result.Statistics;
-        string status = string.Format(
-            CultureInfo.CurrentCulture,
-            "{0} em disco · {1:N0} ficheiros · {2:N0} pastas · concluído em {3:0.0} s",
+        string status = Loc.Format(
+            "Main_Done",
             ByteSize.Format(root.TotalAllocatedBytes),
             stats.Files,
             stats.Directories,
@@ -123,7 +193,7 @@ public sealed partial class MainViewModel : ObservableObject
         long unreadable = stats.AccessDeniedDirectories + stats.OtherErrorDirectories;
         if (unreadable > 0)
         {
-            status += string.Format(CultureInfo.CurrentCulture, " · {0:N0} pastas sem acesso", unreadable);
+            status += " · " + Loc.Format("Main_DoneUnreadable", unreadable);
         }
 
         Status = status;
@@ -159,12 +229,12 @@ public sealed partial class MainViewModel : ObservableObject
         var rows = new List<TreeRowViewModel>(node.Children.Count + 1);
         foreach (DirectoryNode child in node.Children)
         {
-            rows.Add(TreeRowViewModel.ForFolder(child, depth, node.TotalAllocatedBytes, ToggleRow));
+            rows.Add(TreeRowViewModel.ForFolder(child, depth, node.TotalAllocatedBytes, ToggleRow, ItemActions));
         }
 
         if (node.OwnFileCount > 0)
         {
-            rows.Add(TreeRowViewModel.ForFiles(node, depth, ToggleRow));
+            rows.Add(TreeRowViewModel.ForFiles(node, depth, ToggleRow, ItemActions));
         }
 
         rows.Sort(static (a, b) => b.AllocatedBytes.CompareTo(a.AllocatedBytes));
@@ -174,12 +244,4 @@ public sealed partial class MainViewModel : ObservableObject
             Rows.Insert(index++, row);
         }
     }
-
-    private static string FormatProgress(ScanProgress p) => string.Format(
-        CultureInfo.CurrentCulture,
-        "A analisar… {0:N0} ficheiros · {1:N0} pastas · {2} · {3:mm\\:ss}",
-        p.Files,
-        p.Directories,
-        ByteSize.Format(p.AllocatedBytes),
-        p.Elapsed);
 }

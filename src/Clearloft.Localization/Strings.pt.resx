@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="App_Drives" xml:space="preserve">
+    <value>Discos</value>
+  </data>
+  <data name="App_ScanFolder" xml:space="preserve">
+    <value>Analisar pasta…</value>
+  </data>
+  <data name="App_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="App_Language" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="App_LanguageSystem" xml:space="preserve">
+    <value>Automático (sistema)</value>
+  </data>
+  <data name="App_RestartToApply" xml:space="preserve">
+    <value>Reinicia o Clearloft para mudar o idioma.</value>
+  </data>
+  <data name="App_RestartNow" xml:space="preserve">
+    <value>Reiniciar agora</value>
+  </data>
+  <data name="Tab_Folders" xml:space="preserve">
+    <value>Pastas</value>
+  </data>
+  <data name="Tab_LargestFiles" xml:space="preserve">
+    <value>Maiores ficheiros</value>
+  </data>
+  <data name="Tab_Cleanup" xml:space="preserve">
+    <value>Limpeza</value>
+  </data>
+  <data name="Col_Name" xml:space="preserve">
+    <value>Nome</value>
+  </data>
+  <data name="Col_PercentOfParent" xml:space="preserve">
+    <value>% da pasta acima</value>
+  </data>
+  <data name="Col_OnDisk" xml:space="preserve">
+    <value>Em disco</value>
+  </data>
+  <data name="Col_Size" xml:space="preserve">
+    <value>Tamanho</value>
+  </data>
+  <data name="Col_Files" xml:space="preserve">
+    <value>Ficheiros</value>
+  </data>
+  <data name="Col_File" xml:space="preserve">
+    <value>Ficheiro</value>
+  </data>
+  <data name="Col_Modified" xml:space="preserve">
+    <value>Modificado</value>
+  </data>
+  <data name="Main_ChooseDrive" xml:space="preserve">
+    <value>Escolhe um disco</value>
+  </data>
+  <data name="Main_Hint" xml:space="preserve">
+    <value>Clica num disco à esquerda para ver onde está o espaço ocupado.</value>
+  </data>
+  <data name="Main_Preparing" xml:space="preserve">
+    <value>A preparar a análise…</value>
+  </data>
+  <data name="Main_Progress" xml:space="preserve">
+    <value>A analisar… {0:N0} ficheiros · {1:N0} pastas · {2} · {3:mm\:ss}</value>
+  </data>
+  <data name="Main_Cancelled" xml:space="preserve">
+    <value>Análise cancelada.</value>
+  </data>
+  <data name="Main_Failed" xml:space="preserve">
+    <value>Não foi possível analisar: {0}</value>
+  </data>
+  <data name="Main_Done" xml:space="preserve">
+    <value>{0} em disco · {1:N0} ficheiros · {2:N0} pastas · concluído em {3:0.0} s</value>
+  </data>
+  <data name="Main_DoneUnreadable" xml:space="preserve">
+    <value>{0:N0} pastas sem acesso</value>
+  </data>
+  <data name="Drive_LocalDisk" xml:space="preserve">
+    <value>Disco local</value>
+  </data>
+  <data name="Drive_Subtitle" xml:space="preserve">
+    <value>{0} livres de {1} · {2}</value>
+  </data>
+  <data name="Row_Files" xml:space="preserve">
+    <value>[{0:N0} ficheiros]</value>
+  </data>
+  <data name="Row_AccessDenied" xml:space="preserve">
+    <value>{0}  (sem acesso)</value>
+  </data>
+  <data name="Row_ReadError" xml:space="preserve">
+    <value>{0}  (erro de leitura)</value>
+  </data>
+  <data name="Risk_Safe" xml:space="preserve">
+    <value>Seguro</value>
+  </data>
+  <data name="Risk_Review" xml:space="preserve">
+    <value>Rever</value>
+  </data>
+  <data name="Risk_Protected" xml:space="preserve">
+    <value>Não apagar</value>
+  </data>
+  <data name="Cleanup_Idle" xml:space="preserve">
+    <value>Analisa um disco para ver as pastas que podes limpar.</value>
+  </data>
+  <data name="Cleanup_Searching" xml:space="preserve">
+    <value>A procurar pastas que podes limpar…</value>
+  </data>
+  <data name="Cleanup_NoneFound" xml:space="preserve">
+    <value>Não encontrei pastas conhecidas para limpar nesta análise.</value>
+  </data>
+  <data name="Cleanup_Summary" xml:space="preserve">
+    <value>Podes libertar cerca de {0} com segurança. Revê os outros grupos antes de agir.</value>
+  </data>
+  <data name="Cleanup_RulesError" xml:space="preserve">
+    <value>Não foi possível ler as regras de limpeza: {0}</value>
+  </data>
+  <data name="Cleanup_NothingSelected" xml:space="preserve">
+    <value>Nada selecionado</value>
+  </data>
+  <data name="Cleanup_Selected" xml:space="preserve">
+    <value>{0:N0} pasta(s) selecionada(s) · {1}</value>
+  </data>
+  <data name="Cleanup_RecycleBinInfo" xml:space="preserve">
+    <value>Reciclagem: {0} em {1:N0} itens. Este espaço só fica livre quando a esvaziares.</value>
+  </data>
+  <data name="Cleanup_RecycleBinEmpty" xml:space="preserve">
+    <value>A Reciclagem está vazia.</value>
+  </data>
+  <data name="Cleanup_EmptyRecycleBin" xml:space="preserve">
+    <value>Esvaziar a Reciclagem</value>
+  </data>
+  <data name="Cleanup_SelectSafe" xml:space="preserve">
+    <value>Selecionar os seguros</value>
+  </data>
+  <data name="Cleanup_ClearSelection" xml:space="preserve">
+    <value>Limpar seleção</value>
+  </data>
+  <data name="Cleanup_Recycle" xml:space="preserve">
+    <value>Enviar para a Reciclagem</value>
+  </data>
+  <data name="Cleanup_Delete" xml:space="preserve">
+    <value>Eliminar definitivamente</value>
+  </data>
+  <data name="Cleanup_Open" xml:space="preserve">
+    <value>Abrir</value>
+  </data>
+  <data name="Cleanup_OneFolder" xml:space="preserve">
+    <value>1 pasta</value>
+  </data>
+  <data name="Cleanup_Folders" xml:space="preserve">
+    <value>{0:N0} pastas</value>
+  </data>
+  <data name="Confirm_RecycleTitle" xml:space="preserve">
+    <value>Enviar para a Reciclagem?</value>
+  </data>
+  <data name="Confirm_RecycleMessage" xml:space="preserve">
+    <value>Vais enviar {0:N0} pasta(s), com {1}, para a Reciclagem.
+
+Fecha antes os browsers e as ferramentas de desenvolvimento. Os ficheiros em uso ficam onde estão.
+
+As pastas com muitos ficheiros demoram a reciclar, e o espaço só fica livre quando esvaziares a Reciclagem. Para caches, eliminar definitivamente é muito mais rápido.</value>
+  </data>
+  <data name="Confirm_DeleteTitle" xml:space="preserve">
+    <value>Eliminar definitivamente?</value>
+  </data>
+  <data name="Confirm_DeleteMessage" xml:space="preserve">
+    <value>Vais eliminar definitivamente {0:N0} pasta(s), com {1}. Não vão para a Reciclagem.
+
+Fecha antes os browsers e as ferramentas de desenvolvimento. Os ficheiros em uso ficam onde estão.</value>
+  </data>
+  <data name="Confirm_DeleteCheck" xml:space="preserve">
+    <value>Percebo que isto não pode ser desfeito.</value>
+  </data>
+  <data name="Op_Preparing" xml:space="preserve">
+    <value>A preparar…</value>
+  </data>
+  <data name="Op_Recycling" xml:space="preserve">
+    <value>A enviar para a Reciclagem… {0:N0} de {1:N0} itens</value>
+  </data>
+  <data name="Op_Deleting" xml:space="preserve">
+    <value>A eliminar… {0:N0} de {1:N0} itens · {2:N0} ficheiros · {3} libertados</value>
+  </data>
+  <data name="Op_RecycleDone" xml:space="preserve">
+    <value>Enviei {0:N0} item(ns) para a Reciclagem. Esvazia-a para libertar o espaço.</value>
+  </data>
+  <data name="Op_DeleteDone" xml:space="preserve">
+    <value>Eliminei {0:N0} ficheiros e libertei {1}.</value>
+  </data>
+  <data name="Op_Failures" xml:space="preserve">
+    <value>{0:N0} item(ns) ficaram, porque estão em uso ou sem acesso.</value>
+  </data>
+  <data name="Op_Rejected" xml:space="preserve">
+    <value>Ignorei {0:N0} caminho(s) protegido(s).</value>
+  </data>
+  <data name="Op_Cancelled" xml:space="preserve">
+    <value>Cancelado. Parte da seleção pode já ter sido removida.</value>
+  </data>
+  <data name="App_Administrator" xml:space="preserve">
+    <value>Administrador</value>
+  </data>
+  <data name="App_RestartAsAdmin" xml:space="preserve">
+    <value>Reiniciar como administrador</value>
+  </data>
+  <data name="App_RestartAsAdminHint" xml:space="preserve">
+    <value>Lê as pastas protegidas e permite remover ficheiros que precisam de administrador.</value>
+  </data>
+  <data name="Item_ShowInExplorer" xml:space="preserve">
+    <value>Mostrar no Explorador de Ficheiros</value>
+  </data>
+  <data name="Item_CopyPath" xml:space="preserve">
+    <value>Copiar caminho</value>
+  </data>
+  <data name="Item_DeleteEllipsis" xml:space="preserve">
+    <value>Eliminar definitivamente…</value>
+  </data>
+  <data name="Item_More" xml:space="preserve">
+    <value>Mais ações</value>
+  </data>
+  <data name="Confirm_ItemRecycleMessage" xml:space="preserve">
+    <value>Enviar "{0}" ({1}) para a Reciclagem?
+
+O espaço só fica livre quando esvaziares a Reciclagem.</value>
+  </data>
+  <data name="Confirm_ItemDeleteMessage" xml:space="preserve">
+    <value>Eliminar "{0}" ({1}) definitivamente? Não vai para a Reciclagem.</value>
+  </data>
+  <data name="Confirm_InstalledProgramWarning" xml:space="preserve">
+    <value>Este item pertence a um programa instalado. Removê-lo pode deixar o programa partido. Para remover um programa inteiro, desinstala-o em Definições &gt; Aplicações.</value>
+  </data>
+  <data name="Op_NeedsAdmin" xml:space="preserve">
+    <value>Alguns itens podem precisar de administrador.</value>
+  </data>
+</root>

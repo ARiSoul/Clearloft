@@ -2,6 +2,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Clearloft.Core;
+using Clearloft.Localization;
 
 namespace Clearloft.App.ViewModels;
 
@@ -23,9 +24,11 @@ public sealed partial class TreeRowViewModel : ObservableObject
         bool isFilesRow,
         int depth,
         long parentAllocatedBytes,
-        Action<TreeRowViewModel> toggle)
+        Action<TreeRowViewModel> toggle,
+        ItemActionsViewModel actions)
     {
         Node = owner;
+        Actions = actions;
         IsFilesRow = isFilesRow;
         Depth = depth;
         _toggle = toggle;
@@ -35,11 +38,11 @@ public sealed partial class TreeRowViewModel : ObservableObject
         long files = isFilesRow ? owner.OwnFileCount : owner.TotalFileCount;
 
         Name = isFilesRow
-            ? string.Format(CultureInfo.CurrentCulture, "[{0:N0} ficheiros]", owner.OwnFileCount)
+            ? Loc.Format("Row_Files", owner.OwnFileCount)
             : owner.ReadError switch
             {
-                DirectoryReadError.AccessDenied => $"{owner.Name}  (sem acesso)",
-                DirectoryReadError.Other => $"{owner.Name}  (erro de leitura)",
+                DirectoryReadError.AccessDenied => Loc.Format("Row_AccessDenied", owner.Name),
+                DirectoryReadError.Other => Loc.Format("Row_ReadError", owner.Name),
                 _ => owner.Name,
             };
 
@@ -50,7 +53,18 @@ public sealed partial class TreeRowViewModel : ObservableObject
         FilesText = files.ToString("N0", CultureInfo.CurrentCulture);
         CanExpand = !isFilesRow && owner.Children.Count > 0;
         IconGlyph = isFilesRow ? FilesGlyph : FolderGlyph;
+
+        // A files row stands for the files of its folder: it can show the folder, not remove it.
+        Item = new ItemReference(owner.GetFullPath(), AllocatedBytes);
+        CanRemove = !isFilesRow && actions.CanRemove(Item.Path);
     }
+
+    public ItemActionsViewModel Actions { get; }
+
+    /// <summary>The folder this row stands for, for the actions menu.</summary>
+    public ItemReference Item { get; }
+
+    public bool CanRemove { get; }
 
     /// <summary>The folder of this row. For a files row, the folder that holds those files.</summary>
     public DirectoryNode Node { get; }
@@ -83,11 +97,11 @@ public sealed partial class TreeRowViewModel : ObservableObject
 
     public string ChevronGlyph => IsExpanded ? ChevronDownGlyph : ChevronRightGlyph;
 
-    public static TreeRowViewModel ForFolder(DirectoryNode node, int depth, long parentAllocatedBytes, Action<TreeRowViewModel> toggle) =>
-        new(node, isFilesRow: false, depth, parentAllocatedBytes, toggle);
+    public static TreeRowViewModel ForFolder(DirectoryNode node, int depth, long parentAllocatedBytes, Action<TreeRowViewModel> toggle, ItemActionsViewModel actions) =>
+        new(node, isFilesRow: false, depth, parentAllocatedBytes, toggle, actions);
 
-    public static TreeRowViewModel ForFiles(DirectoryNode owner, int depth, Action<TreeRowViewModel> toggle) =>
-        new(owner, isFilesRow: true, depth, owner.TotalAllocatedBytes, toggle);
+    public static TreeRowViewModel ForFiles(DirectoryNode owner, int depth, Action<TreeRowViewModel> toggle, ItemActionsViewModel actions) =>
+        new(owner, isFilesRow: true, depth, owner.TotalAllocatedBytes, toggle, actions);
 
     [RelayCommand]
     private void Toggle() => _toggle(this);

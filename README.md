@@ -33,11 +33,16 @@
   | **Review** | Often safe, but look first | Downloads, global NuGet packages, Gradle caches, `Windows.old`, Docker data |
   | **Protected** | Never delete by hand: Clearloft explains the right tool | `WinSxS`, `C:\Windows\Installer`, `Program Files`, `System32` |
 
+- **Two ways to clean.** Move the selection to the **Recycle Bin**, or **delete it permanently** to free the space at once. Permanent deletion asks you to tick "I understand that this cannot be undone" first.
 - **Safe by design.**
   - Clearloft never deletes anything on its own. You choose each folder.
-  - It sends folders to the **Recycle Bin**, and Windows warns you if an item is too large to recycle.
+  - Each item is removed on its own. A file in use is skipped, never blocks the rest, and is reported at the end.
+  - You see the progress and can cancel at any time.
+  - A last safety check refuses drive roots, Windows, Program Files and your main user folders, whatever the rules say.
   - Protected folders cannot be selected at all.
-  - It never follows junctions or symbolic links, and never opens files, so OneDrive placeholders are not downloaded.
+  - It never follows junctions or symbolic links, and never opens files during a scan, so OneDrive placeholders are not downloaded.
+  - After a cleanup, Clearloft scans the folder again, so every total stays right.
+- **English, Spanish and Portuguese.** Follows the Windows display language, or the language you choose in the app.
 - **Modern UI.** Windows 11 look with Mica, light and dark themes.
 
 ## Requirements
@@ -54,6 +59,15 @@ dotnet build Clearloft.slnx
 dotnet run --project src/Clearloft.App
 ```
 
+Or use the launcher script, which builds only what changed and starts the app:
+
+```powershell
+.\run.ps1                 # build (Release) and start
+.\run.ps1 -NoBuild        # start the last build
+.\run.ps1 -Admin          # start as administrator
+.\run.ps1 -Scan C:\       # start and scan a folder
+```
+
 Run the tests:
 
 ```powershell
@@ -65,16 +79,30 @@ dotnet test --solution Clearloft.slnx
 
 ## How to use
 
-1. Click a drive on the left, or choose **Analisar pasta…** to scan one folder.
-2. Open the **Pastas** tab to explore the folder tree. Click a chevron, or double-click a row, to expand it.
-3. Open **Maiores ficheiros** to see the largest files.
-4. Open **Limpeza** to see the cleanup suggestions. Select folders, then choose **Enviar para a Reciclagem**.
-5. Empty the Recycle Bin to free the space.
+1. Click a drive on the left, or choose **Scan folder…** to scan one folder.
+2. Open the **Folders** tab to explore the folder tree. Click a chevron, or double-click a row, to expand it.
+3. Open **Largest files** to see the largest files.
+4. Right-click any folder or file, or click its **⋯** button, to show it in File Explorer, copy its path, move it to the Recycle Bin or delete it permanently.
+5. Open **Cleanup** to see the suggestions. Select folders, or choose **Select safe items**.
+6. Choose **Delete permanently** to free the space at once, or **Move to Recycle Bin** to keep a way back.
+
+Items you pick by hand may be inside Program Files: Clearloft warns you that the program can stop working. Windows itself, drive roots and your main user folders can never be removed. If an item needs administrator rights, choose **Restart as administrator**: Clearloft opens again on the same folder.
+
+If Clearloft crashes, it writes a report to `%LOCALAPPDATA%\Clearloft\logs`.
+
+> [!TIP]
+> Caches such as `node_modules` hold many thousands of small files. Moving them to the Recycle Bin is slow, and the space stays used until you empty it. Delete them permanently instead: their owners create them again.
 
 > [!IMPORTANT]
-> Without administrator rights, some system folders show as *sem acesso* (no access), and their size is not counted.
+> Without administrator rights, some system folders show as *no access*, and their size is not counted.
 
-The user interface is currently in European Portuguese.
+## Languages
+
+Clearloft is available in English, Spanish and Portuguese. By default it follows the Windows display language, and uses English for any other language. To change it, pick a language under **Language** at the bottom left, then restart the app. The choice is saved in `%LOCALAPPDATA%\Clearloft\settings.json`.
+
+- Interface texts: `src/Clearloft.Localization/Strings.resx` (English) and `Strings.<culture>.resx`.
+- Cleanup rule texts: the `name`, `description` and `advice` fields in `rules.json`, as `{ "en": "…", "es": "…", "pt": "…" }`.
+- A test checks that every text exists in every language, with the same placeholders.
 
 ## Architecture
 
@@ -83,14 +111,15 @@ Clearloft.slnx
 ├─ src/
 │  ├─ Clearloft.Core       Domain model (folder tree, scan results) and interfaces. No dependencies.
 │  ├─ Clearloft.Scanning   Win32 scanner and drive list.
-│  ├─ Clearloft.Cleanup    Rule catalog, analyzer and Recycle Bin service.
+│  ├─ Clearloft.Cleanup    Rule catalog, analyzer, safety planner, Recycle Bin and permanent deletion.
+│  ├─ Clearloft.Localization  Interface texts (English, Spanish, Portuguese) and language selection.
 │  └─ Clearloft.App        WinUI 3 app: views, view models (MVVM), composition root.
 ├─ tests/
 │  └─ Clearloft.Tests      xUnit v3 tests on real temporary folders and fake trees.
 └─ assets/icon/            Icon sources (SVG) and the script that builds the .ico.
 ```
 
-- Dependencies point inward: `App → Cleanup, Scanning → Core`.
+- Dependencies point inward: `App → Cleanup, Scanning, Localization → Core`.
 - The scanner runs on background threads, reports progress through `IProgress<T>`, and stops with a `CancellationToken`.
 - Each folder node is written only by the worker that reads it, so the tree needs no locks.
 - The view models do not reference XAML types. Dependency injection wires everything in `App.xaml.cs`.
@@ -102,8 +131,8 @@ The rules live in [`src/Clearloft.Cleanup/rules.json`](src/Clearloft.Cleanup/rul
 ```jsonc
 {
   "id": "node-modules",
-  "name": "Dependências de projetos Node.js (node_modules)",
-  "description": "Pacotes instalados por projeto. O comando npm install volta a criá-los.",
+  "name": { "en": "Node.js project dependencies", "es": "Dependencias de proyectos Node.js", "pt": "Dependências de projetos Node.js" },
+  "description": "Packages installed per project. npm install creates them again.",  // a plain string works too
   "risk": "Safe",                       // Safe | Review | Protected
   "action": "RecycleFolder",            // RecycleContents | RecycleFolder | Manual
   "folderNames": [ "node_modules" ],    // or "paths": [ "%LOCALAPPDATA%\\npm-cache" ]
@@ -122,7 +151,8 @@ The rules live in [`src/Clearloft.Cleanup/rules.json`](src/Clearloft.Cleanup/rul
 - [ ] "Restart as administrator" for complete scans
 - [ ] Treemap view
 - [ ] Installer and automatic updates with [Velopack](https://velopack.io)
-- [ ] English UI and localization
+- [x] English, Spanish and Portuguese UI
+- [x] Permanent deletion, with progress and cancel
 - [ ] Rule for old, unused large files
 
 ## Contributing

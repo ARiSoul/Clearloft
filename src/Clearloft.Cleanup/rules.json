@@ -5,7 +5,8 @@
   // paths:  environment variables are expanded; a "*" segment matches any one folder.
   // folderNames: found anywhere, except under folderRulesExcludeUnder, and only when
   //              requiresAll / requiresAny file patterns exist next to the folder.
-  "version": 1,
+  // name, description, advice: a plain string, or { "en": "...", "es": "...", "pt": "..." }.
+  "version": 2,
 
   "folderRulesExcludeUnder": [
     "%WINDIR%",
@@ -21,34 +22,74 @@
     // ---------- Safe: caches and temporary files ----------
     {
       "id": "user-temp",
-      "name": "Ficheiros temporários do utilizador",
-      "description": "Ficheiros que as aplicações criam para uso temporário. O Windows e as aplicações recriam o que precisarem.",
+      "name": {
+        "en": "Your temporary files",
+        "es": "Archivos temporales del usuario",
+        "pt": "Ficheiros temporários do utilizador"
+      },
+      "description": {
+        "en": "Files that apps create for short-term use. Windows and the apps create again what they need.",
+        "es": "Archivos que las aplicaciones crean para uso temporal. Windows y las aplicaciones vuelven a crear lo que necesiten.",
+        "pt": "Ficheiros que as aplicações criam para uso temporário. O Windows e as aplicações recriam o que precisarem."
+      },
       "risk": "Safe",
       "action": "RecycleContents",
       "paths": [ "%TEMP%" ],
-      "advice": "Os ficheiros em uso ficam onde estão. Fecha as aplicações abertas para libertar mais."
+      "advice": {
+        "en": "Files in use stay where they are. Close open apps to free more.",
+        "es": "Los archivos en uso se quedan donde están. Cierra las aplicaciones abiertas para liberar más.",
+        "pt": "Os ficheiros em uso ficam onde estão. Fecha as aplicações abertas para libertar mais."
+      }
     },
     {
       "id": "windows-temp",
-      "name": "Ficheiros temporários do Windows",
-      "description": "Ficheiros temporários do sistema e dos instaladores.",
+      "name": {
+        "en": "Windows temporary files",
+        "es": "Archivos temporales de Windows",
+        "pt": "Ficheiros temporários do Windows"
+      },
+      "description": {
+        "en": "Temporary files of the system and of installers.",
+        "es": "Archivos temporales del sistema y de los instaladores.",
+        "pt": "Ficheiros temporários do sistema e dos instaladores."
+      },
       "risk": "Safe",
       "action": "RecycleContents",
       "paths": [ "%WINDIR%\\Temp" ],
-      "advice": "Precisa de administrador para ler e limpar a maior parte destes ficheiros."
+      "advice": {
+        "en": "You need administrator rights to read and clean most of these files.",
+        "es": "Necesitas permisos de administrador para leer y limpiar la mayoría de estos archivos.",
+        "pt": "Precisa de administrador para ler e limpar a maior parte destes ficheiros."
+      }
     },
     {
       "id": "crash-dumps",
-      "name": "Despejos de falhas (crash dumps)",
-      "description": "Cópias da memória de aplicações que falharam. Só servem para diagnóstico.",
+      "name": {
+        "en": "Crash dumps",
+        "es": "Volcados de bloqueo (crash dumps)",
+        "pt": "Despejos de falhas (crash dumps)"
+      },
+      "description": {
+        "en": "Memory copies of apps that crashed. Only useful for diagnosis.",
+        "es": "Copias de la memoria de aplicaciones que fallaron. Solo sirven para diagnóstico.",
+        "pt": "Cópias da memória de aplicações que falharam. Só servem para diagnóstico."
+      },
       "risk": "Safe",
       "action": "RecycleContents",
       "paths": [ "%LOCALAPPDATA%\\CrashDumps" ]
     },
     {
       "id": "error-reports",
-      "name": "Relatórios de erros do Windows",
-      "description": "Relatórios de falhas já enviados ou em fila para a Microsoft.",
+      "name": {
+        "en": "Windows error reports",
+        "es": "Informes de errores de Windows",
+        "pt": "Relatórios de erros do Windows"
+      },
+      "description": {
+        "en": "Crash reports already sent to Microsoft, or waiting to be sent.",
+        "es": "Informes de fallos ya enviados a Microsoft o en cola.",
+        "pt": "Relatórios de falhas já enviados ou em fila para a Microsoft."
+      },
       "risk": "Safe",
       "action": "RecycleContents",
       "paths": [
@@ -59,8 +100,16 @@
     },
     {
       "id": "browser-cache",
-      "name": "Cache dos browsers",
-      "description": "Cópias locais de páginas, imagens e scripts. O browser volta a descarregar o que precisar.",
+      "name": {
+        "en": "Browser caches",
+        "es": "Caché de los navegadores",
+        "pt": "Cache dos browsers"
+      },
+      "description": {
+        "en": "Local copies of pages, images and scripts. The browser downloads again what it needs.",
+        "es": "Copias locales de páginas, imágenes y scripts. El navegador vuelve a descargar lo que necesite.",
+        "pt": "Cópias locais de páginas, imagens e scripts. O browser volta a descarregar o que precisar."
+      },
       "risk": "Safe",
       "action": "RecycleContents",
       "paths": [
@@ -75,12 +124,24 @@
         "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\GPUCache",
         "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2"
       ],
-      "advice": "Fecha os browsers antes de limpar."
+      "advice": {
+        "en": "Close your browsers before you clean.",
+        "es": "Cierra los navegadores antes de limpiar.",
+        "pt": "Fecha os browsers antes de limpar."
+      }
     },
     {
       "id": "package-caches",
-      "name": "Caches de gestores de pacotes",
-      "description": "Pacotes descarregados pelo npm, pip, Yarn e pela cache HTTP do NuGet. São descarregados de novo quando forem precisos.",
+      "name": {
+        "en": "Package manager caches",
+        "es": "Cachés de gestores de paquetes",
+        "pt": "Caches de gestores de pacotes"
+      },
+      "description": {
+        "en": "Packages downloaded by npm, pip, Yarn and the NuGet HTTP cache. They download again when needed.",
+        "es": "Paquetes descargados por npm, pip, Yarn y la caché HTTP de NuGet. Se vuelven a descargar cuando hagan falta.",
+        "pt": "Pacotes descarregados pelo npm, pip, Yarn e pela cache HTTP do NuGet. São descarregados de novo quando forem precisos."
+      },
       "risk": "Safe",
       "action": "RecycleContents",
       "paths": [
@@ -95,8 +156,16 @@
     // ---------- Safe: build output of your own projects ----------
     {
       "id": "node-modules",
-      "name": "Dependências de projetos Node.js (node_modules)",
-      "description": "Pacotes instalados por projeto. O comando npm install (ou equivalente) volta a criá-los.",
+      "name": {
+        "en": "Node.js project dependencies (node_modules)",
+        "es": "Dependencias de proyectos Node.js (node_modules)",
+        "pt": "Dependências de projetos Node.js (node_modules)"
+      },
+      "description": {
+        "en": "Packages installed per project. npm install (or similar) creates them again.",
+        "es": "Paquetes instalados por proyecto. npm install (o equivalente) los vuelve a crear.",
+        "pt": "Pacotes instalados por projeto. O comando npm install (ou equivalente) volta a criá-los."
+      },
       "risk": "Safe",
       "action": "RecycleFolder",
       "folderNames": [ "node_modules" ],
@@ -105,8 +174,16 @@
     },
     {
       "id": "dotnet-build",
-      "name": "Saídas de compilação .NET (bin e obj)",
-      "description": "Ficheiros gerados ao compilar projetos .NET. A próxima compilação volta a criá-los.",
+      "name": {
+        "en": ".NET build output (bin and obj)",
+        "es": "Salidas de compilación .NET (bin y obj)",
+        "pt": "Saídas de compilação .NET (bin e obj)"
+      },
+      "description": {
+        "en": "Files generated when you build .NET projects. The next build creates them again.",
+        "es": "Archivos generados al compilar proyectos .NET. La próxima compilación los vuelve a crear.",
+        "pt": "Ficheiros gerados ao compilar projetos .NET. A próxima compilação volta a criá-los."
+      },
       "risk": "Safe",
       "action": "RecycleFolder",
       "folderNames": [ "bin", "obj" ],
@@ -114,8 +191,16 @@
     },
     {
       "id": "rust-target",
-      "name": "Saídas de compilação Rust (target)",
-      "description": "Ficheiros gerados pelo cargo build. A próxima compilação volta a criá-los.",
+      "name": {
+        "en": "Rust build output (target)",
+        "es": "Salidas de compilación Rust (target)",
+        "pt": "Saídas de compilação Rust (target)"
+      },
+      "description": {
+        "en": "Files generated by cargo build. The next build creates them again.",
+        "es": "Archivos generados por cargo build. La próxima compilación los vuelve a crear.",
+        "pt": "Ficheiros gerados pelo cargo build. A próxima compilação volta a criá-los."
+      },
       "risk": "Safe",
       "action": "RecycleFolder",
       "folderNames": [ "target" ],
@@ -123,8 +208,16 @@
     },
     {
       "id": "python-cache",
-      "name": "Cache de bytecode Python (__pycache__)",
-      "description": "Ficheiros .pyc que o Python recria ao importar módulos.",
+      "name": {
+        "en": "Python bytecode cache (__pycache__)",
+        "es": "Caché de bytecode de Python (__pycache__)",
+        "pt": "Cache de bytecode Python (__pycache__)"
+      },
+      "description": {
+        "en": ".pyc files that Python creates again when it imports modules.",
+        "es": "Archivos .pyc que Python vuelve a crear al importar módulos.",
+        "pt": "Ficheiros .pyc que o Python recria ao importar módulos."
+      },
       "risk": "Safe",
       "action": "RecycleFolder",
       "folderNames": [ "__pycache__" ]
@@ -133,8 +226,16 @@
     // ---------- Review: often safe, look first ----------
     {
       "id": "python-venv",
-      "name": "Ambientes virtuais Python",
-      "description": "Pacotes instalados para um projeto Python. Podes recriá-los a partir do requirements.txt ou do pyproject.toml.",
+      "name": {
+        "en": "Python virtual environments",
+        "es": "Entornos virtuales de Python",
+        "pt": "Ambientes virtuais Python"
+      },
+      "description": {
+        "en": "Packages installed for one Python project. You can create them again from requirements.txt or pyproject.toml.",
+        "es": "Paquetes instalados para un proyecto Python. Puedes volver a crearlos desde requirements.txt o pyproject.toml.",
+        "pt": "Pacotes instalados para um projeto Python. Podes recriá-los a partir do requirements.txt ou do pyproject.toml."
+      },
       "risk": "Review",
       "action": "RecycleFolder",
       "folderNames": [ ".venv", "venv" ],
@@ -142,47 +243,103 @@
     },
     {
       "id": "nuget-packages",
-      "name": "Pacotes NuGet globais",
-      "description": "Todos os pacotes NuGet usados pelos teus projetos. O NuGet descarrega-os de novo, mas a próxima compilação de cada projeto fica mais lenta.",
+      "name": {
+        "en": "Global NuGet packages",
+        "es": "Paquetes NuGet globales",
+        "pt": "Pacotes NuGet globais"
+      },
+      "description": {
+        "en": "Every NuGet package used by your projects. NuGet downloads them again, but the next build of each project is slower.",
+        "es": "Todos los paquetes NuGet que usan tus proyectos. NuGet los vuelve a descargar, pero la próxima compilación de cada proyecto es más lenta.",
+        "pt": "Todos os pacotes NuGet usados pelos teus projetos. O NuGet descarrega-os de novo, mas a próxima compilação de cada projeto fica mais lenta."
+      },
       "risk": "Review",
       "action": "Manual",
       "paths": [ "%USERPROFILE%\\.nuget\\packages" ],
-      "advice": "Corre: dotnet nuget locals global-packages --clear"
+      "advice": {
+        "en": "Run: dotnet nuget locals global-packages --clear",
+        "es": "Ejecuta: dotnet nuget locals global-packages --clear",
+        "pt": "Corre: dotnet nuget locals global-packages --clear"
+      }
     },
     {
       "id": "gradle-caches",
-      "name": "Caches do Gradle",
-      "description": "Dependências e resultados de compilação do Gradle.",
+      "name": {
+        "en": "Gradle caches",
+        "es": "Cachés de Gradle",
+        "pt": "Caches do Gradle"
+      },
+      "description": {
+        "en": "Gradle dependencies and build results.",
+        "es": "Dependencias y resultados de compilación de Gradle.",
+        "pt": "Dependências e resultados de compilação do Gradle."
+      },
       "risk": "Review",
       "action": "RecycleContents",
       "paths": [ "%USERPROFILE%\\.gradle\\caches" ],
-      "advice": "Fecha o Android Studio e os daemons do Gradle antes de limpar."
+      "advice": {
+        "en": "Close Android Studio and stop the Gradle daemons before you clean.",
+        "es": "Cierra Android Studio y detén los daemons de Gradle antes de limpiar.",
+        "pt": "Fecha o Android Studio e os daemons do Gradle antes de limpar."
+      }
     },
     {
       "id": "downloads",
-      "name": "Transferências",
-      "description": "Ficheiros que descarregaste. Muitas vezes há instaladores e arquivos que já não precisas.",
+      "name": {
+        "en": "Downloads",
+        "es": "Descargas",
+        "pt": "Transferências"
+      },
+      "description": {
+        "en": "Files you downloaded. There are often installers and archives you no longer need.",
+        "es": "Archivos que descargaste. A menudo hay instaladores y archivos comprimidos que ya no necesitas.",
+        "pt": "Ficheiros que descarregaste. Muitas vezes há instaladores e arquivos que já não precisas."
+      },
       "risk": "Review",
       "action": "Manual",
       "paths": [ "%USERPROFILE%\\Downloads" ],
-      "advice": "Abre a pasta, ordena por tamanho e apaga o que já não usas."
+      "advice": {
+        "en": "Open the folder, sort by size and delete what you no longer use.",
+        "es": "Abre la carpeta, ordena por tamaño y elimina lo que ya no uses.",
+        "pt": "Abre a pasta, ordena por tamanho e apaga o que já não usas."
+      }
     },
     {
       "id": "windows-update-cache",
-      "name": "Cache do Windows Update",
-      "description": "Atualizações já descarregadas. O Windows limpa esta pasta com segurança.",
+      "name": {
+        "en": "Windows Update cache",
+        "es": "Caché de Windows Update",
+        "pt": "Cache do Windows Update"
+      },
+      "description": {
+        "en": "Updates already downloaded. Windows cleans this folder safely.",
+        "es": "Actualizaciones ya descargadas. Windows limpia esta carpeta de forma segura.",
+        "pt": "Atualizações já descarregadas. O Windows limpa esta pasta com segurança."
+      },
       "risk": "Review",
       "action": "Manual",
       "paths": [
         "%WINDIR%\\SoftwareDistribution\\Download",
         "%WINDIR%\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache"
       ],
-      "advice": "Usa Definições > Sistema > Armazenamento > Ficheiros temporários e escolhe \"Limpeza do Windows Update\" e \"Ficheiros de Otimização da Entrega\"."
+      "advice": {
+        "en": "Use Settings > System > Storage > Temporary files, and choose \"Windows Update Cleanup\" and \"Delivery Optimization Files\".",
+        "es": "Usa Configuración > Sistema > Almacenamiento > Archivos temporales y elige \"Limpieza de Windows Update\" y \"Archivos de optimización de distribución\".",
+        "pt": "Usa Definições > Sistema > Armazenamento > Ficheiros temporários e escolhe \"Limpeza do Windows Update\" e \"Ficheiros de Otimização da Entrega\"."
+      }
     },
     {
       "id": "previous-windows",
-      "name": "Instalações anteriores do Windows",
-      "description": "A versão anterior do Windows, guardada após uma atualização para poderes voltar atrás.",
+      "name": {
+        "en": "Previous Windows installations",
+        "es": "Instalaciones anteriores de Windows",
+        "pt": "Instalações anteriores do Windows"
+      },
+      "description": {
+        "en": "The previous version of Windows, kept after an upgrade so you can go back.",
+        "es": "La versión anterior de Windows, guardada tras una actualización para que puedas volver atrás.",
+        "pt": "A versão anterior do Windows, guardada após uma atualização para poderes voltar atrás."
+      },
       "risk": "Review",
       "action": "Manual",
       "paths": [
@@ -191,54 +348,118 @@
         "%SystemDrive%\\$WINDOWS.~WS",
         "%SystemDrive%\\ESD"
       ],
-      "advice": "Usa Definições > Sistema > Armazenamento > Ficheiros temporários > \"Instalações anteriores do Windows\". Depois disso, já não podes voltar à versão anterior."
+      "advice": {
+        "en": "Use Settings > System > Storage > Temporary files > \"Previous Windows installation(s)\". After that, you can no longer go back.",
+        "es": "Usa Configuración > Sistema > Almacenamiento > Archivos temporales > \"Instalaciones anteriores de Windows\". Después ya no podrás volver a la versión anterior.",
+        "pt": "Usa Definições > Sistema > Armazenamento > Ficheiros temporários > \"Instalações anteriores do Windows\". Depois disso, já não podes voltar à versão anterior."
+      }
     },
     {
       "id": "docker-wsl",
-      "name": "Dados do Docker e do WSL",
-      "description": "Imagens, contentores e discos virtuais. Os discos virtuais não encolhem sozinhos.",
+      "name": {
+        "en": "Docker and WSL data",
+        "es": "Datos de Docker y WSL",
+        "pt": "Dados do Docker e do WSL"
+      },
+      "description": {
+        "en": "Images, containers and virtual disks. Virtual disks do not shrink on their own.",
+        "es": "Imágenes, contenedores y discos virtuales. Los discos virtuales no se reducen solos.",
+        "pt": "Imagens, contentores e discos virtuais. Os discos virtuais não encolhem sozinhos."
+      },
       "risk": "Review",
       "action": "Manual",
       "paths": [ "%LOCALAPPDATA%\\Docker\\wsl" ],
-      "advice": "Corre \"docker system prune -a\" para remover imagens que não usas. Nunca apagues os ficheiros .vhdx à mão."
+      "advice": {
+        "en": "Run \"docker system prune -a\" to remove images you do not use. Never delete the .vhdx files by hand.",
+        "es": "Ejecuta \"docker system prune -a\" para eliminar las imágenes que no usas. Nunca elimines a mano los archivos .vhdx.",
+        "pt": "Corre \"docker system prune -a\" para remover imagens que não usas. Nunca apagues os ficheiros .vhdx à mão."
+      }
     },
 
     // ---------- Protected: never delete by hand ----------
     {
       "id": "winsxs",
-      "name": "Repositório de componentes do Windows (WinSxS)",
-      "description": "Componentes do sistema. Grande parte do tamanho são hard links contados mais de uma vez.",
+      "name": {
+        "en": "Windows component store (WinSxS)",
+        "es": "Almacén de componentes de Windows (WinSxS)",
+        "pt": "Repositório de componentes do Windows (WinSxS)"
+      },
+      "description": {
+        "en": "System components. Much of the size is hard links counted more than once.",
+        "es": "Componentes del sistema. Gran parte del tamaño son vínculos físicos contados más de una vez.",
+        "pt": "Componentes do sistema. Grande parte do tamanho são hard links contados mais de uma vez."
+      },
       "risk": "Protected",
       "action": "Manual",
       "paths": [ "%WINDIR%\\WinSxS" ],
-      "advice": "Corre como administrador: DISM /Online /Cleanup-Image /StartComponentCleanup"
+      "advice": {
+        "en": "Run as administrator: DISM /Online /Cleanup-Image /StartComponentCleanup",
+        "es": "Ejecuta como administrador: DISM /Online /Cleanup-Image /StartComponentCleanup",
+        "pt": "Corre como administrador: DISM /Online /Cleanup-Image /StartComponentCleanup"
+      }
     },
     {
       "id": "windows-installer",
-      "name": "Cache de instaladores do Windows",
-      "description": "O Windows precisa destes ficheiros para reparar e desinstalar programas.",
+      "name": {
+        "en": "Windows installer cache",
+        "es": "Caché de instaladores de Windows",
+        "pt": "Cache de instaladores do Windows"
+      },
+      "description": {
+        "en": "Windows needs these files to repair and uninstall programs.",
+        "es": "Windows necesita estos archivos para reparar y desinstalar programas.",
+        "pt": "O Windows precisa destes ficheiros para reparar e desinstalar programas."
+      },
       "risk": "Protected",
       "action": "Manual",
       "paths": [ "%WINDIR%\\Installer", "%ProgramData%\\Package Cache" ],
-      "advice": "Nunca apagues. Para libertar espaço, desinstala em Definições > Aplicações os programas que não usas."
+      "advice": {
+        "en": "Never delete them. To free space, uninstall the programs you do not use in Settings > Apps.",
+        "es": "Nunca los elimines. Para liberar espacio, desinstala en Configuración > Aplicaciones los programas que no usas.",
+        "pt": "Nunca apagues. Para libertar espaço, desinstala em Definições > Aplicações os programas que não usas."
+      }
     },
     {
       "id": "programs",
-      "name": "Programas instalados",
-      "description": "As pastas dos programas instalados.",
+      "name": {
+        "en": "Installed programs",
+        "es": "Programas instalados",
+        "pt": "Programas instalados"
+      },
+      "description": {
+        "en": "The folders of installed programs.",
+        "es": "Las carpetas de los programas instalados.",
+        "pt": "As pastas dos programas instalados."
+      },
       "risk": "Protected",
       "action": "Manual",
       "paths": [ "%ProgramFiles%", "%ProgramFiles(x86)%", "%LOCALAPPDATA%\\Programs" ],
-      "advice": "Desinstala em Definições > Aplicações. Apagar a pasta deixa o programa partido."
+      "advice": {
+        "en": "Uninstall in Settings > Apps. Deleting the folder leaves the program broken.",
+        "es": "Desinstala en Configuración > Aplicaciones. Eliminar la carpeta deja el programa roto.",
+        "pt": "Desinstala em Definições > Aplicações. Apagar a pasta deixa o programa partido."
+      }
     },
     {
       "id": "system32",
-      "name": "Sistema do Windows",
-      "description": "Os ficheiros do próprio Windows.",
+      "name": {
+        "en": "Windows system files",
+        "es": "Sistema de Windows",
+        "pt": "Sistema do Windows"
+      },
+      "description": {
+        "en": "The files of Windows itself.",
+        "es": "Los archivos del propio Windows.",
+        "pt": "Os ficheiros do próprio Windows."
+      },
       "risk": "Protected",
       "action": "Manual",
       "paths": [ "%WINDIR%\\System32", "%WINDIR%\\SysWOW64" ],
-      "advice": "Nunca apagues. Usa Definições > Sistema > Armazenamento > Sensor de Armazenamento."
+      "advice": {
+        "en": "Never delete them. Use Settings > System > Storage > Storage Sense.",
+        "es": "Nunca los elimines. Usa Configuración > Sistema > Almacenamiento > Sensor de almacenamiento.",
+        "pt": "Nunca apagues. Usa Definições > Sistema > Armazenamento > Sensor de Armazenamento."
+      }
     }
   ]
 }

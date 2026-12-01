@@ -1,5 +1,6 @@
 using Clearloft.Cleanup;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
 namespace Clearloft.App;
@@ -28,6 +29,9 @@ public static class Ui
         CleanupRisk.Review => "SystemFillColorCautionBrush",
         _ => "SystemFillColorCriticalBrush",
     });
+
+    public static InfoBarSeverity ResultSeverity(bool hasProblems) =>
+        hasProblems ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
 
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 }

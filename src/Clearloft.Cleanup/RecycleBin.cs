@@ -1,124 +1,81 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Text;
 
 namespace Clearloft.Cleanup;
 
 public sealed record RecycleBinInfo(long Bytes, long Items);
 
-public sealed record RecycleOutcome(int ItemsRequested, bool Cancelled, int ErrorCode);
-
 public interface IRecycleBin
 {
     RecycleBinInfo GetInfo();
-
-    /// <summary>
-    /// Sends the folders (or their contents) of the findings to the Recycle Bin with the Windows shell.
-    /// Windows shows its own progress and error dialogs, and warns before anything is deleted
-    /// permanently (for example, when an item is too large for the Recycle Bin).
-    /// </summary>
-    Task<RecycleOutcome> RecycleAsync(IReadOnlyList<CleanupFinding> findings, nint ownerWindow);
 
     /// <summary>Empties the Recycle Bin. Windows asks the user to confirm.</summary>
     Task EmptyAsync(nint ownerWindow);
 }
 
 [SupportedOSPlatform("windows")]
-public sealed partial class ShellRecycleBin : IRecycleBin
+public sealed class ShellRecycleBin : IRecycleBin
+{
+    public RecycleBinInfo GetInfo() => ShellOperations.QueryRecycleBin();
+
+    public Task EmptyAsync(nint ownerWindow) =>
+        ShellOperations.RunOnStaThreadAsync(() => ShellOperations.EmptyRecycleBin(ownerWindow));
+}
+
+/// <summary>Thin wrappers over the Windows shell file APIs.</summary>
+[SupportedOSPlatform("windows")]
+internal static partial class ShellOperations
 {
     private const uint FO_DELETE = 0x0003;
+    private const ushort FOF_SILENT = 0x0004;
     private const ushort FOF_NOCONFIRMATION = 0x0010;
     private const ushort FOF_ALLOWUNDO = 0x0040;
     private const ushort FOF_NOCONFIRMMKDIR = 0x0200;
+    private const ushort FOF_NOERRORUI = 0x0400;
     private const ushort FOF_WANTNUKEWARNING = 0x4000;
-    private const int ERROR_CANCELLED = 1223;
 
-    public RecycleBinInfo GetInfo()
+    /// <summary>
+    /// Sends one file or folder to the Recycle Bin. No progress or error windows: a failure
+    /// (file in use, access denied) returns a non-zero code instead of waiting for the user.
+    /// Windows still asks before it deletes permanently an item too large for the Recycle Bin.
+    /// </summary>
+    /// <returns>Zero on success.</returns>
+    public static int RecycleOne(string path, nint ownerWindow)
+    {
+        // pFrom is a list of paths ended by a double NUL.
+        nint from = Marshal.StringToHGlobalUni(path + "\0\0");
+        try
+        {
+            var operation = new SHFILEOPSTRUCTW
+            {
+                hwnd = ownerWindow,
+                wFunc = FO_DELETE,
+                pFrom = from,
+                fFlags = (ushort)(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOCONFIRMMKDIR |
+                                  FOF_SILENT | FOF_NOERRORUI | FOF_WANTNUKEWARNING),
+            };
+
+            int result = SHFileOperationW(ref operation);
+            return result == 0 && operation.fAnyOperationsAborted != 0 ? -1 : result;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(from);
+        }
+    }
+
+    public static RecycleBinInfo QueryRecycleBin()
     {
         var info = new SHQUERYRBINFO { cbSize = (uint)Marshal.SizeOf<SHQUERYRBINFO>() };
         int hr = SHQueryRecycleBinW(null, ref info);
         return hr == 0 ? new RecycleBinInfo(info.i64Size, info.i64NumItems) : new RecycleBinInfo(0, 0);
     }
 
-    public Task<RecycleOutcome> RecycleAsync(IReadOnlyList<CleanupFinding> findings, nint ownerWindow)
+    public static int EmptyRecycleBin(nint ownerWindow) => SHEmptyRecycleBinW(ownerWindow, null, 0);
+
+    /// <summary>Shell operations can show UI and expect a single-threaded apartment.</summary>
+    public static Task<T> RunOnStaThreadAsync<T>(Func<T> work)
     {
-        List<string> paths = ExpandToPaths(findings);
-        if (paths.Count == 0)
-        {
-            return Task.FromResult(new RecycleOutcome(0, Cancelled: false, ErrorCode: 0));
-        }
-
-        return RunOnStaThread(() =>
-        {
-            // pFrom is a list of paths separated by NUL and ended by a double NUL.
-            var builder = new StringBuilder();
-            foreach (string path in paths)
-            {
-                builder.Append(path).Append('\0');
-            }
-
-            builder.Append('\0');
-            nint from = Marshal.StringToHGlobalUni(builder.ToString());
-            try
-            {
-                var operation = new SHFILEOPSTRUCTW
-                {
-                    hwnd = ownerWindow,
-                    wFunc = FO_DELETE,
-                    pFrom = from,
-                    fFlags = (ushort)(FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOCONFIRMMKDIR | FOF_WANTNUKEWARNING),
-                };
-
-                int result = SHFileOperationW(ref operation);
-                bool cancelled = operation.fAnyOperationsAborted != 0 || result == ERROR_CANCELLED;
-                return new RecycleOutcome(paths.Count, cancelled, result);
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(from);
-            }
-        });
-    }
-
-    public Task EmptyAsync(nint ownerWindow) =>
-        RunOnStaThread(() => SHEmptyRecycleBinW(ownerWindow, null, 0));
-
-    internal static List<string> ExpandToPaths(IEnumerable<CleanupFinding> findings)
-    {
-        var kept = CleanupAnalyzer.RemoveNested(findings.Where(static f => f.Rule.CanRecycle).Select(static f => f.Node));
-        var keptSet = new HashSet<Core.DirectoryNode>(kept, ReferenceEqualityComparer.Instance);
-        var paths = new List<string>();
-
-        foreach (CleanupFinding finding in findings)
-        {
-            if (!keptSet.Remove(finding.Node))
-            {
-                continue;
-            }
-
-            string folder = finding.FullPath;
-            if (finding.Rule.Action == CleanupAction.RecycleFolder)
-            {
-                paths.Add(folder);
-                continue;
-            }
-
-            try
-            {
-                paths.AddRange(Directory.EnumerateFileSystemEntries(folder));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // The folder is gone or locked: nothing to send.
-            }
-        }
-
-        return paths;
-    }
-
-    private static Task<T> RunOnStaThread<T>(Func<T> work)
-    {
-        // Shell file operations show UI and expect a single-threaded apartment.
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {

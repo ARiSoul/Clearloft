@@ -70,7 +70,12 @@ public static class RuleCatalogLoader
                 throw new InvalidDataException($"Rule '{rule.Id}' is protected, so its action must be Manual.");
             }
 
-            if (rule.Action == CleanupAction.Manual && string.IsNullOrWhiteSpace(rule.Advice))
+            if (rule.Name.IsEmpty || rule.Description.IsEmpty)
+            {
+                throw new InvalidDataException($"Rule '{rule.Id}' needs a name and a description.");
+            }
+
+            if (rule.Action == CleanupAction.Manual && (rule.Advice is null || rule.Advice.IsEmpty))
             {
                 throw new InvalidDataException($"Rule '{rule.Id}' is manual, so it needs advice.");
             }

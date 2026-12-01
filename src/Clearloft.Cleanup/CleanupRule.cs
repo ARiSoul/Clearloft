@@ -30,9 +30,9 @@ public sealed record CleanupRule
 {
     public required string Id { get; init; }
 
-    public required string Name { get; init; }
+    public required LocalizedText Name { get; init; }
 
-    public required string Description { get; init; }
+    public required LocalizedText Description { get; init; }
 
     public CleanupRisk Risk { get; init; }
 
@@ -51,7 +51,7 @@ public sealed record CleanupRule
     public IReadOnlyList<string> RequiresAny { get; init; } = [];
 
     /// <summary>What to do instead of, or before, deleting.</summary>
-    public string? Advice { get; init; }
+    public LocalizedText? Advice { get; init; }
 
     [JsonIgnore]
     public bool CanRecycle => Risk != CleanupRisk.Protected && Action != CleanupAction.Manual;
