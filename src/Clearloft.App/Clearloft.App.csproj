@@ -48,6 +48,8 @@
     <ProjectReference Include="..\Clearloft.Scanning\Clearloft.Scanning.csproj" />
     <ProjectReference Include="..\Clearloft.Cleanup\Clearloft.Cleanup.csproj" />
     <ProjectReference Include="..\Clearloft.Localization\Clearloft.Localization.csproj" />
+    <ProjectReference Include="..\Clearloft.Agent.Contracts\Clearloft.Agent.Contracts.csproj" />
+    <ProjectReference Include="..\Clearloft.Updates\Clearloft.Updates.csproj" />
   </ItemGroup>
 
 </Project>

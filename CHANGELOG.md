@@ -7,6 +7,7 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 ### Added
 
 - Memory diagnosis library (`Clearloft.Memory`): system and per-app memory, a 24-hour history and leak detection. Not visible in the app yet.
+- Clearloft keeps a small helper in the notification area (`Clearloft.Agent.exe`, about 15–20 MB). It checks for updates every 6 hours and shows a notice. Start with Windows can be turned on from its menu.
 
 ## [0.1.4] - 2026-12-01
 

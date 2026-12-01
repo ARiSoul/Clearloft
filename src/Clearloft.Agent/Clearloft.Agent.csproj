@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <PublishAot>true</PublishAot>
+    <!-- The UI languages need the cultures. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <OptimizationPreference>Size</OptimizationPreference>
+  </PropertyGroup>
+
+  <!-- The agent stays small in memory (budget: 15 MB idle, 20 MB at most). -->
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+    <RuntimeHostConfigurationOption Include="System.GC.Concurrent" Value="false" />
+    <!-- The Windows NLS APIs, not ICU: ICU's data and code cost memory that the agent's few strings do not need. -->
+    <RuntimeHostConfigurationOption Include="System.Globalization.UseNls" Value="true" />
+    <!--
+      A 1 MiB gen0 budget. NativeAOT ignores System.GC.Gen0Size as a RuntimeHostConfigurationOption (measured):
+      the GC reads GCgen0size from the settings the compiler embeds, and the value is hexadecimal (0x100000 = 1 MiB).
+    -->
+    <IlcArg Include="--runtimeopt:GCgen0size=100000" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Clearloft.Agent.Contracts\Clearloft.Agent.Contracts.csproj" />
+    <ProjectReference Include="..\Clearloft.Updates\Clearloft.Updates.csproj" />
+    <ProjectReference Include="..\Clearloft.Memory\Clearloft.Memory.csproj" />
+    <ProjectReference Include="..\Clearloft.Localization\Clearloft.Localization.csproj" />
+  </ItemGroup>
+
+  <!--
+    NativeAOT cannot load satellite assemblies at run time; it compiles them in. The SDK passes only those with
+    AssetType "resources", which the satellites of Clearloft.Localization (a project reference) do not carry, so
+    without this target the agent is English only (measured). Add them to the compiler input.
+  -->
+  <Target Name="_AddProjectSatellitesToNativeImage" AfterTargets="_ComputeIlcCompileInputs" BeforeTargets="ComputeIlcCompileInputs">
+    <ItemGroup>
+      <IlcSatelliteAssembly Include="@(ResolvedFileToPublish)"
+                            Condition="$([System.String]::Copy('%(Filename)%(Extension)').EndsWith('.resources.dll')) and '%(ResolvedFileToPublish.AssetType)' != 'resources'" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Clearloft.Tests" />
+  </ItemGroup>
+
+</Project>

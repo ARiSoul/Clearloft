@@ -441,6 +441,57 @@ public class MemoryMonitorTests
         Assert.Equal(180, monitor.History.Series(LeakerId).Count);
     }
 
+    /// <summary>
+    /// Minute by minute, the minute of the first sample that reports the leaker. Another app is there from minute 0, so
+    /// the analyses run at minutes 0, 10, 20 and so on; the leaker appears at minute 5 and grows for two hours, so a
+    /// per-minute analysis first reports it at minute 125.
+    /// </summary>
+    private static (int FirstReport, int HistoryCount) FirstLeakReport(TimeSpan? analysisInterval)
+    {
+        var clock = new FakeTimeProvider();
+        var minute = 0;
+        var reader = new FakeMemoryReader
+        {
+            ProcessesFactory = () =>
+            {
+                var list = new List<ProcessMemory> { Proc(1, @"C:\Apps\steady.exe", Gb) };
+                if (minute >= 5)
+                    list.Add(Proc(2, LeakerPath, Gb + Gb * (minute - 5) / 120));
+                return new(list, 0);
+            },
+        };
+        var monitor = new MemoryMonitor(reader, clock, analysisInterval);
+
+        var first = -1;
+        for (minute = 0; minute <= 140; minute++)
+        {
+            var snapshot = monitor.Sample();
+            if (first < 0 && snapshot.Suspects.Any(s => s.AppId == LeakerId))
+                first = minute;
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        return (first, monitor.History.Series(LeakerId).Count);
+    }
+
+    [Fact]
+    public void Recomputes_suspects_only_when_the_analysis_interval_has_passed()
+    {
+        var (first, history) = FirstLeakReport(TimeSpan.FromMinutes(10));
+
+        Assert.Equal(130, first);
+        Assert.Equal(136, history); // The history still records every minute (5 to 140).
+    }
+
+    [Fact]
+    public void Analyses_every_minute_by_default()
+    {
+        var (first, history) = FirstLeakReport(analysisInterval: null);
+
+        Assert.Equal(125, first);
+        Assert.Equal(136, history);
+    }
+
     [Fact]
     public void Passes_on_unreadable_processes_and_warnings()
     {

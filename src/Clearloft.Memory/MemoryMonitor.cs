@@ -17,7 +17,13 @@ public sealed record MemorySnapshot(
 
 /// <summary>Samples the memory, keeps the history (one sample a minute) and reports leak suspects and warnings.</summary>
 /// <remarks>Not thread-safe: call it from one thread only.</remarks>
-public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time)
+/// <param name="reader">Reads the memory.</param>
+/// <param name="time">The clock.</param>
+/// <param name="analysisInterval">
+/// The least time between two leak analyses of the apps (default <see cref="HistoryInterval"/>). The history still
+/// records every <see cref="HistoryInterval"/>; between analyses the last suspects are reported.
+/// </param>
+public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time, TimeSpan? analysisInterval = null)
 {
     /// <summary>The least time between two history samples.</summary>
     public static readonly TimeSpan HistoryInterval = TimeSpan.FromMinutes(1);
@@ -26,7 +32,9 @@ public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time)
     private static readonly TimeSpan IntervalSlack = TimeSpan.FromSeconds(1);
 
     private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
+    private readonly TimeSpan _analysisInterval = analysisInterval ?? HistoryInterval;
     private DateTime? _lastRecordedUtc;
+    private DateTime? _lastAnalysisUtc;
     private IReadOnlyList<LeakSuspect> _suspects = [];
     private LeakTrend? _nonPagedTrend;
 
@@ -37,8 +45,8 @@ public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time)
     public MemoryHistory History { get; private set; } = new();
 
     /// <summary>
-    /// Reads the memory now. Records history and recomputes suspects at most once per <see cref="HistoryInterval"/>,
-    /// and never from a read that returned no processes.
+    /// Reads the memory now. Records history at most once per <see cref="HistoryInterval"/> and recomputes suspects
+    /// at most once per analysis interval, never from a read that returned no processes.
     /// </summary>
     public MemorySnapshot Sample()
     {
@@ -55,6 +63,7 @@ public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time)
             _nonPagedTrend = null;
             _names.Clear();
             _lastRecordedUtc = null;
+            _lastAnalysisUtc = null;
         }
 
         var due = _lastRecordedUtc is null || now - _lastRecordedUtc.Value >= HistoryInterval - IntervalSlack;
@@ -63,7 +72,12 @@ public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time)
             _lastRecordedUtc = now;
             var keep = new HashSet<string>(_suspects.Select(s => s.AppId), StringComparer.Ordinal);
             History.Record(now, apps, system.KernelNonPagedBytes, keep);
-            _suspects = FindSuspects(apps);
+            if (_lastAnalysisUtc is null || now - _lastAnalysisUtc.Value >= _analysisInterval - IntervalSlack)
+            {
+                _lastAnalysisUtc = now;
+                _suspects = FindSuspects(apps);
+            }
+
             _nonPagedTrend = LeakDetector.Analyze(History.NonPagedPool, LeakThresholds.NonPagedPool);
         }
 

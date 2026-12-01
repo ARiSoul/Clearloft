@@ -21,6 +21,21 @@ public sealed class WindowsMemoryReaderTests
     }
 
     [Fact]
+    public void Reuses_cached_paths_on_the_next_read()
+    {
+        using var reader = new WindowsMemoryReader();
+        _ = reader.ReadProcesses();
+        Assert.True(reader.PathLookups > 0);
+
+        ProcessReadResult result = reader.ReadProcesses();
+
+        // New processes may start between the two reads, so allow a few lookups.
+        Assert.True(
+            reader.PathLookups < result.Processes.Count / 10.0,
+            $"{reader.PathLookups} path lookups for {result.Processes.Count} processes.");
+    }
+
+    [Fact]
     public void Reads_this_test_process()
     {
         // Windows charges CPU time per clock tick (15.6 ms), so a young test process

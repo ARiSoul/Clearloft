@@ -29,3 +29,6 @@ jobs:
 
       - name: Test
         run: dotnet test --solution Clearloft.slnx --configuration Release --no-build
+
+      - name: Publish the agent (NativeAOT)
+        run: dotnet publish src/Clearloft.Agent/Clearloft.Agent.csproj -c Release -r win-x64 -p:PublishAot=true -o artifacts/agent

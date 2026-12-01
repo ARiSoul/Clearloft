@@ -1,3 +1,4 @@
+using Clearloft.App.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Velopack;
@@ -14,7 +15,9 @@ public static class Program
     [STAThread]
     private static void Main()
     {
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(static _ => AgentUninstall.Run())
+            .Run();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(static parameters =>

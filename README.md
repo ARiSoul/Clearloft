@@ -113,6 +113,8 @@ To build the installer yourself:
 .\build-installer.ps1 -Version 0.1.0   # writes artifacts\releases\Clearloft-win-Setup.exe
 ```
 
+The tray agent is compiled with NativeAOT, so `-Runtime win-arm64` also needs the Visual Studio C++ build tools for ARM64 (NativeAOT cross-compiles with them). CI builds only x64.
+
 ## How to use
 
 1. Click a drive on the left, or choose **Scan folder…** to scan one folder.
@@ -130,6 +132,10 @@ To build the installer yourself:
 > Caches such as `node_modules` hold many thousands of small files. Moving them to the Recycle Bin is slow, and the space stays used until you empty it. Delete them permanently instead: their owners create them again.
 
 Items you pick by hand may be inside Program Files: Clearloft warns you that the program can stop working. To remove a whole program, uninstall it in Windows Settings.
+
+### Runs in the notification area
+
+An installed Clearloft starts a small helper, `Clearloft.Agent.exe`, in the notification area. In this version it checks for updates every 6 hours and shows a notice when one is ready. It also records memory history for the coming Memory view. **Start with Windows** is off by default: turn it on from the helper's menu. Choose **Exit** from the same menu to close the helper. Uninstalling Clearloft stops the helper and removes its settings.
 
 ### Where Clearloft keeps its files
 

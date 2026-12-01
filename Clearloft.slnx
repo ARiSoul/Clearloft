@@ -14,12 +14,15 @@
     <File Path="run.ps1" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Clearloft.Agent/Clearloft.Agent.csproj" />
+    <Project Path="src/Clearloft.Agent.Contracts/Clearloft.Agent.Contracts.csproj" />
     <Project Path="src/Clearloft.App/Clearloft.App.csproj" />
     <Project Path="src/Clearloft.Cleanup/Clearloft.Cleanup.csproj" />
     <Project Path="src/Clearloft.Core/Clearloft.Core.csproj" />
     <Project Path="src/Clearloft.Localization/Clearloft.Localization.csproj" />
     <Project Path="src/Clearloft.Memory/Clearloft.Memory.csproj" />
     <Project Path="src/Clearloft.Scanning/Clearloft.Scanning.csproj" />
+    <Project Path="src/Clearloft.Updates/Clearloft.Updates.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Clearloft.Tests/Clearloft.Tests.csproj" />
