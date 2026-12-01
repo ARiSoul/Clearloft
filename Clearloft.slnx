@@ -14,6 +14,7 @@
     <File Path="run.ps1" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Clearloft.Agent/Clearloft.Agent.csproj" />
     <Project Path="src/Clearloft.Agent.Contracts/Clearloft.Agent.Contracts.csproj" />
     <Project Path="src/Clearloft.App/Clearloft.App.csproj" />
     <Project Path="src/Clearloft.Cleanup/Clearloft.Cleanup.csproj" />

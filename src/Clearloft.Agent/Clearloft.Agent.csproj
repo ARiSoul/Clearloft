@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Clearloft.Agent.Contracts\Clearloft.Agent.Contracts.csproj" />
+    <ProjectReference Include="..\Clearloft.Updates\Clearloft.Updates.csproj" />
+    <ProjectReference Include="..\Clearloft.Memory\Clearloft.Memory.csproj" />
+    <ProjectReference Include="..\Clearloft.Localization\Clearloft.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Clearloft.Tests" />
+  </ItemGroup>
+
+</Project>

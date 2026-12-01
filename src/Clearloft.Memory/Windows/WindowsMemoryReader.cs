@@ -18,11 +18,20 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
     private readonly HashSet<int> _windowOwners = [];
     private char[] _pathBuffer = new char[1_024];
 
+    /// <summary>Image paths of the live processes; a null value is a path that could not be read. Keyed by id and start time, so a reused id misses.</summary>
+    private Dictionary<(int Id, long CreateTime), string?> _paths = [];
+
+    /// <summary>The cache being built by the current read; swapped with <see cref="_paths"/> at its end, which drops the processes that are gone.</summary>
+    private Dictionary<(int Id, long CreateTime), string?> _nextPaths = [];
+
     /// <summary>The buffer for the NT process list, kept between calls and grown when too small.</summary>
     private byte[] _processBuffer = new byte[256 * 1024];
 
     /// <summary>The working set of "Memory Compression" from the last <see cref="ReadProcesses"/>, or null.</summary>
     private long? _compressedBytes;
+
+    /// <summary>The <c>OpenProcess</c> attempts made by the last <see cref="ReadProcesses"/>.</summary>
+    internal int PathLookups { get; private set; }
 
     /// <inheritdoc />
     public unsafe SystemMemory ReadSystem()
@@ -60,11 +69,14 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
     /// <remarks>
     /// The numbers come from the NT process list, which needs no access to each process, so services and
     /// other users' processes are read too and <see cref="ProcessReadResult.UnreadableProcesses"/> is 0.
-    /// A process is opened only for its path; when that fails, its <see cref="ProcessMemory.ExecutablePath"/> is null.
+    /// A process is opened only for its path, once per life of the process; when that fails, its
+    /// <see cref="ProcessMemory.ExecutablePath"/> is null and the failure is cached too.
     /// </remarks>
     public unsafe ProcessReadResult ReadProcesses()
     {
         CollectWindowOwners();
+        PathLookups = 0;
+        _nextPaths.Clear();
 
         var processes = new List<ProcessMemory>(capacity: 512);
         long? compressed = null;
@@ -95,6 +107,7 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
             }
         }
 
+        (_paths, _nextPaths) = (_nextPaths, _paths);
         _compressedBytes = compressed;
         return new ProcessReadResult(processes, UnreadableProcesses: 0);
     }
@@ -143,11 +156,20 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
             ? string.Empty
             : new string((char*)entry->ImageName.Buffer, 0, entry->ImageName.Length / sizeof(char));
 
+        var key = (id, (long)entry->CreateTime);
+        if (!_paths.TryGetValue(key, out string? path))
+        {
+            PathLookups++;
+            path = ReadPath((uint)id);
+        }
+
+        _nextPaths[key] = path;
+
         return new ProcessMemory(
             Id: id,
             ParentId: (int)entry->InheritedFromUniqueProcessId,
             Name: name,
-            ExecutablePath: ReadPath((uint)id),
+            ExecutablePath: path,
             SessionId: (int)entry->SessionId,
             PrivateBytes: (long)entry->PrivatePageCount,
             WorkingSetBytes: (long)entry->WorkingSetSize,
