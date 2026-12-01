@@ -38,7 +38,7 @@ public sealed partial class TreeRowViewModel : ObservableObject
         long files = isFilesRow ? owner.OwnFileCount : owner.TotalFileCount;
 
         Name = isFilesRow
-            ? Loc.Format("Row_Files", owner.OwnFileCount)
+            ? Loc.Files(owner.OwnFileCount)
             : owner.ReadError switch
             {
                 DirectoryReadError.AccessDenied => Loc.Format("Row_AccessDenied", owner.Name),

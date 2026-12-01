@@ -275,4 +275,7 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Update_Failed" xml:space="preserve">
     <value>No se pudo actualizar: {0}</value>
   </data>
+  <data name="Row_OneFile" xml:space="preserve">
+    <value>[1 archivo]</value>
+  </data>
 </root>

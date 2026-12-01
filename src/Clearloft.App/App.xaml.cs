@@ -14,14 +14,36 @@ public partial class App : Application
     /// <summary>Command-line option: scan this folder at startup. Used when the app restarts itself.</summary>
     public const string ScanArgument = "--scan";
 
+    /// <summary>Command-line option: use this UI language for this run, without saving it.</summary>
+    public const string LanguageArgument = "--language";
+
+    /// <summary>Command-line option: use this number and date format for this run.</summary>
+    public const string CultureArgument = "--culture";
+
     private readonly ServiceProvider _services;
     private Window? _window;
 
     public App()
     {
         // The UI language must be set before any window or resource is created.
+        // --language en|es|pt overrides the saved choice for this run only (used for screenshots).
         var settings = new JsonSettingsStore();
-        AppLanguages.Apply(settings.Load().Language);
+        string[] arguments = Environment.GetCommandLineArgs();
+        AppLanguages.Apply(ArgumentValue(arguments, LanguageArgument) ?? settings.Load().Language);
+
+        // --culture en-US sets the number and date format for this run only (used for screenshots).
+        if (ArgumentValue(arguments, CultureArgument) is { } culture)
+        {
+            try
+            {
+                System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+                System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentCulture;
+            }
+            catch (System.Globalization.CultureNotFoundException)
+            {
+                // Unknown culture: keep the Windows regional format.
+            }
+        }
 
         InitializeComponent();
         UnhandledException += (_, e) => CrashLog.Write(e.Exception);
@@ -45,12 +67,14 @@ public partial class App : Application
         _ = main.Updates.CheckAsync();
     }
 
-    private static string? StartupScanPath(string[] arguments)
+    private static string? StartupScanPath(string[] arguments) =>
+        ArgumentValue(arguments, ScanArgument) is { } path && Directory.Exists(path) ? path : null;
+
+    /// <summary>The value after an option, such as "C:\" in "--scan C:\", or null.</summary>
+    private static string? ArgumentValue(string[] arguments, string option)
     {
-        int index = Array.FindIndex(arguments, a => string.Equals(a, ScanArgument, StringComparison.OrdinalIgnoreCase));
-        return index >= 0 && index + 1 < arguments.Length && Directory.Exists(arguments[index + 1])
-            ? arguments[index + 1]
-            : null;
+        int index = Array.FindIndex(arguments, a => string.Equals(a, option, StringComparison.OrdinalIgnoreCase));
+        return index >= 0 && index + 1 < arguments.Length ? arguments[index + 1] : null;
     }
 
     /// <summary>Composition root: the only place that knows the concrete classes.</summary>

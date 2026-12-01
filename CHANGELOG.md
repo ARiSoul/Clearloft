@@ -4,6 +4,15 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Screenshots in the README, made from a demo folder by scripts in `tools/screenshots`.
+- `--language` and `--culture` command-line options, which apply to the current run only.
+
+### Fixed
+
+- A folder with one file showed "[1 files]".
+
 ## [0.1.0] - 2026-12-01
 
 The first release.

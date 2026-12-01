@@ -165,7 +165,7 @@ public sealed partial class TreemapControl : UserControl
 
             var text = new TextBlock
             {
-                Text = item.IsFiles ? Loc.Format("Row_Files", item.Node.OwnFileCount) : item.Node.Name,
+                Text = item.IsFiles ? Loc.Files(item.Node.OwnFileCount) : item.Node.Name,
                 FontSize = 11,
                 Foreground = new SolidColorBrush(IsDark(ColorFor(item)) ? LightText : DarkText),
                 TextTrimming = TextTrimming.CharacterEllipsis,
@@ -209,7 +209,7 @@ public sealed partial class TreemapControl : UserControl
         Color color = ColorAt((double)StepOf(item) / ScaleSteps);
 
         // A folder's own files are greyer, so they stand apart from its subfolders.
-        return item.IsFiles ? Blend(color, FilesTint, 0.45) : color;
+        return item.IsFiles ? Blend(color, FilesTint, 0.25) : color;
     }
 
     private CompositionBrush BrushFor(TreemapItem item)

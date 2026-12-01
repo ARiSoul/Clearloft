@@ -17,6 +17,10 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license" /></a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/folders.png" width="900" alt="Clearloft showing a folder tree sorted by space on disk, with drives on the left" />
+</p>
+
 ---
 
 ## Install
@@ -58,6 +62,15 @@ Prefer no installation? Download `Clearloft-win-Portable.zip`, unzip it anywhere
 - **English, Spanish and Portuguese.** Follows the Windows display language, or the language you choose in the app.
 - **Private.** Clearloft sends no telemetry. Its only network access is one check of this repository's GitHub releases at startup, for installed copies.
 - **Modern UI.** Windows 11 look with Mica, light and dark themes.
+
+## Screenshots
+
+| Map | Cleanup | Largest files |
+|---|---|---|
+| <a href="docs/screenshots/map.png"><img src="docs/screenshots/map.png" alt="Treemap of a folder, coloured from green to dark red by share of space" /></a> | <a href="docs/screenshots/cleanup.png"><img src="docs/screenshots/cleanup.png" alt="Cleanup suggestions grouped by risk, with safe items selected" /></a> | <a href="docs/screenshots/largest-files.png"><img src="docs/screenshots/largest-files.png" alt="The largest files, with their folders and sizes" /></a> |
+| Every folder as a rectangle sized by its space on disk. Green is small, dark red is large. | Caches and build output, grouped by risk. Choose what goes, then recycle or delete. | The biggest files, wherever they are. Right-click for actions. |
+
+The screenshots show a made-up demo folder. See [CONTRIBUTING.md](CONTRIBUTING.md#update-the-screenshots) to capture them again.
 
 ## Requirements
 
