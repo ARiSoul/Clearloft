@@ -5,6 +5,8 @@
   // paths:  environment variables are expanded; a "*" segment matches any one folder.
   // folderNames: found anywhere, except under folderRulesExcludeUnder, and only when
   //              requiresAll / requiresAny file patterns exist next to the folder.
+  // oldFiles:    files of at least minSizeMB, not modified for olderThanDays, anywhere except
+  //              under folderRulesExcludeUnder; action RecycleFile (or Manual).
   // name, description, advice: a plain string, or { "en": "...", "es": "...", "pt": "..." }.
   "version": 2,
 
@@ -240,6 +242,33 @@
       "action": "RecycleFolder",
       "folderNames": [ ".venv", "venv" ],
       "requiresAny": [ "requirements.txt", "pyproject.toml", "setup.py", "Pipfile" ]
+    },
+    {
+      "id": "old-large-files",
+      "name": {
+        "en": "Large files not changed in over a year",
+        "es": "Archivos grandes sin cambios desde hace más de un año",
+        "pt": "Ficheiros grandes sem alterações há mais de um ano"
+      },
+      "description": {
+        "en": "Files of 100 MB or more that nobody has modified for more than a year: old installers, archives, videos and disk images.",
+        "es": "Archivos de 100 MB o más que nadie ha modificado desde hace más de un año: instaladores, archivos comprimidos, vídeos e imágenes de disco antiguos.",
+        "pt": "Ficheiros de 100 MB ou mais que ninguém altera há mais de um ano: instaladores, arquivos, vídeos e imagens de disco antigos."
+      },
+      "risk": "Review",
+      "action": "RecycleFile",
+      "oldFiles": {
+        "minSizeMB": 100,
+        "olderThanDays": 365,
+        "excludeNames": [ "pagefile.sys", "hiberfil.sys", "swapfile.sys", "$*" ],
+        // Removing a synced file here also removes it from the cloud and from every device.
+        "excludeUnder": [ "%OneDrive%", "%OneDriveConsumer%", "%OneDriveCommercial%" ]
+      },
+      "advice": {
+        "en": "Check each file before you remove it. The date is the last change, not the last time the file was opened: Windows does not record that reliably. OneDrive folders are left out: for those, use \"Free up space\" in OneDrive.",
+        "es": "Revisa cada archivo antes de eliminarlo. La fecha es la del último cambio, no la de la última vez que se abrió: Windows no lo registra de forma fiable. Las carpetas de OneDrive se omiten: para ellas, usa \"Liberar espacio\" en OneDrive.",
+        "pt": "Revê cada ficheiro antes de o remover. A data é a da última alteração, não a da última vez que o ficheiro foi aberto: o Windows não regista isso de forma fiável. As pastas do OneDrive ficam de fora: para essas, usa \"Libertar espaço\" no OneDrive."
+      }
     },
     {
       "id": "nuget-packages",

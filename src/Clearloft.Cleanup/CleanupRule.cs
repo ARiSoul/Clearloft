@@ -22,6 +22,9 @@ public enum CleanupAction
     /// <summary>Send the folder itself to the Recycle Bin.</summary>
     RecycleFolder,
 
+    /// <summary>Send each file found by <see cref="CleanupRule.OldFiles"/> to the Recycle Bin.</summary>
+    RecycleFile,
+
     /// <summary>Clearloft never deletes it. The user follows the advice.</summary>
     Manual,
 }
@@ -50,11 +53,35 @@ public sealed record CleanupRule
     /// <summary>For <see cref="FolderNames"/>: file patterns of which at least one must exist next to the folder.</summary>
     public IReadOnlyList<string> RequiresAny { get; init; } = [];
 
+    /// <summary>
+    /// Finds large files not modified for a long time, anywhere outside the catalog's excluded
+    /// folders, instead of folders. Uses the large files the scan collected.
+    /// </summary>
+    public OldFilesCriteria? OldFiles { get; init; }
+
     /// <summary>What to do instead of, or before, deleting.</summary>
     public LocalizedText? Advice { get; init; }
 
     [JsonIgnore]
     public bool CanRecycle => Risk != CleanupRisk.Protected && Action != CleanupAction.Manual;
+}
+
+public sealed record OldFilesCriteria
+{
+    /// <summary>Smallest space on disk, in MB.</summary>
+    public int MinSizeMB { get; init; } = 100;
+
+    /// <summary>Files modified more recently than this are left out.</summary>
+    public int OlderThanDays { get; init; } = 365;
+
+    /// <summary>File name patterns never suggested, such as pagefile.sys or $* (NTFS metadata).</summary>
+    public IReadOnlyList<string> ExcludeNames { get; init; } = [];
+
+    /// <summary>
+    /// Folders left out for this rule only, on top of the catalog's excluded folders. For example
+    /// OneDrive: removing a synced file there removes it from the cloud and every device too.
+    /// </summary>
+    public IReadOnlyList<string> ExcludeUnder { get; init; } = [];
 }
 
 public sealed record RuleCatalog

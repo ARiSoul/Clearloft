@@ -650,6 +650,7 @@
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="90" />
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
@@ -663,8 +664,14 @@
                                                                 VerticalAlignment="Center"
                                                                 TextTrimming="CharacterEllipsis"
                                                                 ToolTipService.ToolTip="{x:Bind Path}" />
-                                                            <TextBlock Grid.Column="2" Text="{x:Bind SizeText}" Style="{StaticResource NumberCellTextStyle}" />
-                                                            <HyperlinkButton Grid.Column="3" Content="{x:Bind OpenText}" Command="{x:Bind OpenCommand}" />
+                                                            <TextBlock
+                                                                Grid.Column="2"
+                                                                Text="{x:Bind DetailText}"
+                                                                Style="{StaticResource CaptionTextBlockStyle}"
+                                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                                VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="3" Text="{x:Bind SizeText}" Style="{StaticResource NumberCellTextStyle}" />
+                                                            <HyperlinkButton Grid.Column="4" Content="{x:Bind OpenText}" Command="{x:Bind OpenCommand}" />
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>

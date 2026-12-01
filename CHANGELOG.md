@@ -4,6 +4,11 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Large files not changed in over a year** (a new cleanup rule, risk *Review*). Files of 100 MB or more not modified for more than a year, with their dates, outside Windows, program folders, AppData and OneDrive. Both limits can be changed in `rules.json`, with the new `oldFiles` rule type.
+- Both scanners collect the files of 32 MB or more (up to 5,000) with their last write times, for rules that look at files.
+
 ## [0.1.3] - 2026-12-01
 
 ### Added

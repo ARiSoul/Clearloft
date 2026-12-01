@@ -60,9 +60,19 @@ public static class RuleCatalogLoader
                 throw new InvalidDataException($"Rule id '{rule.Id}' is used more than once.");
             }
 
-            if (rule.Paths.Count == 0 && rule.FolderNames.Count == 0)
+            if (rule.Paths.Count == 0 && rule.FolderNames.Count == 0 && rule.OldFiles is null)
             {
-                throw new InvalidDataException($"Rule '{rule.Id}' needs at least one path or folder name.");
+                throw new InvalidDataException($"Rule '{rule.Id}' needs paths, folder names or old-file criteria.");
+            }
+
+            if ((rule.Action == CleanupAction.RecycleFile) != (rule.OldFiles is not null && rule.Action != CleanupAction.Manual))
+            {
+                throw new InvalidDataException($"Rule '{rule.Id}': RecycleFile goes with oldFiles, and oldFiles with RecycleFile or Manual.");
+            }
+
+            if (rule.OldFiles is { } old && (old.MinSizeMB < 1 || old.OlderThanDays < 1))
+            {
+                throw new InvalidDataException($"Rule '{rule.Id}': oldFiles needs a size and an age of at least 1.");
             }
 
             if (rule.Risk == CleanupRisk.Protected && rule.Action != CleanupAction.Manual)

@@ -58,12 +58,24 @@ public sealed class CleanupPlanner(ICleanupEnvironment environment)
     public CleanupPlan BuildPlan(IEnumerable<CleanupFinding> findings)
     {
         List<CleanupFinding> recyclable = findings.Where(static f => f.Rule.CanRecycle).ToList();
+        List<CleanupFinding> folders = recyclable.Where(static f => f.File is null).ToList();
         var kept = new HashSet<DirectoryNode>(
-            CleanupAnalyzer.RemoveNested(recyclable.Select(static f => f.Node)),
+            CleanupAnalyzer.RemoveNested(folders.Select(static f => f.Node)),
             ReferenceEqualityComparer.Instance);
+        var selectedFolders = new HashSet<DirectoryNode>(kept, ReferenceEqualityComparer.Instance);
 
         var builder = new PlanBuilder(this, TargetPolicy.Rules);
-        foreach (CleanupFinding finding in recyclable)
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (CleanupFinding finding in recyclable.Where(static f => f.File is not null))
+        {
+            // A file inside a selected folder goes with the folder.
+            if (!IsInside(finding.Node, selectedFolders) && files.Add(finding.FullPath))
+            {
+                builder.Add(finding.FullPath);
+            }
+        }
+
+        foreach (CleanupFinding finding in folders)
         {
             if (!kept.Remove(finding.Node))
             {
@@ -120,6 +132,19 @@ public sealed class CleanupPlanner(ICleanupEnvironment environment)
         }
 
         return builder.Build();
+    }
+
+    private static bool IsInside(DirectoryNode node, HashSet<DirectoryNode> folders)
+    {
+        for (DirectoryNode? current = node; current is not null; current = current.Parent)
+        {
+            if (folders.Contains(current))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public bool IsSafeTarget(string path, TargetPolicy policy = TargetPolicy.Rules)

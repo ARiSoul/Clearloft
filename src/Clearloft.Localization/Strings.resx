@@ -281,4 +281,7 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Update_WhatsNew" xml:space="preserve">
     <value>What's new</value>
   </data>
+  <data name="Cleanup_Modified" xml:space="preserve">
+    <value>Modified {0:d}</value>
+  </data>
 </root>

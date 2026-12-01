@@ -89,7 +89,8 @@ public sealed partial class CleanupViewModel : ObservableObject
         UpdateSelection();
     }
 
-    public async Task AnalyzeAsync(DirectoryNode root)
+    /// <param name="largeFiles">The large files of the scan, for the old-files rule.</param>
+    public async Task AnalyzeAsync(DirectoryNode root, IReadOnlyList<LargestFile> largeFiles)
     {
         Groups.Clear();
         Summary = Loc.Get("Cleanup_Searching");
@@ -98,11 +99,11 @@ public sealed partial class CleanupViewModel : ObservableObject
         {
             RuleCatalog catalog = _catalogSource.Load();
             var analyzer = new CleanupAnalyzer(catalog, _environment);
-            IReadOnlyList<CleanupGroup> groups = await Task.Run(() => analyzer.Analyze(root));
+            IReadOnlyList<CleanupGroup> groups = await Task.Run(() => analyzer.Analyze(root, largeFiles));
 
             foreach (CleanupGroup group in groups)
             {
-                Groups.Add(new CleanupGroupViewModel(group, OnSelectionChanged, _shell.OpenFolder));
+                Groups.Add(new CleanupGroupViewModel(group, OnSelectionChanged, OpenInExplorer));
             }
 
             long safe = groups
@@ -156,6 +157,19 @@ public sealed partial class CleanupViewModel : ObservableObject
     }
 
     private bool IsIdle() => !IsBusy;
+
+    /// <summary>A folder opens in File Explorer; a file opens its folder, with the file selected.</summary>
+    private void OpenInExplorer(string path)
+    {
+        if (File.Exists(path))
+        {
+            _shell.ShowInExplorer(path);
+        }
+        else
+        {
+            _shell.OpenFolder(path);
+        }
+    }
 
     private bool CanRunCleanup() => HasSelection && !IsBusy;
 

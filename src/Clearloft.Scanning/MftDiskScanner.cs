@@ -79,7 +79,7 @@ public sealed class MftDiskScanner : IDiskScanner
 
         MftIndex index = ReadIndex(volume, counters, cancellationToken);
         MftTree tree = MftTreeBuilder.Build(index, root);
-        IReadOnlyList<LargestFile> largest = ReadLargestFiles(volume, index, tree, options.LargestFilesCount);
+        (IReadOnlyList<LargestFile> largest, IReadOnlyList<LargestFile> large) = ReadFileDetails(volume, index, tree, options);
 
         TreeAggregator.ComputeTotals(tree.Root);
         stopwatch.Stop();
@@ -91,7 +91,7 @@ public sealed class MftDiskScanner : IDiskScanner
             OtherErrorDirectories: tree.Unreachable,
             SkippedReparsePoints: tree.ReparsePoints);
 
-        return new ScanResult(tree.Root, largest, statistics, stopwatch.Elapsed, ScanMethod.Mft);
+        return new ScanResult(tree.Root, largest, statistics, stopwatch.Elapsed, ScanMethod.Mft) { LargeFiles = large };
     }
 
     /// <summary>First pass: one sequential read of the whole MFT.</summary>
@@ -184,8 +184,57 @@ public sealed class MftDiskScanner : IDiskScanner
         return index;
     }
 
-    /// <summary>Second pass: read again only the records of the largest files, to get their names.</summary>
-    private static IReadOnlyList<LargestFile> ReadLargestFiles(MftVolume volume, MftIndex index, MftTree tree, int capacity)
+    /// <summary>
+    /// Second pass: read again only the records of the largest files and of the large files, to
+    /// get their names and last write times. File names are never kept for the whole volume.
+    /// </summary>
+    private static (IReadOnlyList<LargestFile> Largest, IReadOnlyList<LargestFile> Large) ReadFileDetails(
+        MftVolume volume,
+        MftIndex index,
+        MftTree tree,
+        ScanOptions options)
+    {
+        HashSet<int> largest = TopFiles(index, options.LargestFilesCount, minBytes: 0);
+        HashSet<int> large = TopFiles(index, options.LargeFilesCount, options.LargeFileMinBytes);
+
+        byte[] buffer = new byte[volume.RecordSize];
+        var record = new MftRecord();
+        var details = new Dictionary<int, LargestFile>(largest.Count + large.Count);
+
+        foreach (int number in largest.Concat(large))
+        {
+            if (details.ContainsKey(number))
+            {
+                continue;
+            }
+
+            volume.ReadRecord(number, buffer);
+            int best = MftRecordParser.TryParse(buffer, record) ? record.BestNameIndex() : -1;
+            if (best < 0)
+            {
+                continue;
+            }
+
+            details[number] = new LargestFile(
+                tree.FolderOfRecord(index.Parent[number]),
+                new string(MftRecordParser.GetName(buffer, record.Names[best])),
+                index.Bytes[number],
+                index.Allocated[number],
+                DateTime.FromFileTimeUtc(Math.Max(0, record.LastWriteTime)));
+        }
+
+        return (Sorted(largest), Sorted(large));
+
+        List<LargestFile> Sorted(HashSet<int> numbers) => numbers
+            .Where(details.ContainsKey)
+            .Select(n => details[n])
+            .OrderByDescending(static f => f.AllocatedBytes)
+            .ThenBy(static f => f.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
+    /// <summary>The record numbers of the <paramref name="capacity"/> files with the most space on disk, from a minimum size.</summary>
+    private static HashSet<int> TopFiles(MftIndex index, int capacity, long minBytes)
     {
         if (capacity <= 0)
         {
@@ -195,12 +244,12 @@ public sealed class MftDiskScanner : IDiskScanner
         var heap = new PriorityQueue<int, long>(capacity + 1);
         for (int i = 0; i < index.Count; i++)
         {
-            if (!index.IsFile(i))
+            long allocated = index.Allocated[i];
+            if (!index.IsFile(i) || allocated < minBytes)
             {
                 continue;
             }
 
-            long allocated = index.Allocated[i];
             if (heap.Count < capacity)
             {
                 heap.Enqueue(i, allocated);
@@ -211,32 +260,7 @@ public sealed class MftDiskScanner : IDiskScanner
             }
         }
 
-        byte[] buffer = new byte[volume.RecordSize];
-        var record = new MftRecord();
-        var files = new List<LargestFile>(heap.Count);
-
-        foreach ((int number, _) in heap.UnorderedItems)
-        {
-            volume.ReadRecord(number, buffer);
-            int best = MftRecordParser.TryParse(buffer, record) ? record.BestNameIndex() : -1;
-            if (best < 0)
-            {
-                continue;
-            }
-
-            string name = new(MftRecordParser.GetName(buffer, record.Names[best]));
-            files.Add(new LargestFile(
-                tree.FolderOfRecord(index.Parent[number]),
-                name,
-                index.Bytes[number],
-                index.Allocated[number],
-                DateTime.FromFileTimeUtc(Math.Max(0, record.LastWriteTime))));
-        }
-
-        return files
-            .OrderByDescending(static f => f.AllocatedBytes)
-            .ThenBy(static f => f.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return heap.UnorderedItems.Select(static item => item.Element).ToHashSet();
     }
 
     private static string Add(Dictionary<string, string> names, string name)

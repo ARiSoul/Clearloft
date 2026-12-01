@@ -71,6 +71,9 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
         _openFolder = openFolder;
         Path = finding.FullPath;
         SizeText = ByteSize.Format(finding.AllocatedBytes);
+        DetailText = finding.File is { } file
+            ? Loc.Format("Cleanup_Modified", file.LastWriteTimeUtc.ToLocalTime())
+            : string.Empty;
         CanSelect = group.CanRecycle;
         OpenText = Loc.Get("Cleanup_Open");
     }
@@ -82,6 +85,9 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
     public string Path { get; }
 
     public string SizeText { get; }
+
+    /// <summary>For a file: when it was last modified. Empty for a folder.</summary>
+    public string DetailText { get; }
 
     public string OpenText { get; }
 
