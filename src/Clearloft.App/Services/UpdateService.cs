@@ -11,11 +11,15 @@ public interface IUpdateService
 
     string CurrentVersion { get; }
 
-    /// <returns>The newer version on GitHub, or null when there is none (or the app is not installed).</returns>
+    /// <returns>The newer version, or null when there is none (or the app is not installed).</returns>
     Task<string?> CheckAsync();
 
     /// <summary>Downloads the update found by <see cref="CheckAsync"/>, then restarts into it.</summary>
-    Task DownloadAndRestartAsync(Action<int>? progress = null);
+    /// <param name="progress">
+    /// Download progress in percent. Velopack reports it from a background thread, so pass an
+    /// <see cref="IProgress{T}"/> made on the UI thread (such as <see cref="Progress{T}"/>).
+    /// </param>
+    Task DownloadAndRestartAsync(IProgress<int>? progress = null);
 }
 
 /// <summary>
@@ -26,7 +30,13 @@ public sealed class VelopackUpdateService : IUpdateService
 {
     private const string RepositoryUrl = "https://github.com/ARiSoul/Clearloft";
 
-    private readonly UpdateManager _manager = new(new GithubSource(RepositoryUrl, accessToken: null, prerelease: false));
+    /// <summary>
+    /// For testing updates without publishing: a local folder with releases built by
+    /// build-installer.ps1 (artifacts\releases) is used instead of GitHub.
+    /// </summary>
+    private const string SourceOverrideVariable = "CLEARLOFT_UPDATE_SOURCE";
+
+    private readonly UpdateManager _manager = new(CreateSource());
     private UpdateInfo? _pending;
 
     public bool IsInstalled => _manager.IsInstalled;
@@ -47,14 +57,22 @@ public sealed class VelopackUpdateService : IUpdateService
         return _pending?.TargetFullRelease.Version.ToString();
     }
 
-    public async Task DownloadAndRestartAsync(Action<int>? progress = null)
+    public async Task DownloadAndRestartAsync(IProgress<int>? progress = null)
     {
         if (_pending is null)
         {
             return;
         }
 
-        await _manager.DownloadUpdatesAsync(_pending, progress);
+        await _manager.DownloadUpdatesAsync(_pending, progress is null ? null : progress.Report);
         _manager.ApplyUpdatesAndRestart(_pending);
+    }
+
+    private static IUpdateSource CreateSource()
+    {
+        string? local = Environment.GetEnvironmentVariable(SourceOverrideVariable);
+        return !string.IsNullOrWhiteSpace(local) && Directory.Exists(local)
+            ? new SimpleFileSource(new DirectoryInfo(local))
+            : new GithubSource(RepositoryUrl, accessToken: null, prerelease: false);
     }
 }

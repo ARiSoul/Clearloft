@@ -4,6 +4,10 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- **"Update and restart" closed the app without updating.** The download progress changed the screen from a background thread, which makes WinUI close the app. The update now downloads, applies and restarts. Copies of 0.1.0 and 0.1.1 cannot update themselves: install this version once with `Clearloft-win-Setup.exe`, over the old one.
+
 ## [0.1.1] - 2026-12-01
 
 ### Added

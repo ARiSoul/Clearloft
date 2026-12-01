@@ -51,12 +51,19 @@ public sealed partial class UpdateViewModel : ObservableObject
     private async Task InstallAsync()
     {
         IsInstalling = true;
+
+        // Velopack reports progress from a background thread. Progress<T>, made here on the UI
+        // thread, posts each report back to it; changing a bound property from another thread
+        // makes WinUI close the app at once (error 0xc000027b).
+        var progress = new Progress<int>(percent => Message = Loc.Format("Update_Downloading", percent));
         try
         {
-            await _updates.DownloadAndRestartAsync(percent => Message = Loc.Format("Update_Downloading", percent));
+            await _updates.DownloadAndRestartAsync(progress);
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException)
+        catch (Exception ex)
         {
+            // Any failure here must leave the app running, with the reason on screen.
+            CrashLog.Write(ex);
             Message = Loc.Format("Update_Failed", ex.Message);
         }
         finally
