@@ -55,6 +55,7 @@ public partial class App : Application
     {
         _window = _services.GetRequiredService<MainWindow>();
         _window.Activate();
+        SingleInstance.BringToFrontOnActivation(_window);
 
         string? path = StartupScanPath(Environment.GetCommandLineArgs());
         MainViewModel main = _services.GetRequiredService<MainViewModel>();
