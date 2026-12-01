@@ -17,13 +17,21 @@ public static class AgentInstance
 
     internal static bool IsRunning(string mutexName)
     {
-        if (!Mutex.TryOpenExisting(mutexName, out var mutex))
+        try
         {
-            return false;
-        }
+            if (!Mutex.TryOpenExisting(mutexName, out var mutex))
+            {
+                return false;
+            }
 
-        mutex.Dispose();
-        return true;
+            mutex.Dispose();
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The mutex exists but its access list denies us (for example an elevated owner).
+            return true;
+        }
     }
 
     internal static async Task<bool> WaitForExitAsync(string mutexName, TimeSpan timeout, CancellationToken ct = default)

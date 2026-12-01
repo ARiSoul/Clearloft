@@ -108,4 +108,47 @@ public sealed class AgentStartupTests
 
         Assert.False(gone);
     }
+
+    [Fact]
+    public void An_unquoted_path_value_counts_as_enabled_and_Disable_removes_it()
+    {
+        var key = new FakeRunKey();
+        key.Set("Clearloft", AgentPath.ToUpperInvariant());
+        var startup = new AgentStartup(key, AgentPath);
+
+        Assert.True(startup.IsEnabled);
+        startup.Disable();
+
+        Assert.Null(key.Get("Clearloft"));
+    }
+
+    [Fact]
+    public async Task Wait_for_exit_returns_true_at_once_when_no_mutex_exists()
+    {
+        var gone = await AgentInstance.WaitForExitAsync(NewMutexName(), TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        Assert.True(gone);
+    }
+
+    [Fact]
+    public async Task Wait_for_exit_throws_when_cancelled()
+    {
+        var name = NewMutexName();
+        var created = new TaskCompletionSource();
+        var release = new TaskCompletionSource();
+        var owner = Task.Run(async () =>
+        {
+            using var mutex = new Mutex(false, name);
+            created.SetResult();
+            await release.Task.WaitAsync(TestContext.Current.CancellationToken);
+        }, TestContext.Current.CancellationToken);
+        await created.Task.WaitAsync(TestContext.Current.CancellationToken);
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => AgentInstance.WaitForExitAsync(name, TimeSpan.FromSeconds(5), cts.Token));
+
+        release.SetResult();
+        await owner;
+    }
 }
