@@ -4,6 +4,10 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Release notes.** Each GitHub release now shows its section of this changelog, and the update notice in the app has a **What's new** link to it.
+
 ## [0.1.2] - 2026-12-01
 
 ### Fixed

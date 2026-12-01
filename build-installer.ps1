@@ -19,7 +19,10 @@ param(
     [ValidateSet('win-x64', 'win-arm64')]
     [string] $Runtime = 'win-x64',
 
-    [switch] $SkipTests
+    [switch] $SkipTests,
+
+    # Markdown notes for this version. By default, its section of CHANGELOG.md when there is one.
+    [string] $ReleaseNotes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -45,6 +48,17 @@ try {
         Invoke-Step 'Run tests' { dotnet test --solution Clearloft.slnx --configuration Release }
     }
 
+    if (-not $ReleaseNotes) {
+        $candidate = Join-Path $root "artifacts/release-notes-$Version.md"
+        try {
+            & (Join-Path $root 'tools/release/Get-ReleaseNotes.ps1') -Version $Version -Output $candidate
+            $ReleaseNotes = $candidate
+        }
+        catch {
+            Write-Host "No release notes: $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
+
     if (Test-Path $publishDir) {
         Remove-Item $publishDir -Recurse -Force
     }
@@ -59,8 +73,10 @@ try {
             -p:Version=$Version
     }
 
+    $notesArguments = if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
+
     Invoke-Step 'Pack with Velopack' {
-        dotnet vpk pack `
+        dotnet vpk pack @notesArguments `
             --packId Clearloft `
             --packVersion $Version `
             --packDir $publishDir `

@@ -8,11 +8,16 @@ namespace Clearloft.App.ViewModels;
 /// <summary>The app version, and a newer version on GitHub when there is one.</summary>
 public sealed partial class UpdateViewModel : ObservableObject
 {
-    private readonly IUpdateService _updates;
+    private const string ReleasesUrl = "https://github.com/ARiSoul/Clearloft/releases/tag/v";
 
-    public UpdateViewModel(IUpdateService updates)
+    private readonly IUpdateService _updates;
+    private readonly IShellService _shell;
+    private string? _version;
+
+    public UpdateViewModel(IUpdateService updates, IShellService shell)
     {
         _updates = updates;
+        _shell = shell;
         VersionText = Loc.Format("App_Version", updates.CurrentVersion);
         Message = string.Empty;
     }
@@ -37,6 +42,7 @@ public sealed partial class UpdateViewModel : ObservableObject
             string? version = await _updates.CheckAsync();
             if (version is not null)
             {
+                _version = version;
                 Message = Loc.Format("Update_Available", version);
                 IsUpdateAvailable = true;
             }
@@ -73,4 +79,14 @@ public sealed partial class UpdateViewModel : ObservableObject
     }
 
     private bool CanInstall() => !IsInstalling;
+
+    /// <summary>Opens the release page of the new version, with its notes from the changelog.</summary>
+    [RelayCommand]
+    private void OpenReleaseNotes()
+    {
+        if (_version is not null)
+        {
+            _shell.OpenUrl(ReleasesUrl + _version);
+        }
+    }
 }

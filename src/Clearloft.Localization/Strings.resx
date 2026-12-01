@@ -278,4 +278,7 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Row_OneFile" xml:space="preserve">
     <value>[1 file]</value>
   </data>
+  <data name="Update_WhatsNew" xml:space="preserve">
+    <value>What's new</value>
+  </data>
 </root>

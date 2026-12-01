@@ -91,6 +91,9 @@ public interface IShellService
 
     void CopyToClipboard(string text);
 
+    /// <summary>Opens a web page in the default browser.</summary>
+    void OpenUrl(string url);
+
     /// <summary>Starts a new instance of Clearloft with the arguments, and closes this one.</summary>
     void RestartApp(params string[] arguments);
 
@@ -128,6 +131,14 @@ public sealed class ShellService : IShellService
         var package = new DataPackage();
         package.SetText(text);
         Clipboard.SetContent(package);
+    }
+
+    public void OpenUrl(string url)
+    {
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) && uri.Scheme == Uri.UriSchemeHttps)
+        {
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
+        }
     }
 
     public void RestartApp(params string[] arguments)

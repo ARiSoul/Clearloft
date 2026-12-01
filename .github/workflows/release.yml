@@ -36,9 +36,14 @@ jobs:
         shell: pwsh
         run: dotnet vpk download github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir artifacts/releases
 
+      # The CHANGELOG section of this version: in the update package, and on the release page.
+      - name: Release notes
+        shell: pwsh
+        run: ./tools/release/Get-ReleaseNotes.ps1 -Version $env:VERSION -Output artifacts/release-notes.md
+
       - name: Build the installer
         shell: pwsh
-        run: ./build-installer.ps1 -Version $env:VERSION
+        run: ./build-installer.ps1 -Version $env:VERSION -ReleaseNotes artifacts/release-notes.md
 
       - name: Publish the release
         shell: pwsh
@@ -50,3 +55,9 @@ jobs:
           --releaseName "Clearloft $env:VERSION"
           --tag "${{ github.ref_name }}"
           --publish
+
+      - name: Add the notes to the release page
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --notes-file artifacts/release-notes.md
