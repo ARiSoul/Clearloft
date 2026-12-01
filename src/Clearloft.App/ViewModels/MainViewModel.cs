@@ -191,6 +191,11 @@ public sealed partial class MainViewModel : ObservableObject
             stats.Directories,
             result.Duration.TotalSeconds);
 
+        if (result.Method == ScanMethod.Mft)
+        {
+            status += " · MFT";
+        }
+
         long unreadable = stats.AccessDeniedDirectories + stats.OtherErrorDirectories;
         if (unreadable > 0)
         {

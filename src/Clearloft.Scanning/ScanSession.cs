@@ -162,7 +162,8 @@ internal sealed class ScanSession
                     {
                         if (name is not "." and not "..")
                         {
-                            AddSubdirectory(item, name, attributes);
+                            uint reparseTag = MemoryMarshal.Read<uint>(entry[OffsetEaSize..]);
+                            AddSubdirectory(item, name, attributes, reparseTag);
                         }
                     }
                     else
@@ -206,11 +207,12 @@ internal sealed class ScanSession
         Interlocked.Add(ref _allocatedBytes, allocated);
     }
 
-    private void AddSubdirectory(WorkItem parent, ReadOnlySpan<char> name, uint attributes)
+    private void AddSubdirectory(WorkItem parent, ReadOnlySpan<char> name, uint attributes, uint reparseTag)
     {
-        if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0)
+        if ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 && (reparseTag & IO_REPARSE_TAG_NAME_SURROGATE) != 0)
         {
             // Junction or symbolic link: following it would count data twice or loop forever.
+            // Other reparse points (OneDrive, deduplication...) are real folders: read them.
             Interlocked.Increment(ref _skippedReparsePoints);
             return;
         }

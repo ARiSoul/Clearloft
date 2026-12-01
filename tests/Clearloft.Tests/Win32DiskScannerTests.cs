@@ -79,6 +79,26 @@ public sealed class Win32DiskScannerTests
     }
 
     [Fact]
+    public async Task Does_not_follow_directory_symbolic_links_either()
+    {
+        using var tree = new TempTree();
+        tree.File(@"real\data.bin", 20_000);
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(tree.Root, "symlink"), Path.Combine(tree.Root, "real"));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Assert.Skip("Symbolic links need Developer Mode or administrator rights.");
+        }
+
+        ScanResult result = await _scanner.ScanAsync(tree.Root, cancellationToken: Token);
+
+        Assert.Equal(20_000, result.Root.TotalBytes);
+        Assert.Equal(1, result.Statistics.SkippedReparsePoints);
+    }
+
+    [Fact]
     public async Task Reads_paths_longer_than_260_characters()
     {
         using var tree = new TempTree();
