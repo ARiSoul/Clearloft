@@ -1,0 +1,116 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using Clearloft.Core;
+using Clearloft.Core.Treemap;
+using Clearloft.Localization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Clearloft.App.ViewModels;
+
+/// <summary>One step of the path from the scanned folder to the folder the treemap shows.</summary>
+public sealed record TreemapCrumb(DirectoryNode Node, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>Which folder the treemap shows, the path to it, and what is under the pointer.</summary>
+public sealed partial class TreemapViewModel : ObservableObject
+{
+    private DirectoryNode? _scanRoot;
+
+    public TreemapViewModel()
+    {
+        HoverText = Loc.Get("Treemap_Empty");
+    }
+
+    public ObservableCollection<TreemapCrumb> Path { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UpCommand))]
+    public partial DirectoryNode? Focus { get; set; }
+
+    [ObservableProperty]
+    public partial string HoverText { get; set; }
+
+    /// <summary>Shows a new scan, or nothing (null) while a scan runs.</summary>
+    public void SetRoot(DirectoryNode? root)
+    {
+        _scanRoot = root;
+        Path.Clear();
+        Focus = null;
+        if (root is not null)
+        {
+            ZoomTo(root);
+        }
+        else
+        {
+            HoverText = Loc.Get("Treemap_Empty");
+        }
+    }
+
+    public void ZoomTo(DirectoryNode node)
+    {
+        if (_scanRoot is null)
+        {
+            return;
+        }
+
+        var steps = new Stack<DirectoryNode>();
+        for (DirectoryNode? current = node; current is not null; current = current.Parent)
+        {
+            steps.Push(current);
+            if (ReferenceEquals(current, _scanRoot))
+            {
+                break;
+            }
+        }
+
+        Path.Clear();
+        foreach (DirectoryNode step in steps)
+        {
+            Path.Add(new TreemapCrumb(step, ReferenceEquals(step, _scanRoot) ? step.GetFullPath() : step.Name));
+        }
+
+        Focus = node;
+        Hover(null);
+    }
+
+    public void NavigateTo(int index)
+    {
+        if (index >= 0 && index < Path.Count)
+        {
+            ZoomTo(Path[index].Node);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanGoUp))]
+    private void Up()
+    {
+        if (Focus?.Parent is { } parent && !ReferenceEquals(Focus, _scanRoot))
+        {
+            ZoomTo(parent);
+        }
+    }
+
+    private bool CanGoUp() => Focus is not null && !ReferenceEquals(Focus, _scanRoot);
+
+    public void Hover(TreemapItem? item)
+    {
+        if (Focus is null)
+        {
+            HoverText = Loc.Get("Treemap_Empty");
+            return;
+        }
+
+        if (item is null)
+        {
+            HoverText = Loc.Get("Treemap_Hint");
+            return;
+        }
+
+        string name = item.IsFiles ? $"{item.Node.GetFullPath()} {Loc.Format("Row_Files", item.Node.OwnFileCount)}" : item.Node.GetFullPath();
+        double percent = Focus.TotalAllocatedBytes <= 0 ? 0 : 100.0 * item.AllocatedBytes / Focus.TotalAllocatedBytes;
+        HoverText = string.Format(CultureInfo.CurrentCulture, "{0} · {1} · {2:0.0} %", name, ByteSize.Format(item.AllocatedBytes), percent);
+    }
+}

@@ -75,6 +75,7 @@ public partial class App : Application
 
         services.AddSingleton<OperationViewModel>();
         services.AddSingleton<ItemActionsViewModel>();
+        services.AddSingleton<TreemapViewModel>();
         services.AddSingleton<CleanupViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

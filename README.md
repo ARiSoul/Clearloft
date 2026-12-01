@@ -30,7 +30,7 @@
   - If the MFT read fails for any reason, Clearloft falls back to the folder scan on its own. The status line shows "MFT" when it used the MFT.
 - **Real space on disk.** Shows both the logical size and the space a file really takes on disk (compression, sparse files and cloud placeholders included).
 - **Light on memory.** The tree stores folders only, with each folder's name and totals, never full paths or individual files. Repeated folder names share one string, and the memory a scan leaves behind goes back to Windows. After scanning a 680 GB system drive with 2.5 million files, the app uses about 230 MB, of which about 140 MB is the empty app itself.
-- **Folder tree and largest files.** A virtualized tree of folders, sorted by space on disk, plus a list of the largest files.
+- **Folder tree, map and largest files.** A virtualized tree of folders sorted by space on disk, a treemap that shows every folder as a rectangle sized by its space, and a list of the largest files.
 - **Actions on any item.** Right-click a folder or file to show it in File Explorer, copy its path, move it to the Recycle Bin or delete it permanently.
 - **Cleanup suggestions.** A rule catalog finds caches, temporary files and build output, and tells you how risky each group is:
 
@@ -91,10 +91,11 @@ dotnet test --solution Clearloft.slnx
 
 1. Click a drive on the left, or choose **Scan folder…** to scan one folder.
 2. Open the **Folders** tab to explore the folder tree. Click a chevron, or double-click a row, to expand it.
-3. Open **Largest files** to see the largest files.
-4. Right-click any folder or file, or click its **⋯** button, for its actions.
-5. Open **Cleanup** to see the suggestions. Select folders, or choose **Select safe items**.
-6. Choose **Delete permanently** to free the space at once, or **Move to Recycle Bin** to keep a way back.
+3. Open **Map** to see the folder as a treemap. The colour shows each rectangle's share of the folder shown, on a logarithmic scale: light green for the smallest, yellow at about 1%, dark red for the largest. Point at a rectangle to see its path and size, click a folder to zoom in, and use the path bar or the up arrow to go back.
+4. Open **Largest files** to see the largest files.
+5. Right-click any folder or file, in any tab, for its actions.
+6. Open **Cleanup** to see the suggestions. Select folders, or choose **Select safe items**.
+7. Choose **Delete permanently** to free the space at once, or **Move to Recycle Bin** to keep a way back.
 
 > [!TIP]
 > For a complete picture of a system drive, choose **Restart as administrator**. Clearloft opens again on the same folder, reads protected folders, and uses the faster MFT scan for whole NTFS drives. Without administrator rights, some system folders show as *no access* and are not counted.
@@ -147,6 +148,12 @@ Clearloft.slnx
 - **Folder scan:** workers take folders from a shared queue, read each one with one call per 64 KB of entries, and queue its subfolders. Each folder node is written only by the worker that reads it, so the tree needs no locks.
 - **MFT scan:** one sequential read of the whole MFT builds a flat index (parent, flags and sizes per record). The tree builder then turns it into folders, counting each file once under its first long name. Only the records of the largest files are read a second time, to get their names, so file names are never kept in memory. A fragmented MFT (with an attribute list) is supported.
 
+### Treemap
+
+- `Squarify` (in `Core`) is the squarified layout of Bruls, Huizing and van Wijk: areas proportional to the space on disk, rectangles kept close to squares.
+- `TreemapBuilder` nests folders breadth first, with a header band for names, and stops at 20,000 rectangles or when a rectangle is too small to see.
+- `TreemapControl` draws each rectangle as a Composition sprite, so thousands of them stay smooth, and hit-tests the pointer against the layout.
+
 ### Cleanup
 
 - `CleanupAnalyzer` applies the rules in `rules.json` to the scanned tree.
@@ -185,10 +192,10 @@ Done:
 - [x] "Restart as administrator"
 - [x] About 30% less memory after a scan
 - [x] MFT scanner for NTFS, with hard links counted once
+- [x] Treemap view
 
 Next:
 
-- [ ] Treemap view
 - [ ] Installer and automatic updates with [Velopack](https://velopack.io)
 - [ ] Rule for old, unused large files
 

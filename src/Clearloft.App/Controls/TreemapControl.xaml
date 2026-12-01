@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Clearloft.App.Controls.TreemapControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid
+        x:Name="Surface"
+        Background="Transparent"
+        SizeChanged="Surface_SizeChanged"
+        PointerMoved="Surface_PointerMoved"
+        PointerExited="Surface_PointerExited"
+        Tapped="Surface_Tapped"
+        RightTapped="Surface_RightTapped">
+        <!-- The rectangles are Composition visuals attached to this border: fast for thousands of items. -->
+        <Border x:Name="VisualHost" />
+        <Canvas x:Name="LabelLayer" IsHitTestVisible="False" />
+    </Grid>
+</UserControl>

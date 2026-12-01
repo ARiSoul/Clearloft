@@ -25,7 +25,8 @@ public sealed partial class MainViewModel : ObservableObject
         IShellService shell,
         CleanupViewModel cleanup,
         OperationViewModel operation,
-        ItemActionsViewModel itemActions)
+        ItemActionsViewModel itemActions,
+        TreemapViewModel treemap)
     {
         _scanner = scanner;
         _driveService = driveService;
@@ -35,6 +36,7 @@ public sealed partial class MainViewModel : ObservableObject
         Cleanup = cleanup;
         Operation = operation;
         ItemActions = itemActions;
+        Treemap = treemap;
         Operation.Completed += OnOperationCompleted;
 
         Title = Loc.Get("Main_ChooseDrive");
@@ -51,6 +53,8 @@ public sealed partial class MainViewModel : ObservableObject
     public OperationViewModel Operation { get; }
 
     public ItemActionsViewModel ItemActions { get; }
+
+    public TreemapViewModel Treemap { get; }
 
     public bool IsElevated => _shell.IsElevated;
 
@@ -122,6 +126,7 @@ public sealed partial class MainViewModel : ObservableObject
         Rows.Clear();
         LargestFiles.Clear();
         Cleanup.Reset();
+        Treemap.SetRoot(null);
         Title = path;
         Status = Loc.Get("Main_Preparing");
 
@@ -177,6 +182,7 @@ public sealed partial class MainViewModel : ObservableObject
         DirectoryNode root = result.Root;
         Title = root.GetFullPath();
         InsertChildRows(root, depth: 0, index: 0);
+        Treemap.SetRoot(root);
 
         foreach (LargestFile file in result.LargestFiles)
         {
