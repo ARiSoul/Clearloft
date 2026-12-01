@@ -312,3 +312,24 @@ No new code unless a check fails (then fix in the owning task's files and say so
 - [ ] **Step 2: Uninstall** — uninstall from Windows Settings. Expected: no agent process, no `Clearloft` Run value, no `agent.json`.
 - [ ] **Step 3: Memory budget** — measure the published agent's private bytes (Task Manager "Memory (private working set)" is not it: use `Get-Process Clearloft.Agent | Select PrivateMemorySize64`) at 5 and 30 minutes with the normal 60 s timer, and after 10 minutes with `CLEARLOFT_AGENT_SAMPLE_SECONDS=2`. Expected: ≤ 20 MB in every case; write the numbers in the PR description, and say whether the ≤ 15 MB target was met.
 - [ ] **Step 4: Commit** any fixes; push the branch; open the PR to `main`.
+
+---
+
+## Outcome and items carried to part 3
+
+Built as planned, with these changes from the reviews (all in this branch):
+- "Start with Windows" uses the per-user Run key, not a scheduled task (no admin rights needed).
+- An elevated window never starts the agent, and the agent exits at once if it is started elevated.
+- `hello` and `exit` are served for any protocol version, so a future window can always stop an older agent.
+- A freshly started agent reports no update-check result until its own check finishes; the window trusts the agent only when that check is less than 6 hours old.
+- The update notice is remembered as shown only when Windows really showed it; otherwise it waits for the tray icon to come back.
+- Memory: GC gen0 1 MiB (through `--runtimeopt`), compacting GC after each update check and hourly, NLS instead of ICU, leak analysis every 10 minutes.
+
+Measured on a portable copy with the real GitHub source: 19.24 MB private at 10 minutes, 19.80 MB at 30 minutes. The 20 MB limit is met; the 15 MB target is not.
+
+For part 3 (the Memory view) to pick up:
+- Bring the agent under 20 MB with the 2 s sampling that the open view needs (measured 22.45 MB before the trims), and toward 15 MB. About 3 MB arrive with the first sample: look at PDH and the process list first; then cache group keys and names per (process id, create time).
+- Measure once past 24 hours of history.
+- Not verified on this machine (it would touch the real install): the "Update and restart" click with the agent running, the click on the update notice, and a real uninstall. Check them before the next release.
+- Velopack's own handling of processes running from the app folder during an update was not verified; the window stops the agent first anyway.
+- Smaller items deferred from the reviews: atomic save of `agent.json`; tests for malformed pipe requests and for the uninstall hook; splitting `AgentHost.cs` (about 500 lines); the 250 ms exit delay (the real fix is a reply write not tied to the server's stop token).
