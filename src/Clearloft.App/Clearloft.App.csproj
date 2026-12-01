@@ -30,6 +30,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Desktop app, idle most of the time: favour a small heap over raw GC throughput. -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="Assets\Clearloft.ico" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\Clearloft.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

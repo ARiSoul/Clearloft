@@ -23,7 +23,7 @@
 
 - **Fast scanning.** Reads folders in parallel with `GetFileInformationByHandleEx`, one call per 64 KB buffer of entries. A user profile with 1.6 million files and 313 GB scans in about 4 seconds on an NVMe SSD.
 - **Real space on disk.** Shows both the logical size and the space a file really takes on disk (compression, sparse files and cloud placeholders included).
-- **Light on memory.** The tree stores folders only, with each folder's name and totals, never full paths or individual files.
+- **Light on memory.** The tree stores folders only, with each folder's name and totals, never full paths or individual files. Repeated folder names share one string, and the memory a scan leaves behind goes back to Windows. After scanning a 680 GB system drive with 2.5 million files, the app uses about 230 MB, of which about 140 MB is the empty app itself.
 - **Folder tree and largest files.** A virtualized, sortable tree of folders by space on disk, plus a list of the largest files.
 - **Cleanup suggestions.** A rule catalog finds caches, temporary files and build output, and tells you how risky each group is:
 

@@ -38,6 +38,20 @@ public sealed class Win32DiskScannerTests
     }
 
     [Fact]
+    public async Task Shares_one_string_for_repeated_folder_names()
+    {
+        using var tree = new TempTree();
+        tree.File(@"one\bin\a.dll", 10);
+        tree.File(@"two\bin\b.dll", 10);
+
+        ScanResult result = await _scanner.ScanAsync(tree.Root, cancellationToken: Token);
+
+        DirectoryNode first = Assert.Single(result.Root.Children.Single(c => c.Name == "one").Children);
+        DirectoryNode second = Assert.Single(result.Root.Children.Single(c => c.Name == "two").Children);
+        Assert.Same(first.Name, second.Name);
+    }
+
+    [Fact]
     public async Task Sorts_children_by_space_on_disk()
     {
         using var tree = new TempTree();
