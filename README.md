@@ -19,6 +19,9 @@
 
 ---
 
+> [!NOTE]
+> Clearloft has no installer or release yet. Build it from source (see [Getting started](#getting-started)). An installer with automatic updates is on the [roadmap](#roadmap).
+
 ## Features
 
 - **Fast scanning, two ways.**
@@ -27,7 +30,8 @@
   - If the MFT read fails for any reason, Clearloft falls back to the folder scan on its own. The status line shows "MFT" when it used the MFT.
 - **Real space on disk.** Shows both the logical size and the space a file really takes on disk (compression, sparse files and cloud placeholders included).
 - **Light on memory.** The tree stores folders only, with each folder's name and totals, never full paths or individual files. Repeated folder names share one string, and the memory a scan leaves behind goes back to Windows. After scanning a 680 GB system drive with 2.5 million files, the app uses about 230 MB, of which about 140 MB is the empty app itself.
-- **Folder tree and largest files.** A virtualized, sortable tree of folders by space on disk, plus a list of the largest files.
+- **Folder tree and largest files.** A virtualized tree of folders, sorted by space on disk, plus a list of the largest files.
+- **Actions on any item.** Right-click a folder or file to show it in File Explorer, copy its path, move it to the Recycle Bin or delete it permanently.
 - **Cleanup suggestions.** A rule catalog finds caches, temporary files and build output, and tells you how risky each group is:
 
   | Risk | Meaning | Examples |
@@ -41,39 +45,42 @@
   - Clearloft never deletes anything on its own. You choose each folder.
   - Each item is removed on its own. A file in use is skipped, never blocks the rest, and is reported at the end.
   - You see the progress and can cancel at any time.
-  - A last safety check refuses drive roots, Windows, Program Files and your main user folders, whatever the rules say.
+  - A last safety check refuses drive roots, Windows and your main user folders, whatever the rules say. Cleanup rules can never touch Program Files.
   - Protected folders cannot be selected at all.
   - It never follows junctions or symbolic links, and never opens files during a scan, so OneDrive placeholders are not downloaded. Folders with other reparse points, such as OneDrive, are read like any folder.
   - After a cleanup, Clearloft scans the folder again, so every total stays right.
 - **English, Spanish and Portuguese.** Follows the Windows display language, or the language you choose in the app.
+- **Private.** Clearloft never connects to the network and sends no telemetry.
 - **Modern UI.** Windows 11 look with Mica, light and dark themes.
 
 ## Requirements
 
 - Windows 10 version 1809 or later, or Windows 11 (x64 or ARM64)
 - To build: [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
+- Optional: administrator rights, for complete and faster scans of whole NTFS drives
 
 ## Getting started
 
 ```powershell
 git clone https://github.com/ARiSoul/Clearloft.git
 cd Clearloft
-dotnet build Clearloft.slnx
-dotnet run --project src/Clearloft.App
+.\run.ps1
 ```
 
-Or use the launcher script, which builds only what changed and starts the app:
+`run.ps1` builds only what changed (Release) and starts the app:
 
 ```powershell
-.\run.ps1                 # build (Release) and start
+.\run.ps1                 # build and start
 .\run.ps1 -NoBuild        # start the last build
 .\run.ps1 -Admin          # start as administrator
 .\run.ps1 -Scan C:\       # start and scan a folder
 ```
 
-Run the tests:
+Or use the .NET CLI directly:
 
 ```powershell
+dotnet build Clearloft.slnx
+dotnet run --project src/Clearloft.App
 dotnet test --solution Clearloft.slnx
 ```
 
@@ -85,47 +92,66 @@ dotnet test --solution Clearloft.slnx
 1. Click a drive on the left, or choose **Scan folder…** to scan one folder.
 2. Open the **Folders** tab to explore the folder tree. Click a chevron, or double-click a row, to expand it.
 3. Open **Largest files** to see the largest files.
-4. Right-click any folder or file, or click its **⋯** button, to show it in File Explorer, copy its path, move it to the Recycle Bin or delete it permanently.
+4. Right-click any folder or file, or click its **⋯** button, for its actions.
 5. Open **Cleanup** to see the suggestions. Select folders, or choose **Select safe items**.
 6. Choose **Delete permanently** to free the space at once, or **Move to Recycle Bin** to keep a way back.
 
-Items you pick by hand may be inside Program Files: Clearloft warns you that the program can stop working. Windows itself, drive roots and your main user folders can never be removed. If an item needs administrator rights, choose **Restart as administrator**: Clearloft opens again on the same folder.
-
-If Clearloft crashes, it writes a report to `%LOCALAPPDATA%\Clearloft\logs`.
+> [!TIP]
+> For a complete picture of a system drive, choose **Restart as administrator**. Clearloft opens again on the same folder, reads protected folders, and uses the faster MFT scan for whole NTFS drives. Without administrator rights, some system folders show as *no access* and are not counted.
 
 > [!TIP]
 > Caches such as `node_modules` hold many thousands of small files. Moving them to the Recycle Bin is slow, and the space stays used until you empty it. Delete them permanently instead: their owners create them again.
 
-> [!IMPORTANT]
-> Without administrator rights, some system folders show as *no access*, and their size is not counted.
+Items you pick by hand may be inside Program Files: Clearloft warns you that the program can stop working. To remove a whole program, uninstall it in Windows Settings.
+
+### Where Clearloft keeps its files
+
+| What | Where |
+|---|---|
+| Settings (language) | `%LOCALAPPDATA%\Clearloft\settings.json` |
+| Crash reports | `%LOCALAPPDATA%\Clearloft\logs` |
+| Cleanup rules | `rules.json`, next to `Clearloft.exe` |
 
 ## Languages
 
-Clearloft is available in English, Spanish and Portuguese. By default it follows the Windows display language, and uses English for any other language. To change it, pick a language under **Language** at the bottom left, then restart the app. The choice is saved in `%LOCALAPPDATA%\Clearloft\settings.json`.
+Clearloft is available in English, Spanish and Portuguese. By default it follows the Windows display language, and uses English for any other language. To change it, pick a language under **Language** at the bottom left, then restart the app.
 
 - Interface texts: `src/Clearloft.Localization/Strings.resx` (English) and `Strings.<culture>.resx`.
 - Cleanup rule texts: the `name`, `description` and `advice` fields in `rules.json`, as `{ "en": "…", "es": "…", "pt": "…" }`.
 - A test checks that every text exists in every language, with the same placeholders.
+
+To add a language, see [CONTRIBUTING.md](CONTRIBUTING.md#add-a-language).
 
 ## Architecture
 
 ```
 Clearloft.slnx
 ├─ src/
-│  ├─ Clearloft.Core       Domain model (folder tree, scan results) and interfaces. No dependencies.
-│  ├─ Clearloft.Scanning   Folder scanner, NTFS MFT scanner (Mft/), automatic choice, drive list.
-│  ├─ Clearloft.Cleanup    Rule catalog, analyzer, safety planner, Recycle Bin and permanent deletion.
+│  ├─ Clearloft.Core          Domain model (folder tree, scan results) and interfaces. No dependencies.
+│  ├─ Clearloft.Scanning      Folder scanner, NTFS MFT scanner (Mft/), automatic choice, drive list.
+│  ├─ Clearloft.Cleanup       Rule catalog, analyzer, safety planner, Recycle Bin and permanent deletion.
 │  ├─ Clearloft.Localization  Interface texts (English, Spanish, Portuguese) and language selection.
-│  └─ Clearloft.App        WinUI 3 app: views, view models (MVVM), composition root.
+│  └─ Clearloft.App           WinUI 3 app: views, view models (MVVM), composition root.
 ├─ tests/
-│  └─ Clearloft.Tests      xUnit v3 tests on real temporary folders and fake trees.
-└─ assets/icon/            Icon sources (SVG) and the script that builds the .ico.
+│  └─ Clearloft.Tests         xUnit v3 tests on real temporary folders, fake trees and synthetic NTFS records.
+└─ assets/icon/               Icon sources (SVG) and the script that builds the .ico.
 ```
 
 - Dependencies point inward: `App → Cleanup, Scanning, Localization → Core`.
-- The scanner runs on background threads, reports progress through `IProgress<T>`, and stops with a `CancellationToken`.
-- Each folder node is written only by the worker that reads it, so the tree needs no locks.
+- Scans run on background threads, report progress through `IProgress<T>`, and stop with a `CancellationToken`.
 - The view models do not reference XAML types. Dependency injection wires everything in `App.xaml.cs`.
+
+### Scanning
+
+- `AutoDiskScanner` picks `MftDiskScanner` for a whole NTFS drive when the app runs as administrator, and `Win32DiskScanner` for everything else, or when the MFT read fails.
+- **Folder scan:** workers take folders from a shared queue, read each one with one call per 64 KB of entries, and queue its subfolders. Each folder node is written only by the worker that reads it, so the tree needs no locks.
+- **MFT scan:** one sequential read of the whole MFT builds a flat index (parent, flags and sizes per record). The tree builder then turns it into folders, counting each file once under its first long name. Only the records of the largest files are read a second time, to get their names, so file names are never kept in memory. A fragmented MFT (with an attribute list) is supported.
+
+### Cleanup
+
+- `CleanupAnalyzer` applies the rules in `rules.json` to the scanned tree.
+- `CleanupPlanner` turns a selection into exact paths and refuses anything unsafe. It is the last check before any deletion.
+- `CleanupExecutor` removes the paths one by one, to the Recycle Bin or permanently, with progress and cancel.
 
 ## Cleanup rules
 
@@ -150,19 +176,27 @@ The rules live in [`src/Clearloft.Cleanup/rules.json`](src/Clearloft.Cleanup/rul
 
 ## Roadmap
 
-- [x] MFT scanner for NTFS (whole drive in seconds, as administrator), with hard links counted once
-- [x] "Restart as administrator" for complete scans
+Done:
+
+- [x] Folder scan, folder tree, largest files and cleanup suggestions
+- [x] Recycle Bin and permanent deletion, with progress and cancel
+- [x] Actions on any folder or file
+- [x] English, Spanish and Portuguese UI
+- [x] "Restart as administrator"
+- [x] About 30% less memory after a scan
+- [x] MFT scanner for NTFS, with hard links counted once
+
+Next:
+
 - [ ] Treemap view
 - [ ] Installer and automatic updates with [Velopack](https://velopack.io)
-- [x] English, Spanish and Portuguese UI
-- [x] Permanent deletion, with progress and cancel
 - [ ] Rule for old, unused large files
+
+See [CHANGELOG.md](CHANGELOG.md) for the details of each change.
 
 ## Contributing
 
-Issues and pull requests are welcome. Before you open a pull request, run `dotnet build` and `dotnet test` with no warnings. The build treats warnings as errors.
-
-To change the icon, edit the SVG files in `assets/icon/`, then run `python assets/icon/build_icon.py` (needs Microsoft Edge and Pillow).
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test, add cleanup rules and add a language.
 
 ## License
 

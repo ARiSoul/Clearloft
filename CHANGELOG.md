@@ -1,0 +1,33 @@
+# Changelog
+
+All notable changes to Clearloft are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Clearloft has no released version yet: every change so far is under **Unreleased**.
+
+## [Unreleased]
+
+### Added
+
+- **NTFS MFT scanner** ([#3](https://github.com/ARiSoul/Clearloft/pull/3)). As administrator, a whole NTFS drive is scanned by reading the Master File Table directly: 5 to 8 seconds for 2.5 million files, no "access denied", and hard links counted once. A fragmented MFT is supported. Clearloft falls back to the folder scan if the MFT read fails, and the status line shows "MFT" when it used the MFT.
+- **Actions on any folder or file** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)): show in File Explorer, copy path, move to the Recycle Bin, delete permanently. Available from a right-click or the **⋯** button.
+- **Permanent deletion** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)), behind an "I understand that this cannot be undone" check box.
+- **Progress and cancel** for every cleanup ([#1](https://github.com/ARiSoul/Clearloft/pull/1)), with a report of the items that stayed.
+- **English, Spanish and Portuguese** interface and cleanup rules ([#1](https://github.com/ARiSoul/Clearloft/pull/1)). Follows the Windows display language, or the language chosen in the app.
+- **Restart as administrator** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)), which opens the app again on the same folder.
+- **Crash reports** in `%LOCALAPPDATA%\Clearloft\logs` ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
+- **`run.ps1` launcher**: builds only what changed and starts the app ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
+- Folder scan, folder tree, largest files, cleanup suggestions from a rule catalog, Recycle Bin support, original icon, README, MIT license and CI (initial version).
+
+### Changed
+
+- **About 30% less memory after a scan** ([#2](https://github.com/ARiSoul/Clearloft/pull/2)): 330 MB down to 227 MB after a full scan of a 680 GB system drive. Repeated folder names share one string, children are stored in exact-size arrays, and the memory a scan leaves behind goes back to Windows.
+- **Cleanups remove items one by one** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)), without Windows dialogs. A file in use no longer blocks the rest.
+- After a cleanup, Clearloft scans the folder again, so every total stays right ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
+- The folder picker also works when Clearloft runs as administrator ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
+
+### Fixed
+
+- **OneDrive folders were skipped** ([#3](https://github.com/ARiSoul/Clearloft/pull/3)). Only junctions and symbolic links are skipped now; folders with other reparse points are read like any folder.
+- **Moving many files to the Recycle Bin could hang at 99%** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)), and the cleanup buttons then stayed disabled.
+
+### Security
+
+- A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
