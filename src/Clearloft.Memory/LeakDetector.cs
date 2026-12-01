@@ -32,10 +32,22 @@ public static class LeakDetector
     /// <summary>A sample below this share of the one before it marks a restart.</summary>
     public const double RestartDropRatio = 0.5;
 
-    /// <summary>Returns the trend when the series grows like a leak by <paramref name="thresholds"/>; otherwise null.</summary>
+    /// <summary>
+    /// The trailing windows that are judged, shortest first. A leak that starts after a long stable
+    /// period shows in a short window long before it shows over the whole day.
+    /// </summary>
+    private static readonly TimeSpan[] Windows =
+        [TimeSpan.FromHours(2), TimeSpan.FromHours(4), TimeSpan.FromHours(8), TimeSpan.FromHours(24)];
+
+    /// <summary>
+    /// Returns the trend when the series grows like a leak by <paramref name="thresholds"/>; otherwise null.
+    /// Each trailing window of 2, 4, 8 and 24 hours (cut at the last restart) is judged; the longest one that
+    /// qualifies wins, so the trend starts as early as the data allows.
+    /// </summary>
+    /// <remarks>The samples must be in time order, oldest first.</remarks>
     public static LeakTrend? Analyze(IReadOnlyList<MemorySample> series, LeakThresholds thresholds)
     {
-        // 1. Start the window at the last restart.
+        // 1. Start at the last restart.
         var first = 0;
         for (var i = 1; i < series.Count; i++)
         {
@@ -47,27 +59,65 @@ public static class LeakDetector
         if (n < 2)
             return null;
 
-        // 2. Active hours: long gaps count as one minute.
-        var x = new double[n];
+        // 2. Active time in ticks (exact, so window edges do not drift): long gaps count as one minute.
+        var x = new long[n];
         for (var i = 1; i < n; i++)
         {
             var gap = series[first + i].AtUtc - series[first + i - 1].AtUtc;
             if (gap > MaxGap)
                 gap = TimeSpan.FromMinutes(1);
-            x[i] = x[i - 1] + gap.TotalHours;
+            x[i] = x[i - 1] + gap.Ticks;
         }
 
-        // 3. The active span must cover the window.
-        var span = x[n - 1];
-        if (span < thresholds.MinWindow.TotalHours)
+        // 3. Judge the trailing windows, longest first. A window starts at the last sample that
+        //    leaves at least its length of active time, or at the restart when the series is shorter.
+        var end = x[n - 1];
+        var lastStart = -1;
+        for (var w = Windows.Length - 1; w >= 0; w--)
+        {
+            var length = Windows[w].Ticks;
+            var windowStart = 0;
+            for (var i = n - 1; i >= 0; i--)
+            {
+                if (end - x[i] >= length)
+                {
+                    windowStart = i;
+                    break;
+                }
+            }
+
+            if (windowStart == lastStart)
+                continue;
+            lastStart = windowStart;
+
+            var trend = Fit(series, first + windowStart, x, windowStart, thresholds);
+            if (trend is not null)
+                return trend;
+        }
+
+        return null;
+    }
+
+    /// <summary>Fits a line over the samples from <paramref name="from"/> (index into <paramref name="x"/>) to the end.</summary>
+    private static LeakTrend? Fit(IReadOnlyList<MemorySample> series, int seriesFrom, long[] x, int from, LeakThresholds thresholds)
+    {
+        var n = x.Length - from;
+        if (n < 2)
             return null;
 
-        // 4. Least-squares fit of bytes over active hours.
+        // 4. The active span must cover the least window.
+        if (x[^1] - x[from] < thresholds.MinWindow.Ticks)
+            return null;
+
+        double Hours(int i) => (double)(x[from + i] - x[from]) / TimeSpan.TicksPerHour;
+        var span = Hours(n - 1);
+
+        // 5. Least-squares fit of bytes over active hours since the window start.
         double sumX = 0, sumY = 0;
         for (var i = 0; i < n; i++)
         {
-            sumX += x[i];
-            sumY += series[first + i].Bytes;
+            sumX += Hours(i);
+            sumY += series[seriesFrom + i].Bytes;
         }
 
         var meanX = sumX / n;
@@ -75,8 +125,8 @@ public static class LeakDetector
         double sxx = 0, sxy = 0, syy = 0;
         for (var i = 0; i < n; i++)
         {
-            var dx = x[i] - meanX;
-            var dy = series[first + i].Bytes - meanY;
+            var dx = Hours(i) - meanX;
+            var dy = series[seriesFrom + i].Bytes - meanY;
             sxx += dx * dx;
             sxy += dx * dy;
             syy += dy * dy;
@@ -91,22 +141,21 @@ public static class LeakDetector
         double ssRes = 0;
         for (var i = 0; i < n; i++)
         {
-            var residual = series[first + i].Bytes - (intercept + slope * x[i]);
+            var residual = series[seriesFrom + i].Bytes - (intercept + slope * Hours(i));
             ssRes += residual * residual;
         }
 
-        // 5. Needs a rising, steady line.
+        // 6. Needs a rising, steady line.
         var rSquared = 1 - ssRes / syy;
         if (slope <= 0 || rSquared < thresholds.MinRSquared)
             return null;
 
-        // 6-7. Growth of the fitted line must be large in bytes and in share.
+        // 7. Growth of the fitted line must be large in bytes and in share.
         var start = intercept;
         var growth = slope * span;
         if (growth < thresholds.MinGrowthBytes || start <= 0 || growth / start < thresholds.MinGrowthRatio)
             return null;
 
-        // 8.
-        return new LeakTrend(series[first].AtUtc, (long)growth, slope);
+        return new LeakTrend(series[seriesFrom].AtUtc, (long)growth, slope);
     }
 }

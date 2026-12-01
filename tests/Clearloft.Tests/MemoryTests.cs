@@ -153,6 +153,23 @@ public class LeakDetectorTests
         Assert.NotNull(trend);
         Assert.Equal(GB, trend.GrowthBytes, GB / 20.0);
         Assert.Equal(series[0].AtUtc, trend.SinceUtc);
+        var activeHours = (series[^1].AtUtc - series[0].AtUtc).TotalHours;
+        Assert.Equal(GB / activeHours, trend.BytesPerHour, GB / activeHours * 0.05);
+    }
+
+    [Fact]
+    public void Flags_a_leak_that_starts_after_a_long_stable_period()
+    {
+        // 21 h flat (00:00-20:59), then a ramp over a full 3 h (21:00-24:00).
+        var flat = Enumerable.Repeat(GB, 21 * 60).ToArray();
+        var bytes = flat.Concat(Ramp(GB, 2 * GB, 3 * 60 + 1)).ToArray();
+        var series = Series(Minute, bytes);
+        var rampStart = series[flat.Length].AtUtc;
+
+        var trend = LeakDetector.Analyze(series, LeakThresholds.Apps);
+
+        Assert.NotNull(trend);
+        Assert.InRange(trend.SinceUtc, rampStart.AddHours(-1), rampStart.AddHours(1));
     }
 
     [Fact]
