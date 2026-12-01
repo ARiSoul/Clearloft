@@ -30,6 +30,28 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
     /// <summary>The working set of "Memory Compression" from the last <see cref="ReadProcesses"/>, or null.</summary>
     private long? _compressedBytes;
 
+    /// <summary>
+    /// True (the default) to read the standby, modified and free lists and the hard faults through PDH. Setting it to
+    /// false closes the PDH query, which releases its memory, and those values are null; setting it to true opens the
+    /// query again, and the first hard-fault rate after that is null.
+    /// </summary>
+    public bool IncludeListCounters
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value)
+            {
+                _pdh.Open();
+            }
+            else
+            {
+                _pdh.Close();
+            }
+        }
+    } = true;
+
     /// <summary>The <c>OpenProcess</c> attempts made by the last <see cref="ReadProcesses"/>.</summary>
     internal int PathLookups { get; private set; }
 

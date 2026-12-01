@@ -112,6 +112,52 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void The_lease_lasts_six_seconds()
+    {
+        var clock = new FakeTimeProvider();
+        var lease = new ViewLease(clock);
+        Assert.False(lease.IsActive);
+
+        lease.Renew();
+        clock.Advance(TimeSpan.FromSeconds(5.9));
+        Assert.True(lease.IsActive);
+
+        clock.Advance(TimeSpan.FromSeconds(0.1));
+        Assert.False(lease.IsActive);
+        Assert.Equal(TimeSpan.FromSeconds(6), ViewLease.Length);
+    }
+
+    [Fact]
+    public void A_snapshot_request_renews_the_lease_and_returns_the_view()
+    {
+        var clock = new FakeTimeProvider();
+        var lease = new ViewLease(clock);
+        int requested = 0;
+        var state = new AgentState(AgentVersion, () => { }, lease, () => requested++);
+        var system = new Clearloft.Memory.SystemMemory(1, 1, 1, 1, 1, 1, null, null, null, null, null);
+        var view = new MemoryView(clock.GetUtcNow().UtcDateTime, system, [], 0, [], true);
+        state.PublishMemory(view);
+
+        AgentResponse response = state.Handle(new AgentRequest(AgentCommands.MemorySnapshot));
+
+        Assert.True(response.Ok);
+        Assert.Same(view, response.Memory);
+        Assert.True(lease.IsActive);
+        Assert.Equal(1, requested);
+    }
+
+    [Fact]
+    public void A_snapshot_before_the_first_view_returns_no_memory()
+    {
+        var state = new AgentState(AgentVersion, () => { }, new ViewLease(new FakeTimeProvider()), () => { });
+
+        AgentResponse response = state.Handle(new AgentRequest(AgentCommands.MemorySnapshot));
+
+        Assert.True(response.Ok);
+        Assert.Null(response.Memory);
+    }
+
+    [Fact]
     public void The_menu_shows_update_only_when_one_was_found()
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;

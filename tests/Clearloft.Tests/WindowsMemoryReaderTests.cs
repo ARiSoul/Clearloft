@@ -21,6 +21,28 @@ public sealed class WindowsMemoryReaderTests
     }
 
     [Fact]
+    public void List_counters_are_null_while_closed()
+    {
+        using var reader = new WindowsMemoryReader { IncludeListCounters = false };
+        SystemMemory closed = reader.ReadSystem();
+        Assert.Null(closed.StandbyBytes);
+        Assert.Null(closed.ModifiedBytes);
+        Assert.Null(closed.FreeBytes);
+        Assert.Null(reader.ReadSystem().HardFaultsPerSecond);
+
+        reader.IncludeListCounters = true;
+        Assert.Null(reader.ReadSystem().HardFaultsPerSecond);     // the first rate after reopening
+        SystemMemory open = reader.ReadSystem();
+        Assert.NotNull(open.StandbyBytes);
+        Assert.NotNull(open.ModifiedBytes);
+        Assert.NotNull(open.FreeBytes);
+        Assert.NotNull(open.HardFaultsPerSecond);
+
+        reader.IncludeListCounters = false;
+        Assert.Null(reader.ReadSystem().StandbyBytes);
+    }
+
+    [Fact]
     public void Reuses_cached_paths_on_the_next_read()
     {
         using var reader = new WindowsMemoryReader();

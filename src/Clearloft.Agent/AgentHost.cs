@@ -23,6 +23,7 @@ internal sealed class AgentHost
     private const string WindowClassName = "Clearloft.Agent.Window";
     private const uint TrayCallbackMessage = WM_APP + 1;
     private const uint UpdateDoneMessage = WM_APP + 2;
+    private const uint ViewRequestedMessage = WM_APP + 3;
     private const nuint SampleTimerId = 1;
     private const nuint UpdateTimerId = 2;
     private const nuint CloseTimerId = 3;
@@ -31,6 +32,9 @@ internal sealed class AgentHost
     private const uint UserTimerMaximum = 0x7FFF_FFFF;
 
     private static readonly TimeSpan DefaultSampleInterval = TimeSpan.FromSeconds(60);
+
+    /// <summary>The sampling interval while the Memory view keeps the lease.</summary>
+    private static readonly TimeSpan ViewSampleInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan UpdateTimerInterval = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan CompactTimerInterval = TimeSpan.FromHours(1);
 
@@ -65,6 +69,9 @@ internal sealed class AgentHost
     private bool _shutDown;
     private int _exitCode;
 
+    /// <summary>True in the 2-second mode. Written on the window thread; the pipe thread reads it to skip needless posts.</summary>
+    private bool _viewMode;
+
     /// <summary>The result of the last update check, handed from the worker to the window thread.</summary>
     private UpdateResult? _updateResult;
 
@@ -79,7 +86,14 @@ internal sealed class AgentHost
 
         // The status stays empty until this process completes a check: a saved stamp says nothing about the
         // version found then, so the window must not trust it. The saved stamp still drives the schedule.
-        _state = new AgentState(AgentVersion, () => PostMessage(_hwnd, WM_CLOSE, 0, 0));
+        _state = new AgentState(
+            AgentVersion,
+            () => PostMessage(_hwnd, WM_CLOSE, 0, 0),
+            new ViewLease(TimeProvider.System),
+            OnViewRequestedFromPipe);
+
+        // Start state: the 60-second mode, without the PDH query and its memory.
+        _reader.IncludeListCounters = false;
     }
 
     /// <summary>The informational version of the agent, without the "+metadata" part.</summary>
@@ -196,6 +210,10 @@ internal sealed class AgentHost
                 OnUpdateDone();
                 return 0;
 
+            case ViewRequestedMessage:
+                EnterViewMode();
+                return 0;
+
             case WM_POWERBROADCAST:
                 if (wParam == PBT_APMRESUMEAUTOMATIC && _schedule.IsDueAfterResume())
                 {
@@ -285,11 +303,57 @@ internal sealed class AgentHost
         }
     }
 
+    /// <summary>
+    /// Runs on a pipe thread for each snapshot request: only posts a message, and only when the host is not in the
+    /// 2-second mode already. A request that comes while the host leaves that mode posts nothing; the next one does.
+    /// </summary>
+    private void OnViewRequestedFromPipe()
+    {
+        if (!Volatile.Read(ref _viewMode))
+        {
+            PostMessage(_hwnd, ViewRequestedMessage, 0, 0);
+        }
+    }
+
+    /// <summary>Switches to the 2-second mode with the PDH counters open, and takes a sample at once.</summary>
+    private void EnterViewMode()
+    {
+        if (_viewMode || _shutDown)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _viewMode, true);
+        _reader.IncludeListCounters = true;
+        SetTimer(_hwnd, SampleTimerId, ToTimerMs(ViewSampleInterval), 0);
+        Sample();
+    }
+
+    /// <summary>Switches back to the normal interval, closes the PDH query and stops building views. The last view stays published.</summary>
+    private void LeaveViewMode()
+    {
+        Volatile.Write(ref _viewMode, false);
+        _reader.IncludeListCounters = false;
+        SetTimer(_hwnd, SampleTimerId, ToTimerMs(SampleInterval()), 0);
+
+        // The 2-second mode allocated a view every sample: give that memory back at once, as after an update check.
+        Compact();
+    }
+
     private void Sample()
     {
+        if (_viewMode && !_state.Lease.IsActive)
+        {
+            LeaveViewMode();
+        }
+
         try
         {
-            _monitor.Sample();
+            MemorySnapshot snapshot = _monitor.Sample();
+            if (_viewMode)
+            {
+                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true));
+            }
         }
         catch (Exception e)
         {
