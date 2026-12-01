@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes to Clearloft are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Clearloft has no released version yet: every change so far is under **Unreleased**.
+All notable changes to Clearloft are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-01
+
+The first release.
 
 ### Added
 
@@ -33,3 +37,6 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 ### Security
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
+
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/ARiSoul/Clearloft/releases/tag/v0.1.0
