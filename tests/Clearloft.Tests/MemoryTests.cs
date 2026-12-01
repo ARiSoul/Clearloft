@@ -266,3 +266,97 @@ public class MemoryWarningsTests
         Assert.Single(warnings, w => w.Kind == MemoryWarningKind.DriverLeak);
     }
 }
+
+public class MemoryMonitorTests
+{
+    private const long Gb = 1L << 30;
+    private const string LeakerPath = @"C:\Apps\leaker.exe";
+    private static readonly string LeakerId = LeakerPath.ToLowerInvariant();
+
+    private static ProcessMemory Proc(int id, string path, long bytes) =>
+        new(id, 0, Path.GetFileName(path), path, 1, bytes, bytes, TimeSpan.Zero, false);
+
+    [Fact]
+    public void Records_history_at_most_once_a_minute()
+    {
+        var clock = new FakeTimeProvider();
+        var reader = new FakeMemoryReader { Processes = new([Proc(1, LeakerPath, Gb)], 0) };
+        var monitor = new MemoryMonitor(reader, clock);
+
+        for (var s = 0; s < 180; s += 2)
+        {
+            monitor.Sample();
+            clock.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        Assert.Equal(3, monitor.History.Series(LeakerId).Count);
+    }
+
+    [Fact]
+    public void Reports_a_leaking_app_as_a_suspect()
+    {
+        var clock = new FakeTimeProvider();
+        var minute = 0;
+        var reader = new FakeMemoryReader
+        {
+            ProcessesFactory = () => new([Proc(1, LeakerPath, Gb + Gb * minute / 180)], 0),
+        };
+        var monitor = new MemoryMonitor(reader, clock);
+
+        MemorySnapshot? last = null;
+        for (minute = 0; minute <= 180; minute++)
+        {
+            last = monitor.Sample();
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        LeakSuspect suspect = Assert.Single(last!.Suspects);
+        Assert.Equal(LeakerId, suspect.AppId);
+        Assert.Equal("leaker", suspect.DisplayName);
+    }
+
+    [Fact]
+    public void Keeps_a_suspect_tracked_outside_the_top_50()
+    {
+        var clock = new FakeTimeProvider();
+        var minute = 0;
+        var reader = new FakeMemoryReader
+        {
+            ProcessesFactory = () =>
+            {
+                var list = new List<ProcessMemory> { Proc(1, LeakerPath, Gb + Gb * minute / 180) };
+                if (minute >= 150)
+                {
+                    for (var i = 0; i < 60; i++)
+                        list.Add(Proc(100 + i, $@"C:\Big\big{i}.exe", 4 * Gb));
+                }
+
+                return new(list, 0);
+            },
+        };
+        var monitor = new MemoryMonitor(reader, clock);
+
+        MemorySnapshot? last = null;
+        for (minute = 0; minute < 180; minute++)
+        {
+            last = monitor.Sample();
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.Contains(last!.Suspects, s => s.AppId == LeakerId);
+        Assert.Equal(180, monitor.History.Series(LeakerId).Count);
+    }
+
+    [Fact]
+    public void Passes_on_unreadable_processes_and_warnings()
+    {
+        var reader = new FakeMemoryReader { Processes = new([Proc(1, LeakerPath, Gb)], 7) };
+        reader.System = reader.System with { CommitChargeBytes = 23 * Gb, CommitLimitBytes = 24 * Gb };
+        var monitor = new MemoryMonitor(reader, new FakeTimeProvider());
+
+        var snapshot = monitor.Sample();
+
+        Assert.Equal(7, snapshot.UnreadableProcesses);
+        Assert.Contains(snapshot.Warnings, w => w.Kind == MemoryWarningKind.CommitNearLimit);
+    }
+}
