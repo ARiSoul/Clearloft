@@ -1,4 +1,5 @@
 using System.Reflection;
+using Clearloft.Agent.Contracts;
 using Clearloft.Updates;
 using Velopack;
 
@@ -29,7 +30,11 @@ public interface IUpdateService
 public sealed class VelopackUpdateService : IUpdateService
 {
     private readonly UpdateManager _manager = new(UpdateSources.Create());
+    private readonly IAgentLauncher _launcher;
+    private readonly AgentClient _agent = new(AgentProtocol.PipeName());
     private UpdateInfo? _pending;
+
+    public VelopackUpdateService(IAgentLauncher launcher) => _launcher = launcher;
 
     public bool IsInstalled => _manager.IsInstalled;
 
@@ -45,18 +50,38 @@ public sealed class VelopackUpdateService : IUpdateService
             return null;
         }
 
+        // The agent checks in the background: use its answer when it has already checked.
+        AgentResponse? status = await _agent.SendAsync(AgentCommands.UpdateStatus);
+        if (status is { Ok: true, LastUpdateCheckUtc: not null })
+        {
+            return status.AvailableVersion;
+        }
+
+        return await CheckForUpdatesAsync();
+    }
+
+    private async Task<string?> CheckForUpdatesAsync()
+    {
         _pending = await _manager.CheckForUpdatesAsync();
         return _pending?.TargetFullRelease.Version.ToString();
     }
 
     public async Task DownloadAndRestartAsync(IProgress<int>? progress = null)
     {
-        if (_pending is null)
+        // The version may come from the agent: then this service has no update to download yet.
+        if (_pending is null && await CheckForUpdatesAsync() is null)
         {
             return;
         }
 
-        await _manager.DownloadUpdatesAsync(_pending, progress is null ? null : progress.Report);
-        _manager.ApplyUpdatesAndRestart(_pending);
+        await _manager.DownloadUpdatesAsync(_pending!, progress is null ? null : progress.Report);
+
+        // The agent holds files of the installation: stop it before the update replaces them.
+        if (!await _launcher.StopAsync())
+        {
+            CrashLog.Write(new InvalidOperationException("The agent did not stop before the update."));
+        }
+
+        _manager.ApplyUpdatesAndRestart(_pending!);
     }
 }

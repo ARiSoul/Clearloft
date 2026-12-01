@@ -63,7 +63,17 @@ public partial class App : Application
             main.ScanCommand.Execute(path);
         }
 
-        // Installed copies look for a newer release on GitHub, once, in the background.
+        // Installed copies start the tray agent, then look for a newer release, in the background.
+        // The agent may still be starting: the check then falls back to its own.
+        try
+        {
+            _ = _services.GetRequiredService<IAgentLauncher>().EnsureRunningAsync();
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write(e);
+        }
+
         _ = main.Updates.CheckAsync();
     }
 
@@ -103,6 +113,7 @@ public partial class App : Application
         services.AddSingleton<OperationViewModel>();
         services.AddSingleton<ItemActionsViewModel>();
         services.AddSingleton<TreemapViewModel>();
+        services.AddSingleton<IAgentLauncher, AgentLauncher>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
         services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<CleanupViewModel>();

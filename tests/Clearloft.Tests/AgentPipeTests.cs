@@ -29,6 +29,19 @@ public sealed class AgentPipeTests
     }
 
     [Fact]
+    public async Task The_client_reports_an_older_protocol_version()
+    {
+        var pipe = NewPipeName();
+        await using var server = new AgentServer(pipe, "0.1.0", new FakeHandler(_ => new AgentResponse(true, 0, "0.1.0")));
+        server.Start();
+
+        var response = await new AgentClient(pipe).SendAsync(AgentCommands.Hello, TestContext.Current.CancellationToken);
+
+        Assert.NotNull(response);
+        Assert.Equal(0, response.ProtocolVersion);
+    }
+
+    [Fact]
     public async Task The_client_returns_null_when_no_agent_runs()
     {
         var watch = Stopwatch.StartNew();
