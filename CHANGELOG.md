@@ -4,6 +4,10 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- Memory diagnosis library (`Clearloft.Memory`): system and per-app memory, a 24-hour history and leak detection. Not visible in the app yet.
+
 ## [0.1.4] - 2026-12-01
 
 ### Added
