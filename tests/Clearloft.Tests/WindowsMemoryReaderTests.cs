@@ -36,6 +36,20 @@ public sealed class WindowsMemoryReaderTests
     }
 
     [Fact]
+    public void A_second_read_creates_almost_no_name_strings()
+    {
+        using var reader = new WindowsMemoryReader();
+        _ = reader.ReadProcesses();
+        Assert.True(reader.NameAllocations > 0);
+
+        ProcessReadResult result = reader.ReadProcesses();
+
+        Assert.True(
+            reader.NameAllocations < result.Processes.Count / 10.0,
+            $"{reader.NameAllocations} name strings for {result.Processes.Count} processes.");
+    }
+
+    [Fact]
     public void Reads_this_test_process()
     {
         // Windows charges CPU time per clock tick (15.6 ms), so a young test process

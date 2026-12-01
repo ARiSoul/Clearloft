@@ -1,0 +1,62 @@
+using Clearloft.Agent.Contracts;
+using Clearloft.Memory;
+
+namespace Clearloft.Tests;
+
+public sealed class MemoryViewBuilderTests
+{
+    private static readonly DateTime Now = new(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly SystemMemory System = new(1, 1, 1, 1, 1, 1, null, null, null, null, null);
+
+    private static AppGroup App(string id, long bytes) =>
+        new(id, id.ToUpperInvariant(), @"C:\" + id + ".exe",
+            [new ProcessMemory(1, 0, id, @"C:\" + id + ".exe", 1, bytes, bytes / 2, TimeSpan.Zero, true)]);
+
+    private static MemorySnapshot Snapshot(IReadOnlyList<AppGroup> apps, IReadOnlyList<LeakSuspect>? suspects = null) =>
+        new(Now, System, apps, 0, suspects ?? [], []);
+
+    [Fact]
+    public void Keeps_the_50_largest_apps_in_order()
+    {
+        var apps = Enumerable.Range(0, 60).Select(i => App("app" + i, 1000 - i)).ToList();
+
+        var view = MemoryViewBuilder.Build(Snapshot(apps), new MemoryHistory(), hasHistory: false);
+
+        Assert.Equal(50, view.Apps.Count);
+        Assert.Equal("app0", view.Apps[0].Id);
+        Assert.Equal("APP0", view.Apps[0].Name);
+        Assert.Equal(@"C:\app0.exe", view.Apps[0].Path);
+        Assert.Equal(1000, view.Apps[0].PrivateBytes);
+        Assert.All(view.Apps, a => Assert.Equal(Enumerable.Repeat(-1L, 48), a.Trend));
+        Assert.False(view.HasHistory);
+    }
+
+    [Fact]
+    public void Attaches_the_leak_trend_of_a_suspect()
+    {
+        var trend = new LeakTrend(Now.AddHours(-2), 500, 250);
+        var snapshot = Snapshot([App("a", 20), App("b", 10)], [new LeakSuspect("a", "A", trend)]);
+
+        var view = MemoryViewBuilder.Build(snapshot, new MemoryHistory(), hasHistory: true);
+
+        Assert.Same(trend, view.Apps[0].Leak);
+        Assert.Null(view.Apps[1].Leak);
+        Assert.True(view.HasHistory);
+    }
+
+    [Fact]
+    public void Trend_comes_from_the_history()
+    {
+        var history = new MemoryHistory();
+        var apps = new List<AppGroup> { App("a", 100) };
+        for (var m = 180; m >= 0; m--)
+            history.Record(Now.AddMinutes(-m), apps, 0, new HashSet<string>());
+
+        var view = MemoryViewBuilder.Build(Snapshot(apps), history, hasHistory: true);
+
+        var trend = view.Apps[0].Trend;
+        Assert.Equal(48, trend.Length);
+        Assert.All(trend.TakeLast(6), v => Assert.NotEqual(-1, v));
+        Assert.Equal(-1, trend[0]);
+    }
+}

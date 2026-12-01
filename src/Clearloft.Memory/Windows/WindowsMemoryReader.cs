@@ -18,11 +18,11 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
     private readonly HashSet<int> _windowOwners = [];
     private char[] _pathBuffer = new char[1_024];
 
-    /// <summary>Image paths of the live processes; a null value is a path that could not be read. Keyed by id and start time, so a reused id misses.</summary>
-    private Dictionary<(int Id, long CreateTime), string?> _paths = [];
+    /// <summary>Image names and paths of the live processes; a null path is one that could not be read. Keyed by id and start time, so a reused id misses.</summary>
+    private Dictionary<(int Id, long CreateTime), ProcessText> _paths = [];
 
     /// <summary>The cache being built by the current read; swapped with <see cref="_paths"/> at its end, which drops the processes that are gone.</summary>
-    private Dictionary<(int Id, long CreateTime), string?> _nextPaths = [];
+    private Dictionary<(int Id, long CreateTime), ProcessText> _nextPaths = [];
 
     /// <summary>The buffer for the NT process list, kept between calls and grown when too small.</summary>
     private byte[] _processBuffer = new byte[256 * 1024];
@@ -32,6 +32,9 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
 
     /// <summary>The <c>OpenProcess</c> attempts made by the last <see cref="ReadProcesses"/>.</summary>
     internal int PathLookups { get; private set; }
+
+    /// <summary>The image name strings created by the last <see cref="ReadProcesses"/> (the group ids are cached by <see cref="AppGrouper"/>).</summary>
+    internal int NameAllocations { get; private set; }
 
     /// <inheritdoc />
     public unsafe SystemMemory ReadSystem()
@@ -76,6 +79,7 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
     {
         CollectWindowOwners();
         PathLookups = 0;
+        NameAllocations = 0;
         _nextPaths.Clear();
 
         var processes = new List<ProcessMemory>(capacity: 512);
@@ -92,7 +96,7 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
                 if (process is not null)
                 {
                     processes.Add(process);
-                    if (process.Name == MemoryCompressionName)
+                    if (process.Name.Length == MemoryCompressionName.Length && process.Name == MemoryCompressionName)
                     {
                         compressed = process.WorkingSetBytes;
                     }
@@ -152,30 +156,36 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
             return null;
         }
 
-        string name = entry->ImageName.Length == 0
-            ? string.Empty
-            : new string((char*)entry->ImageName.Buffer, 0, entry->ImageName.Length / sizeof(char));
-
         var key = (id, (long)entry->CreateTime);
-        if (!_paths.TryGetValue(key, out string? path))
+        if (!_paths.TryGetValue(key, out ProcessText text))
         {
             PathLookups++;
-            path = ReadPath((uint)id);
+            string name = string.Empty;
+            if (entry->ImageName.Length != 0)
+            {
+                name = new string((char*)entry->ImageName.Buffer, 0, entry->ImageName.Length / sizeof(char));
+                NameAllocations++;
+            }
+
+            text = new ProcessText(name, ReadPath((uint)id));
         }
 
-        _nextPaths[key] = path;
+        _nextPaths[key] = text;
 
         return new ProcessMemory(
             Id: id,
             ParentId: (int)entry->InheritedFromUniqueProcessId,
-            Name: name,
-            ExecutablePath: path,
+            Name: text.Name,
+            ExecutablePath: text.Path,
             SessionId: (int)entry->SessionId,
             PrivateBytes: (long)entry->PrivatePageCount,
             WorkingSetBytes: (long)entry->WorkingSetSize,
             CpuTime: TimeSpan.FromTicks(entry->KernelTime + entry->UserTime),
             HasVisibleWindow: _windowOwners.Contains(id));
     }
+
+    /// <summary>The strings of one process, kept while it lives so a read does not create them again.</summary>
+    private readonly record struct ProcessText(string Name, string? Path);
 
     /// <summary>Reads the full path of a process, or null when it cannot be opened (access denied, exited).</summary>
     private unsafe string? ReadPath(uint processId)
