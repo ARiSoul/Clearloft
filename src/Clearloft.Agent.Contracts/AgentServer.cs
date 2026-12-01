@@ -18,6 +18,8 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
     private const int MaxConnections = 4;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan FirstRetryDelay = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan LastRetryDelay = TimeSpan.FromSeconds(5);
 
     private readonly CancellationTokenSource _stop = new();
     private Task[] _loops = [];
@@ -36,6 +38,7 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
 
     private async Task AcceptLoopAsync(CancellationToken stop)
     {
+        var retryDelay = FirstRetryDelay;
         while (!stop.IsCancellationRequested)
         {
             try
@@ -47,6 +50,7 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
                     PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
+                retryDelay = FirstRetryDelay;
                 await ServeAsync(pipe, stop).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested)
@@ -55,10 +59,12 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
             }
             catch (Exception)
             {
-                // A client error or a pipe error must not stop the loop. Pause briefly so a
-                // persistent failure (for example no free pipe instance) does not spin.
-                try { await Task.Delay(50, stop).ConfigureAwait(false); }
+                // A client error or a pipe error must not stop the loop. Pause, longer after each failure in a
+                // row (up to 5 s), so a persistent failure (for example no free pipe instance) does not spin.
+                try { await Task.Delay(retryDelay, stop).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
+
+                retryDelay = retryDelay * 2 < LastRetryDelay ? retryDelay * 2 : LastRetryDelay;
             }
         }
     }
@@ -74,9 +80,9 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
             var request = await AgentFraming.ReadAsync(pipe, AgentProtocol.RequestInfo, timeout.Token).ConfigureAwait(false);
             response = request is null
                 ? Failure("The request is empty.")
-                : request.ProtocolVersion != AgentProtocol.Version
-                    ? Failure($"The protocol version {request.ProtocolVersion} is not supported.")
-                    : Run(request);
+                : IsServed(request)
+                    ? Run(request)
+                    : Failure($"The protocol version {request.ProtocolVersion} is not supported.");
         }
         catch (Exception e) when (e is InvalidDataException or EndOfStreamException or IOException or JsonException)
         {
@@ -97,6 +103,14 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
             // The pipe is not writable any more. Drop the connection.
         }
     }
+
+    /// <summary>
+    /// <c>hello</c> and <c>exit</c> are served whatever the version, so a window of any version can find and stop
+    /// this agent. Other commands need at least this version; unknown commands go to the handler, which refuses them.
+    /// </summary>
+    private static bool IsServed(AgentRequest request) =>
+        request.Command is AgentCommands.Hello or AgentCommands.Exit
+        || request.ProtocolVersion >= AgentProtocol.Version;
 
     private AgentResponse Run(AgentRequest request)
     {

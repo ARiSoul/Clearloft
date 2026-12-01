@@ -104,4 +104,74 @@ public sealed class AgentPipeTests
         for (var i = 0; i < 20; i++)
             Assert.Equal(Answer, await client.SendAsync(AgentCommands.Hello, TestContext.Current.CancellationToken));
     }
+
+    /// <summary>Sends one request with the given protocol version, as a window of another version would.</summary>
+    private static async Task<AgentResponse?> SendRawAsync(string pipe, AgentRequest request)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var raw = new NamedPipeClientStream(".", pipe, PipeDirection.InOut,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        await raw.ConnectAsync(2000, ct);
+        await AgentFraming.WriteAsync(raw, request, AgentProtocol.RequestInfo, ct);
+        return await AgentFraming.ReadAsync(raw, AgentProtocol.ResponseInfo, ct);
+    }
+
+    [Fact]
+    public async Task Exit_is_honoured_from_a_newer_protocol_version()
+    {
+        var pipe = NewPipeName();
+        var commands = new List<string>();
+        await using var server = new AgentServer(pipe, "9.9.9", new FakeHandler(request =>
+        {
+            lock (commands)
+                commands.Add(request.Command);
+            return new AgentResponse(true, AgentProtocol.Version, "9.9.9");
+        }));
+        server.Start();
+
+        var response = await SendRawAsync(pipe, new AgentRequest(AgentCommands.Exit, ProtocolVersion: 2));
+
+        Assert.NotNull(response);
+        Assert.True(response.Ok);
+        Assert.Equal([AgentCommands.Exit], commands);
+    }
+
+    [Fact]
+    public async Task Hello_answers_any_protocol_version()
+    {
+        var pipe = NewPipeName();
+        await using var server = new AgentServer(pipe, "9.9.9", new FakeHandler(_ => Answer));
+        server.Start();
+
+        foreach (var version in new[] { 0, 2, 99 })
+        {
+            var response = await SendRawAsync(pipe, new AgentRequest(AgentCommands.Hello, version));
+
+            Assert.NotNull(response);
+            Assert.True(response.Ok);
+            Assert.Equal(AgentProtocol.Version, response.ProtocolVersion);
+        }
+    }
+
+    [Fact]
+    public async Task Another_command_from_an_older_protocol_version_is_refused()
+    {
+        var pipe = NewPipeName();
+        var calls = 0;
+        await using var server = new AgentServer(pipe, "9.9.9", new FakeHandler(_ =>
+        {
+            Interlocked.Increment(ref calls);
+            return Answer;
+        }));
+        server.Start();
+
+        var response = await SendRawAsync(pipe, new AgentRequest(AgentCommands.UpdateStatus, ProtocolVersion: 0));
+
+        Assert.NotNull(response);
+        Assert.False(response.Ok);
+        Assert.Equal(AgentProtocol.Version, response.ProtocolVersion);
+        Assert.Equal("9.9.9", response.AgentVersion);
+        Assert.NotNull(response.Error);
+        Assert.Equal(0, calls);
+    }
 }

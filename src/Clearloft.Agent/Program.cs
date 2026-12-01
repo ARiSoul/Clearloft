@@ -12,25 +12,42 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => AgentCrashLog.Write(e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => AgentCrashLog.Write(e.Exception);
 
+        // The agent never runs with administrator rights. An elevated start (for example from an elevated
+        // command prompt) ends at once; the next normal start of Clearloft starts it again.
+        if (Environment.IsPrivilegedProcess)
+        {
+            return 0;
+        }
+
         try
         {
-            using var mutex = new Mutex(initiallyOwned: true, AgentInstance.MutexName, out bool createdNew);
-            if (!createdNew)
+            Mutex mutex;
+            bool createdNew;
+            try
             {
+                mutex = new Mutex(initiallyOwned: true, AgentInstance.MutexName, out createdNew);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // The mutex exists but its access list denies us: another agent runs.
                 return 0;
             }
 
-            // Velopack needs its locator before the update checker is made. The agent never applies an update.
-            VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+            using (mutex)
+            {
+                if (!createdNew)
+                {
+                    return 0;
+                }
 
-            AgentSettingsStore store = AgentSettingsStore.Default;
-            AppLanguages.Apply(store.ReadUiLanguage());
-            return AgentHost.Run(mutex, store);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // The mutex exists but its access list denies us: another agent runs.
-            return 0;
+                // Velopack needs its locator before the update checker is made. The agent never applies an update.
+                VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+
+                AgentSettingsStore store = AgentSettingsStore.Default;
+                AppLanguages.Apply(store.ReadUiLanguage());
+                AgentDiagnostics.WriteIfEnabled();
+                return AgentHost.Run(mutex, store);
+            }
         }
         catch (Exception e)
         {

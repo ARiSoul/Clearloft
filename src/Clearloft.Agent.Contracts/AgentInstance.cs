@@ -8,6 +8,12 @@ public static class AgentInstance
 
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>
+    /// True when a window may start the agent: only an installed copy whose agent exe is there, and never from an
+    /// elevated window, whose child would inherit the administrator token.
+    /// </summary>
+    public static bool ShouldStart(bool installed, bool exeExists, bool elevated) => installed && exeExists && !elevated;
+
     /// <summary>True when an agent is running.</summary>
     public static bool IsRunning() => IsRunning(MutexName);
 

@@ -1,5 +1,6 @@
 using Clearloft.Agent.Contracts;
 using Clearloft.Localization;
+using Clearloft.Updates;
 
 namespace Clearloft.Agent;
 
@@ -7,6 +8,30 @@ namespace Clearloft.Agent;
 /// <param name="AvailableVersion">The last newer version found, or null.</param>
 /// <param name="LastUpdateCheckUtc">When the last update check succeeded, or null.</param>
 internal sealed record AgentStatus(string? AvailableVersion, DateTime? LastUpdateCheckUtc);
+
+/// <summary>The update notice that waits to be shown. Not thread-safe: use it from the window thread.</summary>
+internal sealed class PendingNotice
+{
+    /// <summary>The version to announce, or null when nothing waits.</summary>
+    public string? Version { get; private set; }
+
+    /// <summary>Takes a check result: its version waits when it is newer and not the one already notified.</summary>
+    public void Offer(string? availableVersion, string? lastNotifiedVersion) =>
+        Version = UpdateNotices.ShouldNotify(availableVersion, lastNotifiedVersion) ? availableVersion : null;
+
+    /// <summary>Shows the waiting notice with <paramref name="show"/>, which returns true when Windows took it.</summary>
+    /// <returns>The version shown, to remember; null when nothing waited or the notice could not be shown.</returns>
+    public string? TryShow(Func<string, bool> show)
+    {
+        if (Version is not { } version || !show(version))
+        {
+            return null;
+        }
+
+        Version = null;
+        return version;
+    }
+}
 
 /// <summary>
 /// The part of the agent that does not touch Win32: the pipe request handling and the tray menu model.

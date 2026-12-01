@@ -84,7 +84,7 @@ try {
             --output $publishDir
     }
 
-    $notesArguments =if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
+    $notesArguments = if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
 
     Invoke-Step 'Pack with Velopack' {
         dotnet vpk pack @notesArguments `

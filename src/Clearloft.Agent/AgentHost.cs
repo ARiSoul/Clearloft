@@ -26,11 +26,16 @@ internal sealed class AgentHost
     private const nuint SampleTimerId = 1;
     private const nuint UpdateTimerId = 2;
     private const nuint CloseTimerId = 3;
+    private const nuint CompactTimerId = 4;
     private const uint WS_EX_TOOLWINDOW = 0x0000_0080;
     private const uint UserTimerMaximum = 0x7FFF_FFFF;
 
     private static readonly TimeSpan DefaultSampleInterval = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan UpdateTimerInterval = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan CompactTimerInterval = TimeSpan.FromHours(1);
+
+    /// <summary>How often the agent looks for leaks. The history still records every minute; a leak takes hours.</summary>
+    private static readonly TimeSpan LeakAnalysisInterval = TimeSpan.FromMinutes(10);
 
     /// <summary>How long <c>WM_CLOSE</c> waits before the shutdown, so the pipe can still send the answer to <c>exit</c>.</summary>
     private static readonly TimeSpan CloseDelay = TimeSpan.FromMilliseconds(250);
@@ -47,6 +52,7 @@ internal sealed class AgentHost
     private readonly WindowsMemoryReader _reader = new();
     private readonly MemoryMonitor _monitor;
     private readonly CancellationTokenSource _stop = new();
+    private readonly PendingNotice _notice = new();
 
     private AgentSettings _settings;
     private nint _hwnd;
@@ -68,10 +74,12 @@ internal sealed class AgentHost
         _store = store;
         _settings = store.Load();
         _schedule.LastCheckUtc = _settings.LastUpdateCheckUtc;
-        _monitor = new MemoryMonitor(_reader, TimeProvider.System);
+        _monitor = new MemoryMonitor(_reader, TimeProvider.System, LeakAnalysisInterval);
         _startup = new AgentStartup(new CurrentUserRunKey(), Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "Clearloft.Agent.exe"));
+
+        // The status stays empty until this process completes a check: a saved stamp says nothing about the
+        // version found then, so the window must not trust it. The saved stamp still drives the schedule.
         _state = new AgentState(AgentVersion, () => PostMessage(_hwnd, WM_CLOSE, 0, 0));
-        _state.Publish(new AgentStatus(null, _settings.LastUpdateCheckUtc));
     }
 
     /// <summary>The informational version of the agent, without the "+metadata" part.</summary>
@@ -120,6 +128,7 @@ internal sealed class AgentHost
 
         SetTimer(_hwnd, SampleTimerId, ToTimerMs(SampleInterval()), 0);
         SetTimer(_hwnd, UpdateTimerId, ToTimerMs(UpdateTimerInterval), 0);
+        SetTimer(_hwnd, CompactTimerId, ToTimerMs(CompactTimerInterval), 0);
         _powerNotification = RegisterSuspendResumeNotification(_hwnd, DEVICE_NOTIFY_WINDOW_HANDLE);
 
         _server = new AgentServer(AgentProtocol.PipeName(), AgentVersion, _state);
@@ -165,6 +174,7 @@ internal sealed class AgentHost
         if (message == _taskbarCreatedMessage && message != 0)
         {
             _tray?.Add();
+            ShowPendingNotice();
             return 0;
         }
 
@@ -269,6 +279,10 @@ internal sealed class AgentHost
         {
             Shutdown(0);
         }
+        else if (id == CompactTimerId)
+        {
+            Compact();
+        }
     }
 
     private void Sample()
@@ -341,21 +355,42 @@ internal sealed class AgentHost
     {
         _checking = false;
         UpdateResult? result = Interlocked.Exchange(ref _updateResult, null);
-        if (result is not { Succeeded: true } || _shutDown)
+        if (_shutDown)
+        {
+            return;
+        }
+
+        // An update check allocates much more than a sample (HTTP, TLS, JSON): give that memory back at once.
+        Compact();
+        if (result is not { Succeeded: true })
         {
             return;
         }
 
         _schedule.MarkChecked();
-        AgentSettings settings = _settings with { LastUpdateCheckUtc = _schedule.LastCheckUtc };
         _state.Publish(new AgentStatus(result.Version, _schedule.LastCheckUtc));
-        if (result.Version is { } version && UpdateNotices.ShouldNotify(version, settings.LastNotifiedVersion))
+        Save(_settings with { LastUpdateCheckUtc = _schedule.LastCheckUtc });
+        _notice.Offer(result.Version, _settings.LastNotifiedVersion);
+        ShowPendingNotice();
+    }
+
+    /// <summary>
+    /// Shows the pending update notice. Only a notice that Windows accepted is remembered in agent.json; otherwise it
+    /// stays pending for the next <c>TaskbarCreated</c> or the next check result.
+    /// </summary>
+    private void ShowPendingNotice()
+    {
+        if (_shutDown || _tray is not { } tray)
         {
-            _tray?.ShowNotice(Loc.Format("Notice_UpdateTitle", version), Loc.Get("Notice_UpdateText"));
-            settings = settings with { LastNotifiedVersion = version };
+            return;
         }
 
-        Save(settings);
+        string? shown = _notice.TryShow(version =>
+            tray.ShowNotice(Loc.Format("Notice_UpdateTitle", version), Loc.Get("Notice_UpdateText")));
+        if (shown is not null)
+        {
+            Save(_settings with { LastNotifiedVersion = shown });
+        }
     }
 
     private void Save(AgentSettings settings)
@@ -414,6 +449,7 @@ internal sealed class AgentHost
         KillTimer(_hwnd, SampleTimerId);
         KillTimer(_hwnd, UpdateTimerId);
         KillTimer(_hwnd, CloseTimerId);
+        KillTimer(_hwnd, CompactTimerId);
         if (_powerNotification != 0)
         {
             UnregisterSuspendResumeNotification(_powerNotification);
@@ -433,6 +469,10 @@ internal sealed class AgentHost
             // Not owned by this thread any more: the handle closes with the process.
         }
     }
+
+    /// <summary>A full, compacting collection that also returns free memory to Windows. Rare: after checks and hourly.</summary>
+    private static void Compact() =>
+        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 
     /// <summary>The update checker, or null when Velopack cannot start: the agent then runs without update checks.</summary>
     private static IUpdateChecker? CreateUpdateChecker()

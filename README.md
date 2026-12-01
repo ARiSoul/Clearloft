@@ -113,6 +113,8 @@ To build the installer yourself:
 .\build-installer.ps1 -Version 0.1.0   # writes artifacts\releases\Clearloft-win-Setup.exe
 ```
 
+The tray agent is compiled with NativeAOT, so `-Runtime win-arm64` also needs the Visual Studio C++ build tools for ARM64 (NativeAOT cross-compiles with them). CI builds only x64.
+
 ## How to use
 
 1. Click a drive on the left, or choose **Scan folder…** to scan one folder.

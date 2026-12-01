@@ -10,7 +10,7 @@ public interface IAgentLauncher
 {
     /// <summary>
     /// Starts the agent when it is not running, or replaces it when it speaks an older protocol.
-    /// Does nothing for a copy that is not installed. Never throws.
+    /// Does nothing for a copy that is not installed or from an elevated window. Never throws.
     /// </summary>
     Task EnsureRunningAsync();
 
@@ -29,9 +29,16 @@ public sealed class AgentLauncher : IAgentLauncher
     {
         try
         {
+            // An elevated window never starts the agent (it would run elevated too); the window checks updates itself.
+            if (Environment.IsPrivilegedProcess)
+            {
+                return;
+            }
+
             await Task.Yield();
 
-            if (!new UpdateManager(UpdateSources.Create()).IsInstalled || !File.Exists(_agentPath))
+            bool installed = new UpdateManager(UpdateSources.Create()).IsInstalled;
+            if (!AgentInstance.ShouldStart(installed, File.Exists(_agentPath), Environment.IsPrivilegedProcess))
             {
                 return;
             }

@@ -69,14 +69,20 @@ internal sealed unsafe class TrayIcon : IDisposable
     }
 
     /// <summary>Shows a notice from the icon. A click on it arrives as <c>NIN_BALLOONUSERCLICK</c>.</summary>
-    public void ShowNotice(string title, string text)
+    /// <returns>True when the shell took the notice; false when the icon is not there (for example Explorer restarts).</returns>
+    public bool ShowNotice(string title, string text)
     {
+        if (!_added)
+        {
+            return false;
+        }
+
         NOTIFYICONDATAW data = NewData();
         data.uFlags = NIF_INFO;
         data.dwInfoFlags = NIIF_INFO;
         Copy(title, data.szInfoTitle, 64);
         Copy(text, data.szInfo, 256);
-        Shell_NotifyIcon(NIM_MODIFY, &data);
+        return Shell_NotifyIcon(NIM_MODIFY, &data);
     }
 
     /// <summary>Shows the menu at the given screen point and returns when it closes.</summary>

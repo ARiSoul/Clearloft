@@ -228,11 +228,13 @@ offers to end it, with a warning about unsaved work. Ending a process is never a
     Manager can also turn off. *(Changed in the part 2 plan: a scheduled task was only needed for
     the dropped elevated mode.)*
   - from Clearloft.exe when it starts (installed copies) and the agent is not running.
+  - never from an elevated Clearloft.exe: the agent would inherit the administrator token. An
+    elevated window checks for updates itself, and an agent started elevated exits at once.
 - The agent always runs at the user's normal level (see Constraints).
 - Tray icon: the Clearloft icon. Menu: Open Clearloft, Focus mode (on/off), Notifications (on/off), Update to x.y.z (only while an update waits),
   Exit. Double-click opens Clearloft.
-- Exit really exits (and restores focus mode). Clearloft.exe starts the agent again only when the
-  Memory view is opened.
+- Exit really exits (and restores focus mode). Clearloft.exe starts the agent again the next time it
+  opens (installed copies, not elevated).
 - Settings: its own file, `%LOCALAPPDATA%\Clearloft\agent.json` (start with Windows,
   notifications, update checks, focus exclusions), so the two programs never write the same file. The UI language
   comes from the existing `settings.json` (read only).

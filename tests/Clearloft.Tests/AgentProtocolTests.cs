@@ -60,4 +60,15 @@ public sealed class AgentProtocolTests
         var json = System.Text.Json.JsonSerializer.Serialize(new AgentRequest("hello"), AgentProtocol.RequestInfo);
         Assert.Contains("\"command\":\"hello\"", json);
     }
+
+    [Theory]
+    [InlineData(true, true, false, true)]
+    [InlineData(false, true, false, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(true, true, true, false)]
+    public void Only_a_window_that_is_not_elevated_starts_an_installed_agent(
+        bool installed, bool exeExists, bool elevated, bool expected)
+    {
+        Assert.Equal(expected, AgentInstance.ShouldStart(installed, exeExists, elevated));
+    }
 }

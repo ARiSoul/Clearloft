@@ -27,6 +27,54 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void A_fresh_state_reports_no_check_until_a_result_is_published()
+    {
+        var state = new AgentState(AgentVersion, () => { });
+
+        AgentResponse before = state.Handle(new AgentRequest(AgentCommands.UpdateStatus));
+        Assert.Null(before.LastUpdateCheckUtc);
+        Assert.Null(before.AvailableVersion);
+
+        var checkedAt = new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
+        state.Publish(new AgentStatus(null, checkedAt));
+
+        AgentResponse after = state.Handle(new AgentRequest(AgentCommands.UpdateStatus));
+        Assert.Equal(checkedAt, after.LastUpdateCheckUtc);
+    }
+
+    [Fact]
+    public void A_notice_stays_pending_until_it_is_shown()
+    {
+        var notices = new PendingNotice();
+        var shown = new List<string>();
+
+        notices.Offer("0.2.0", lastNotifiedVersion: null);
+        Assert.Null(notices.TryShow(_ => false));
+        Assert.Equal("0.2.0", notices.Version);
+
+        Assert.Equal("0.2.0", notices.TryShow(version => { shown.Add(version); return true; }));
+        Assert.Null(notices.Version);
+        Assert.Null(notices.TryShow(_ => throw new InvalidOperationException("Nothing is pending.")));
+        Assert.Equal(["0.2.0"], shown);
+    }
+
+    [Fact]
+    public void Each_check_result_replaces_the_pending_notice()
+    {
+        var notices = new PendingNotice();
+
+        notices.Offer("0.2.0", lastNotifiedVersion: "0.2.0");
+        Assert.Null(notices.Version);
+
+        notices.Offer("0.2.1", lastNotifiedVersion: "0.2.0");
+        Assert.Equal("0.2.1", notices.Version);
+
+        // A later check without a newer version drops the notice.
+        notices.Offer(null, lastNotifiedVersion: "0.2.0");
+        Assert.Null(notices.Version);
+    }
+
+    [Fact]
     public void Hello_reports_the_same_status()
     {
         var state = new AgentState(AgentVersion, () => { });
