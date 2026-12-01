@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static Clearloft.Memory.Windows.NativeMethods;
 
@@ -18,6 +17,9 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
     private readonly PdhCounters _pdh = new();
     private readonly HashSet<int> _windowOwners = [];
     private char[] _pathBuffer = new char[1_024];
+
+    /// <summary>The buffer for the NT process list, kept between calls and grown when too small.</summary>
+    private byte[] _processBuffer = new byte[256 * 1024];
 
     /// <summary>The working set of "Memory Compression" from the last <see cref="ReadProcesses"/>, or null.</summary>
     private long? _compressedBytes;
@@ -55,98 +57,113 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The numbers come from the NT process list, which needs no access to each process, so services and
+    /// other users' processes are read too and <see cref="ProcessReadResult.UnreadableProcesses"/> is 0.
+    /// A process is opened only for its path; when that fails, its <see cref="ProcessMemory.ExecutablePath"/> is null.
+    /// </remarks>
     public unsafe ProcessReadResult ReadProcesses()
     {
-        using SafeKernelHandle snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snapshot.IsInvalid)
-        {
-            throw new InvalidOperationException($"CreateToolhelp32Snapshot failed with error {Marshal.GetLastPInvokeError()}.");
-        }
-
         CollectWindowOwners();
 
         var processes = new List<ProcessMemory>(capacity: 512);
-        int unreadable = 0;
         long? compressed = null;
 
-        var entry = new PROCESSENTRY32W { dwSize = (uint)sizeof(PROCESSENTRY32W) };
-        for (bool more = Process32First(snapshot, &entry); more; more = Process32Next(snapshot, &entry))
+        int length = QueryProcessList();
+        fixed (byte* buffer = _processBuffer)
         {
-            int id = (int)entry.th32ProcessID;
-            if (id is IdleProcessId or SystemProcessId)
+            int offset = 0;
+            while (offset + sizeof(SYSTEM_PROCESS_INFORMATION) <= length)
             {
-                continue;
-            }
-
-            ProcessMemory? process = ReadProcess(ref entry, out bool exited);
-            if (process is null)
-            {
-                if (!exited)
+                var entry = (SYSTEM_PROCESS_INFORMATION*)(buffer + offset);
+                ProcessMemory? process = ReadProcess(entry);
+                if (process is not null)
                 {
-                    unreadable++;
+                    processes.Add(process);
+                    if (process.Name == MemoryCompressionName)
+                    {
+                        compressed = process.WorkingSetBytes;
+                    }
                 }
 
-                continue;
-            }
+                if (entry->NextEntryOffset == 0)
+                {
+                    break;
+                }
 
-            processes.Add(process);
-            if (process.Name == MemoryCompressionName)
-            {
-                compressed = process.WorkingSetBytes;
+                offset += (int)entry->NextEntryOffset;
             }
         }
 
         _compressedBytes = compressed;
-        return new ProcessReadResult(processes, unreadable);
+        return new ProcessReadResult(processes, UnreadableProcesses: 0);
     }
 
     /// <summary>Closes the performance counter query.</summary>
     public void Dispose() => _pdh.Dispose();
 
-    /// <summary>Reads one process. Returns null when it cannot be read; <paramref name="exited"/> tells if it is gone.</summary>
-    private unsafe ProcessMemory? ReadProcess(ref PROCESSENTRY32W entry, out bool exited)
+    /// <summary>Fills <see cref="_processBuffer"/> with the NT process list and returns its length in bytes.</summary>
+    private unsafe int QueryProcessList()
     {
-        exited = false;
-        uint id = entry.th32ProcessID;
-
-        using SafeKernelHandle handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, inheritHandle: false, id);
-        if (handle.IsInvalid)
+        while (true)
         {
-            // Access denied and any other failure count as unreadable; only a gone process is skipped.
-            exited = Marshal.GetLastPInvokeError() == ERROR_INVALID_PARAMETER;
-            return null;
+            uint needed = 0;
+            int status;
+            fixed (byte* buffer = _processBuffer)
+            {
+                status = NtQuerySystemInformation(SystemProcessInformation, buffer, (uint)_processBuffer.Length, &needed);
+            }
+
+            if (status == STATUS_INFO_LENGTH_MISMATCH)
+            {
+                // The list can grow before the next call; leave room for a few more processes.
+                _processBuffer = new byte[Math.Max((int)needed + (int)needed / 4, _processBuffer.Length * 2)];
+                continue;
+            }
+
+            if (status < STATUS_SUCCESS)
+            {
+                throw new InvalidOperationException($"NtQuerySystemInformation failed with status 0x{status:X8}.");
+            }
+
+            return (int)Math.Min(needed, (uint)_processBuffer.Length);
         }
-
-        var counters = new PROCESS_MEMORY_COUNTERS_EX { cb = (uint)sizeof(PROCESS_MEMORY_COUNTERS_EX) };
-        if (!GetProcessMemoryInfo(handle, &counters, counters.cb))
-        {
-            return null;
-        }
-
-        TimeSpan cpuTime = GetProcessTimes(handle, out _, out _, out long kernelTime, out long userTime)
-            ? TimeSpan.FromTicks(kernelTime + userTime)
-            : TimeSpan.Zero;
-
-        int sessionId = ProcessIdToSessionId(id, out uint session) ? (int)session : -1;
-
-        var exeName = new ReadOnlySpan<char>(Unsafe.AsPointer(ref entry.szExeFile[0]), 260);
-        int nameEnd = exeName.IndexOf('\0');
-        string name = new(nameEnd < 0 ? exeName : exeName[..nameEnd]);
-
-        return new ProcessMemory(
-            Id: (int)id,
-            ParentId: (int)entry.th32ParentProcessID,
-            Name: name,
-            ExecutablePath: ReadPath(handle),
-            SessionId: sessionId,
-            PrivateBytes: (long)counters.PrivateUsage,
-            WorkingSetBytes: (long)counters.WorkingSetSize,
-            CpuTime: cpuTime,
-            HasVisibleWindow: _windowOwners.Contains((int)id));
     }
 
-    private unsafe string? ReadPath(SafeKernelHandle handle)
+    /// <summary>Builds one process from its NT list entry; null for the idle and system processes.</summary>
+    private unsafe ProcessMemory? ReadProcess(SYSTEM_PROCESS_INFORMATION* entry)
     {
+        int id = (int)entry->UniqueProcessId;
+        if (id is IdleProcessId or SystemProcessId)
+        {
+            return null;
+        }
+
+        string name = entry->ImageName.Length == 0
+            ? string.Empty
+            : new string((char*)entry->ImageName.Buffer, 0, entry->ImageName.Length / sizeof(char));
+
+        return new ProcessMemory(
+            Id: id,
+            ParentId: (int)entry->InheritedFromUniqueProcessId,
+            Name: name,
+            ExecutablePath: ReadPath((uint)id),
+            SessionId: (int)entry->SessionId,
+            PrivateBytes: (long)entry->PrivatePageCount,
+            WorkingSetBytes: (long)entry->WorkingSetSize,
+            CpuTime: TimeSpan.FromTicks(entry->KernelTime + entry->UserTime),
+            HasVisibleWindow: _windowOwners.Contains(id));
+    }
+
+    /// <summary>Reads the full path of a process, or null when it cannot be opened (access denied, exited).</summary>
+    private unsafe string? ReadPath(uint processId)
+    {
+        using SafeKernelHandle handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, inheritHandle: false, processId);
+        if (handle.IsInvalid)
+        {
+            return null;
+        }
+
         while (true)
         {
             uint size = (uint)_pathBuffer.Length;

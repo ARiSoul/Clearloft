@@ -5,11 +5,12 @@ namespace Clearloft.Memory.Windows;
 
 internal static partial class NativeMethods
 {
-    internal const int ERROR_ACCESS_DENIED = 5;
-    internal const int ERROR_INVALID_PARAMETER = 87;
     internal const int ERROR_INSUFFICIENT_BUFFER = 122;
 
-    internal const uint TH32CS_SNAPPROCESS = 0x0000_0002;
+    internal const int SystemProcessInformation = 5;
+    internal const int STATUS_SUCCESS = 0;
+    internal const int STATUS_INFO_LENGTH_MISMATCH = unchecked((int)0xC000_0004);
+
     internal const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     internal const uint GW_OWNER = 4;
 
@@ -62,10 +63,41 @@ internal static partial class NativeMethods
         public uint ThreadCount;
     }
 
+
     [StructLayout(LayoutKind.Sequential)]
-    internal struct PROCESS_MEMORY_COUNTERS_EX
+    internal struct UNICODE_STRING
     {
-        public uint cb;
+        /// <summary>The length in bytes, without a terminating null.</summary>
+        public ushort Length;
+        public ushort MaximumLength;
+        public nint Buffer;
+    }
+
+    /// <summary>
+    /// SYSTEM_PROCESS_INFORMATION from ntexapi.h (the layout that System.Diagnostics.Process reads), for 64-bit
+    /// Windows (x64 and ARM64 share it). Thread entries follow each one; <see cref="NextEntryOffset"/> skips them.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct SYSTEM_PROCESS_INFORMATION
+    {
+        public uint NextEntryOffset;
+        public uint NumberOfThreads;
+        public long WorkingSetPrivateSize;
+        public uint HardFaultCount;
+        public uint NumberOfThreadsHighWatermark;
+        public ulong CycleTime;
+        public long CreateTime;
+        public long UserTime;
+        public long KernelTime;
+        public UNICODE_STRING ImageName;
+        public int BasePriority;
+        public nint UniqueProcessId;
+        public nint InheritedFromUniqueProcessId;
+        public uint HandleCount;
+        public uint SessionId;
+        public nuint UniqueProcessKey;
+        public nuint PeakVirtualSize;
+        public nuint VirtualSize;
         public uint PageFaultCount;
         public nuint PeakWorkingSetSize;
         public nuint WorkingSetSize;
@@ -75,22 +107,15 @@ internal static partial class NativeMethods
         public nuint QuotaNonPagedPoolUsage;
         public nuint PagefileUsage;
         public nuint PeakPagefileUsage;
-        public nuint PrivateUsage;
-    }
 
-    [StructLayout(LayoutKind.Sequential)]
-    internal unsafe struct PROCESSENTRY32W
-    {
-        public uint dwSize;
-        public uint cntUsage;
-        public uint th32ProcessID;
-        public nuint th32DefaultHeapID;
-        public uint th32ModuleID;
-        public uint cntThreads;
-        public uint th32ParentProcessID;
-        public int pcPriClassBase;
-        public uint dwFlags;
-        public fixed char szExeFile[260];
+        /// <summary>Private bytes (the name is historical: the value is in bytes, not pages).</summary>
+        public nuint PrivatePageCount;
+        public long ReadOperationCount;
+        public long WriteOperationCount;
+        public long OtherOperationCount;
+        public long ReadTransferCount;
+        public long WriteTransferCount;
+        public long OtherTransferCount;
     }
 
     /// <summary>PDH_FMT_COUNTERVALUE: a status, then an 8-byte-aligned union of the value formats.</summary>
@@ -114,16 +139,6 @@ internal static partial class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static unsafe partial bool GetPerformanceInfo(PERFORMANCE_INFORMATION* information, uint cb);
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    internal static partial SafeKernelHandle CreateToolhelp32Snapshot(uint flags, uint processId);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "Process32FirstW", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static unsafe partial bool Process32First(SafeKernelHandle snapshot, PROCESSENTRY32W* entry);
-
-    [LibraryImport("kernel32.dll", EntryPoint = "Process32NextW", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static unsafe partial bool Process32Next(SafeKernelHandle snapshot, PROCESSENTRY32W* entry);
 
     [LibraryImport("kernel32.dll", SetLastError = true)]
     internal static partial SafeKernelHandle OpenProcess(
@@ -131,12 +146,6 @@ internal static partial class NativeMethods
         [MarshalAs(UnmanagedType.Bool)] bool inheritHandle,
         uint processId);
 
-    [LibraryImport("kernel32.dll", EntryPoint = "K32GetProcessMemoryInfo", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static unsafe partial bool GetProcessMemoryInfo(
-        SafeKernelHandle process,
-        PROCESS_MEMORY_COUNTERS_EX* counters,
-        uint cb);
 
     [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -146,19 +155,14 @@ internal static partial class NativeMethods
         char* exeName,
         ref uint size);
 
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool ProcessIdToSessionId(uint processId, out uint sessionId);
 
-    /// <summary>The FILETIME values are read as 64-bit counts of 100-nanosecond intervals.</summary>
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    internal static partial bool GetProcessTimes(
-        SafeKernelHandle process,
-        out long creationTime,
-        out long exitTime,
-        out long kernelTime,
-        out long userTime);
+    /// <summary>Returns an NTSTATUS; <paramref name="returnLength"/> gets the size needed.</summary>
+    [LibraryImport("ntdll.dll")]
+    internal static unsafe partial int NtQuerySystemInformation(
+        int systemInformationClass,
+        void* systemInformation,
+        uint systemInformationLength,
+        uint* returnLength);
 
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

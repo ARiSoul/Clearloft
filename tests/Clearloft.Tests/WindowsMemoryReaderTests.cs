@@ -1,4 +1,5 @@
 using Clearloft.Memory;
+using System.Runtime.InteropServices;
 using Clearloft.Memory.Windows;
 
 namespace Clearloft.Tests;
@@ -38,6 +39,44 @@ public sealed class WindowsMemoryReaderTests
             self.CpuTime > TimeSpan.Zero && self.CpuTime >= oracle,
             $"Reader CPU time {self.CpuTime}, Environment.CpuUsage.TotalTime before the read {oracle}.");
         Assert.True(result.Processes.Count > 10);
+    }
+
+    [Fact]
+    public void Reads_services_and_memory_compression_without_elevation()
+    {
+        using var reader = new WindowsMemoryReader();
+        ProcessReadResult result = reader.ReadProcesses();
+        SystemMemory system = reader.ReadSystem();
+
+        // Services run in session 0 under other accounts; the reader must see their numbers anyway.
+        Assert.Contains(result.Processes, p => p.SessionId == 0 && p.PrivateBytes > 0);
+        Assert.Equal(0, result.UnreadableProcesses);
+
+        // "Memory Compression" exists only while memory compression is on; an independent oracle
+        // (System.Diagnostics.Process, fine in a test) says whether it runs now.
+        if (System.Diagnostics.Process.GetProcessesByName("Memory Compression").Length > 0)
+        {
+            Assert.Contains(result.Processes, p => p.Name == "Memory Compression" && p.WorkingSetBytes > 0);
+            Assert.NotNull(system.CompressedBytes);
+        }
+    }
+
+    [Fact]
+    public void Process_information_matches_the_64_bit_layout()
+    {
+        // Offsets of SYSTEM_PROCESS_INFORMATION on 64-bit Windows (x64 and ARM64), from ntexapi.h.
+        static int Offset(string field) => (int)Marshal.OffsetOf<NativeMethods.SYSTEM_PROCESS_INFORMATION>(field);
+
+        Assert.Equal(8, IntPtr.Size);
+        Assert.Equal(256, Marshal.SizeOf<NativeMethods.SYSTEM_PROCESS_INFORMATION>());
+        Assert.Equal(40, Offset("UserTime"));
+        Assert.Equal(48, Offset("KernelTime"));
+        Assert.Equal(56, Offset("ImageName"));
+        Assert.Equal(80, Offset("UniqueProcessId"));
+        Assert.Equal(88, Offset("InheritedFromUniqueProcessId"));
+        Assert.Equal(100, Offset("SessionId"));
+        Assert.Equal(144, Offset("WorkingSetSize"));
+        Assert.Equal(200, Offset("PrivatePageCount"));
     }
 
     /// <summary>Spins (at most 5 s) until the OS reports CPU time for this process; returns that time.</summary>

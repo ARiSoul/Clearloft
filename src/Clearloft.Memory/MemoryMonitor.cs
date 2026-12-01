@@ -4,7 +4,7 @@ namespace Clearloft.Memory;
 /// <param name="AtUtc">When the reading was taken.</param>
 /// <param name="System">The system-wide memory counters.</param>
 /// <param name="Apps">The applications, largest private bytes first.</param>
-/// <param name="UnreadableProcesses">How many processes could not be read.</param>
+/// <param name="UnreadableProcesses">How many processes were seen but had no numbers (normally 0).</param>
 /// <param name="Suspects">The apps whose memory grows like a leak.</param>
 /// <param name="Warnings">The system-wide memory warnings.</param>
 public sealed record MemorySnapshot(

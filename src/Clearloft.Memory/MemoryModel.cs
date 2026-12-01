@@ -15,6 +15,7 @@ public sealed record SystemMemory(
     double? HardFaultsPerSecond);
 
 /// <summary>The memory use of one process at one moment.</summary>
+/// <param name="ExecutablePath">The full path of the executable, or null when the process cannot be opened (for example, a service at normal level).</param>
 /// <param name="SessionId">The Windows session of the process, or -1 when it cannot be read.</param>
 /// <param name="CpuTime">Kernel plus user CPU time, or zero when it cannot be read.</param>
 public sealed record ProcessMemory(
@@ -28,7 +29,12 @@ public sealed record ProcessMemory(
     TimeSpan CpuTime,
     bool HasVisibleWindow);
 
-/// <summary>The processes that were read, and how many could not be read (for example, access denied).</summary>
+/// <summary>The processes that were read, and how many had no numbers at all.</summary>
+/// <param name="Processes">The processes with their numbers. A process whose path cannot be read is still here, with a null path.</param>
+/// <param name="UnreadableProcesses">
+/// The processes that were seen but have no numbers. The Windows reader reads every process from the NT
+/// process list, so this is normally 0.
+/// </param>
 public sealed record ProcessReadResult(IReadOnlyList<ProcessMemory> Processes, int UnreadableProcesses);
 
 /// <summary>All processes of one application, with their summed memory.</summary>
