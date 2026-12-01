@@ -1,6 +1,6 @@
 using System.Reflection;
+using Clearloft.Updates;
 using Velopack;
-using Velopack.Sources;
 
 namespace Clearloft.App.Services;
 
@@ -28,15 +28,7 @@ public interface IUpdateService
 /// </summary>
 public sealed class VelopackUpdateService : IUpdateService
 {
-    private const string RepositoryUrl = "https://github.com/ARiSoul/Clearloft";
-
-    /// <summary>
-    /// For testing updates without publishing: a local folder with releases built by
-    /// build-installer.ps1 (artifacts\releases) is used instead of GitHub.
-    /// </summary>
-    private const string SourceOverrideVariable = "CLEARLOFT_UPDATE_SOURCE";
-
-    private readonly UpdateManager _manager = new(CreateSource());
+    private readonly UpdateManager _manager = new(UpdateSources.Create());
     private UpdateInfo? _pending;
 
     public bool IsInstalled => _manager.IsInstalled;
@@ -66,13 +58,5 @@ public sealed class VelopackUpdateService : IUpdateService
 
         await _manager.DownloadUpdatesAsync(_pending, progress is null ? null : progress.Report);
         _manager.ApplyUpdatesAndRestart(_pending);
-    }
-
-    private static IUpdateSource CreateSource()
-    {
-        string? local = Environment.GetEnvironmentVariable(SourceOverrideVariable);
-        return !string.IsNullOrWhiteSpace(local) && Directory.Exists(local)
-            ? new SimpleFileSource(new DirectoryInfo(local))
-            : new GithubSource(RepositoryUrl, accessToken: null, prerelease: false);
     }
 }

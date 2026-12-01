@@ -21,6 +21,7 @@
     <Project Path="src/Clearloft.Localization/Clearloft.Localization.csproj" />
     <Project Path="src/Clearloft.Memory/Clearloft.Memory.csproj" />
     <Project Path="src/Clearloft.Scanning/Clearloft.Scanning.csproj" />
+    <Project Path="src/Clearloft.Updates/Clearloft.Updates.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Clearloft.Tests/Clearloft.Tests.csproj" />
