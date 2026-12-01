@@ -15,6 +15,8 @@ public sealed record SystemMemory(
     double? HardFaultsPerSecond);
 
 /// <summary>The memory use of one process at one moment.</summary>
+/// <param name="SessionId">The Windows session of the process, or -1 when it cannot be read.</param>
+/// <param name="CpuTime">Kernel plus user CPU time, or zero when it cannot be read.</param>
 public sealed record ProcessMemory(
     int Id,
     int ParentId,
