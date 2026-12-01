@@ -284,4 +284,25 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Cleanup_Modified" xml:space="preserve">
     <value>Alterado em {0:d}</value>
   </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Abrir o Clearloft</value>
+  </data>
+  <data name="Tray_StartWithWindows" xml:space="preserve">
+    <value>Iniciar com o Windows</value>
+  </data>
+  <data name="Tray_CheckForUpdates" xml:space="preserve">
+    <value>Procurar atualizações</value>
+  </data>
+  <data name="Tray_UpdateTo" xml:space="preserve">
+    <value>Atualizar para {0}</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>Sair</value>
+  </data>
+  <data name="Notice_UpdateTitle" xml:space="preserve">
+    <value>O Clearloft {0} está disponível</value>
+  </data>
+  <data name="Notice_UpdateText" xml:space="preserve">
+    <value>Clica para ver as novidades e atualizar.</value>
+  </data>
 </root>

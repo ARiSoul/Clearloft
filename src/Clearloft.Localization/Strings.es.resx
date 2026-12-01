@@ -284,4 +284,25 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Cleanup_Modified" xml:space="preserve">
     <value>Modificado {0:d}</value>
   </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Abrir Clearloft</value>
+  </data>
+  <data name="Tray_StartWithWindows" xml:space="preserve">
+    <value>Iniciar con Windows</value>
+  </data>
+  <data name="Tray_CheckForUpdates" xml:space="preserve">
+    <value>Buscar actualizaciones</value>
+  </data>
+  <data name="Tray_UpdateTo" xml:space="preserve">
+    <value>Actualizar a {0}</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>Salir</value>
+  </data>
+  <data name="Notice_UpdateTitle" xml:space="preserve">
+    <value>Clearloft {0} está disponible</value>
+  </data>
+  <data name="Notice_UpdateText" xml:space="preserve">
+    <value>Haz clic para ver las novedades y actualizar.</value>
+  </data>
 </root>

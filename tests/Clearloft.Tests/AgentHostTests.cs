@@ -1,0 +1,133 @@
+using System.Globalization;
+using Clearloft.Agent;
+using Clearloft.Agent.Contracts;
+using Clearloft.Localization;
+
+namespace Clearloft.Tests;
+
+public sealed class AgentHostTests
+{
+    private const string AgentVersion = "0.1.4";
+
+    [Fact]
+    public void Update_status_reports_the_last_found_version()
+    {
+        var state = new AgentState(AgentVersion, () => { });
+        var checkedAt = new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
+        state.Publish(new AgentStatus("0.2.0", checkedAt));
+
+        AgentResponse response = state.Handle(new AgentRequest(AgentCommands.UpdateStatus));
+
+        Assert.True(response.Ok);
+        Assert.Equal(AgentProtocol.Version, response.ProtocolVersion);
+        Assert.Equal(AgentVersion, response.AgentVersion);
+        Assert.Equal("0.2.0", response.AvailableVersion);
+        Assert.Equal(checkedAt, response.LastUpdateCheckUtc);
+        Assert.Null(response.Error);
+    }
+
+    [Fact]
+    public void Hello_reports_the_same_status()
+    {
+        var state = new AgentState(AgentVersion, () => { });
+        state.Publish(new AgentStatus("0.2.0", null));
+
+        AgentResponse response = state.Handle(new AgentRequest(AgentCommands.Hello));
+
+        Assert.True(response.Ok);
+        Assert.Equal("0.2.0", response.AvailableVersion);
+    }
+
+    [Fact]
+    public void Exit_is_acknowledged()
+    {
+        int exits = 0;
+        var state = new AgentState(AgentVersion, () => exits++);
+
+        AgentResponse response = state.Handle(new AgentRequest(AgentCommands.Exit));
+
+        Assert.True(response.Ok);
+        Assert.Equal(1, exits);
+    }
+
+    [Fact]
+    public void An_unknown_command_is_refused()
+    {
+        int exits = 0;
+        var state = new AgentState(AgentVersion, () => exits++);
+
+        AgentResponse response = state.Handle(new AgentRequest("nope"));
+
+        Assert.False(response.Ok);
+        Assert.NotNull(response.Error);
+        Assert.Equal(0, exits);
+    }
+
+    [Fact]
+    public void The_menu_shows_update_only_when_one_was_found()
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+            var state = new AgentState(AgentVersion, () => { });
+
+            IReadOnlyList<TrayMenuItem> without = state.BuildMenu(startWithWindows: true, checkForUpdates: false);
+            Assert.DoesNotContain(without, item => item.Id == AgentState.MenuUpdate);
+            Assert.Equal(
+                [AgentState.MenuOpen, 0, AgentState.MenuStartWithWindows, AgentState.MenuCheckForUpdates, 0, AgentState.MenuExit],
+                without.Select(item => item.Id));
+            Assert.True(without.Single(item => item.Id == AgentState.MenuStartWithWindows).Checked);
+            Assert.False(without.Single(item => item.Id == AgentState.MenuCheckForUpdates).Checked);
+
+            state.Publish(new AgentStatus("0.2.0", null));
+            IReadOnlyList<TrayMenuItem> with = state.BuildMenu(startWithWindows: false, checkForUpdates: true);
+            Assert.Equal(
+                ["Open Clearloft", "", "Start with Windows", "Check for updates", "Update to 0.2.0", "", "Exit"],
+                with.Select(item => item.Separator ? "" : item.Text));
+            Assert.Equal(AgentState.MenuUpdate, with[4].Id);
+            Assert.True(with[1].Separator);
+            Assert.True(with[5].Separator);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "Tray_Open", "Open Clearloft")]
+    [InlineData("es", "Tray_Open", "Abrir Clearloft")]
+    [InlineData("pt", "Tray_Open", "Abrir o Clearloft")]
+    [InlineData("en", "Tray_StartWithWindows", "Start with Windows")]
+    [InlineData("es", "Tray_StartWithWindows", "Iniciar con Windows")]
+    [InlineData("pt", "Tray_StartWithWindows", "Iniciar com o Windows")]
+    [InlineData("en", "Tray_CheckForUpdates", "Check for updates")]
+    [InlineData("es", "Tray_CheckForUpdates", "Buscar actualizaciones")]
+    [InlineData("pt", "Tray_CheckForUpdates", "Procurar atualizações")]
+    [InlineData("en", "Tray_UpdateTo", "Update to {0}")]
+    [InlineData("es", "Tray_UpdateTo", "Actualizar a {0}")]
+    [InlineData("pt", "Tray_UpdateTo", "Atualizar para {0}")]
+    [InlineData("en", "Tray_Exit", "Exit")]
+    [InlineData("es", "Tray_Exit", "Salir")]
+    [InlineData("pt", "Tray_Exit", "Sair")]
+    [InlineData("en", "Notice_UpdateTitle", "Clearloft {0} is available")]
+    [InlineData("es", "Notice_UpdateTitle", "Clearloft {0} está disponible")]
+    [InlineData("pt", "Notice_UpdateTitle", "O Clearloft {0} está disponível")]
+    [InlineData("en", "Notice_UpdateText", "Click to see what's new and update.")]
+    [InlineData("es", "Notice_UpdateText", "Haz clic para ver las novedades y actualizar.")]
+    [InlineData("pt", "Notice_UpdateText", "Clica para ver as novidades e atualizar.")]
+    public void The_new_strings_exist_in_every_language(string culture, string key, string expected)
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            Assert.Equal(expected, Loc.Get(key));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+}

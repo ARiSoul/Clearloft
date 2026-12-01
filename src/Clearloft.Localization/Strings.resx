@@ -284,4 +284,25 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Cleanup_Modified" xml:space="preserve">
     <value>Modified {0:d}</value>
   </data>
+  <data name="Tray_Open" xml:space="preserve">
+    <value>Open Clearloft</value>
+  </data>
+  <data name="Tray_StartWithWindows" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="Tray_CheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Tray_UpdateTo" xml:space="preserve">
+    <value>Update to {0}</value>
+  </data>
+  <data name="Tray_Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="Notice_UpdateTitle" xml:space="preserve">
+    <value>Clearloft {0} is available</value>
+  </data>
+  <data name="Notice_UpdateText" xml:space="preserve">
+    <value>Click to see what's new and update.</value>
+  </data>
 </root>
