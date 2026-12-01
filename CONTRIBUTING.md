@@ -35,7 +35,7 @@ Add a line to [CHANGELOG.md](CHANGELOG.md), under **Unreleased**, for any change
    git push origin v0.2.0
    ```
 
-3. The **Release** workflow tests, builds the installer with `build-installer.ps1`, and publishes the GitHub release. Installed copies find it at their next start.
+3. The **Release** workflow tests, builds the installer with `build-installer.ps1`, and publishes the GitHub release. The release notes are the version's section of `CHANGELOG.md`, so the workflow fails if that section is missing or empty. Installed copies find the release at their next start, and their update notice links to the notes.
 
 To try the installer locally first: `.\build-installer.ps1 -Version 0.2.0`. The files go to `artifacts\releases`.
 

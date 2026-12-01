@@ -278,4 +278,7 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Row_OneFile" xml:space="preserve">
     <value>[1 archivo]</value>
   </data>
+  <data name="Update_WhatsNew" xml:space="preserve">
+    <value>Novedades</value>
+  </data>
 </root>

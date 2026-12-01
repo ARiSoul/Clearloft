@@ -137,6 +137,11 @@
                         <InfoBar.ActionButton>
                             <Button Content="{x:Bind loc:Loc.Get('Update_Install')}" Command="{x:Bind ViewModel.Updates.InstallCommand}" />
                         </InfoBar.ActionButton>
+                        <HyperlinkButton
+                            Margin="0,0,0,8"
+                            Padding="0"
+                            Content="{x:Bind loc:Loc.Get('Update_WhatsNew')}"
+                            Command="{x:Bind ViewModel.Updates.OpenReleaseNotesCommand}" />
                     </InfoBar>
                     <InfoBar
                         IsOpen="{x:Bind ViewModel.IsRestartNeeded, Mode=OneWay}"
