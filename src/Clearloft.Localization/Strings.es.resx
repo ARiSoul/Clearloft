@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="App_Drives" xml:space="preserve">
+    <value>Unidades</value>
+  </data>
+  <data name="App_ScanFolder" xml:space="preserve">
+    <value>Analizar carpeta…</value>
+  </data>
+  <data name="App_Cancel" xml:space="preserve">
+    <value>Cancelar</value>
+  </data>
+  <data name="App_Language" xml:space="preserve">
+    <value>Idioma</value>
+  </data>
+  <data name="App_LanguageSystem" xml:space="preserve">
+    <value>Automático (sistema)</value>
+  </data>
+  <data name="App_RestartToApply" xml:space="preserve">
+    <value>Reinicia Clearloft para cambiar el idioma.</value>
+  </data>
+  <data name="App_RestartNow" xml:space="preserve">
+    <value>Reiniciar ahora</value>
+  </data>
+  <data name="Tab_Folders" xml:space="preserve">
+    <value>Carpetas</value>
+  </data>
+  <data name="Tab_LargestFiles" xml:space="preserve">
+    <value>Archivos más grandes</value>
+  </data>
+  <data name="Tab_Cleanup" xml:space="preserve">
+    <value>Limpieza</value>
+  </data>
+  <data name="Col_Name" xml:space="preserve">
+    <value>Nombre</value>
+  </data>
+  <data name="Col_PercentOfParent" xml:space="preserve">
+    <value>% de la carpeta superior</value>
+  </data>
+  <data name="Col_OnDisk" xml:space="preserve">
+    <value>En disco</value>
+  </data>
+  <data name="Col_Size" xml:space="preserve">
+    <value>Tamaño</value>
+  </data>
+  <data name="Col_Files" xml:space="preserve">
+    <value>Archivos</value>
+  </data>
+  <data name="Col_File" xml:space="preserve">
+    <value>Archivo</value>
+  </data>
+  <data name="Col_Modified" xml:space="preserve">
+    <value>Modificado</value>
+  </data>
+  <data name="Main_ChooseDrive" xml:space="preserve">
+    <value>Elige una unidad</value>
+  </data>
+  <data name="Main_Hint" xml:space="preserve">
+    <value>Haz clic en una unidad a la izquierda para ver dónde está el espacio ocupado.</value>
+  </data>
+  <data name="Main_Preparing" xml:space="preserve">
+    <value>Preparando el análisis…</value>
+  </data>
+  <data name="Main_Progress" xml:space="preserve">
+    <value>Analizando… {0:N0} archivos · {1:N0} carpetas · {2} · {3:mm\:ss}</value>
+  </data>
+  <data name="Main_Cancelled" xml:space="preserve">
+    <value>Análisis cancelado.</value>
+  </data>
+  <data name="Main_Failed" xml:space="preserve">
+    <value>No se pudo analizar: {0}</value>
+  </data>
+  <data name="Main_Done" xml:space="preserve">
+    <value>{0} en disco · {1:N0} archivos · {2:N0} carpetas · completado en {3:0.0} s</value>
+  </data>
+  <data name="Main_DoneUnreadable" xml:space="preserve">
+    <value>{0:N0} carpetas sin acceso</value>
+  </data>
+  <data name="Drive_LocalDisk" xml:space="preserve">
+    <value>Disco local</value>
+  </data>
+  <data name="Drive_Subtitle" xml:space="preserve">
+    <value>{0} libres de {1} · {2}</value>
+  </data>
+  <data name="Row_Files" xml:space="preserve">
+    <value>[{0:N0} archivos]</value>
+  </data>
+  <data name="Row_AccessDenied" xml:space="preserve">
+    <value>{0}  (sin acceso)</value>
+  </data>
+  <data name="Row_ReadError" xml:space="preserve">
+    <value>{0}  (error de lectura)</value>
+  </data>
+  <data name="Risk_Safe" xml:space="preserve">
+    <value>Seguro</value>
+  </data>
+  <data name="Risk_Review" xml:space="preserve">
+    <value>Revisar</value>
+  </data>
+  <data name="Risk_Protected" xml:space="preserve">
+    <value>No eliminar</value>
+  </data>
+  <data name="Cleanup_Idle" xml:space="preserve">
+    <value>Analiza una unidad para ver las carpetas que puedes limpiar.</value>
+  </data>
+  <data name="Cleanup_Searching" xml:space="preserve">
+    <value>Buscando carpetas que puedes limpiar…</value>
+  </data>
+  <data name="Cleanup_NoneFound" xml:space="preserve">
+    <value>No encontré carpetas conocidas para limpiar en este análisis.</value>
+  </data>
+  <data name="Cleanup_Summary" xml:space="preserve">
+    <value>Puedes liberar unos {0} con seguridad. Revisa los otros grupos antes de actuar.</value>
+  </data>
+  <data name="Cleanup_RulesError" xml:space="preserve">
+    <value>No se pudieron leer las reglas de limpieza: {0}</value>
+  </data>
+  <data name="Cleanup_NothingSelected" xml:space="preserve">
+    <value>Nada seleccionado</value>
+  </data>
+  <data name="Cleanup_Selected" xml:space="preserve">
+    <value>{0:N0} carpeta(s) seleccionada(s) · {1}</value>
+  </data>
+  <data name="Cleanup_RecycleBinInfo" xml:space="preserve">
+    <value>Papelera de reciclaje: {0} en {1:N0} elementos. Este espacio solo se libera cuando la vacías.</value>
+  </data>
+  <data name="Cleanup_RecycleBinEmpty" xml:space="preserve">
+    <value>La papelera de reciclaje está vacía.</value>
+  </data>
+  <data name="Cleanup_EmptyRecycleBin" xml:space="preserve">
+    <value>Vaciar la papelera</value>
+  </data>
+  <data name="Cleanup_SelectSafe" xml:space="preserve">
+    <value>Seleccionar los seguros</value>
+  </data>
+  <data name="Cleanup_ClearSelection" xml:space="preserve">
+    <value>Quitar selección</value>
+  </data>
+  <data name="Cleanup_Recycle" xml:space="preserve">
+    <value>Enviar a la papelera</value>
+  </data>
+  <data name="Cleanup_Delete" xml:space="preserve">
+    <value>Eliminar definitivamente</value>
+  </data>
+  <data name="Cleanup_Open" xml:space="preserve">
+    <value>Abrir</value>
+  </data>
+  <data name="Cleanup_OneFolder" xml:space="preserve">
+    <value>1 carpeta</value>
+  </data>
+  <data name="Cleanup_Folders" xml:space="preserve">
+    <value>{0:N0} carpetas</value>
+  </data>
+  <data name="Confirm_RecycleTitle" xml:space="preserve">
+    <value>¿Enviar a la papelera de reciclaje?</value>
+  </data>
+  <data name="Confirm_RecycleMessage" xml:space="preserve">
+    <value>Vas a enviar {0:N0} carpeta(s), con {1}, a la papelera de reciclaje.
+
+Cierra antes los navegadores y las herramientas de desarrollo. Los archivos en uso se quedan donde están.
+
+Las carpetas con muchos archivos tardan en reciclarse, y el espacio solo se libera cuando vacías la papelera. Para las cachés, eliminar definitivamente es mucho más rápido.</value>
+  </data>
+  <data name="Confirm_DeleteTitle" xml:space="preserve">
+    <value>¿Eliminar definitivamente?</value>
+  </data>
+  <data name="Confirm_DeleteMessage" xml:space="preserve">
+    <value>Vas a eliminar definitivamente {0:N0} carpeta(s), con {1}. No van a la papelera de reciclaje.
+
+Cierra antes los navegadores y las herramientas de desarrollo. Los archivos en uso se quedan donde están.</value>
+  </data>
+  <data name="Confirm_DeleteCheck" xml:space="preserve">
+    <value>Entiendo que esto no se puede deshacer.</value>
+  </data>
+  <data name="Op_Preparing" xml:space="preserve">
+    <value>Preparando…</value>
+  </data>
+  <data name="Op_Recycling" xml:space="preserve">
+    <value>Enviando a la papelera… {0:N0} de {1:N0} elementos</value>
+  </data>
+  <data name="Op_Deleting" xml:space="preserve">
+    <value>Eliminando… {0:N0} de {1:N0} elementos · {2:N0} archivos · {3} liberados</value>
+  </data>
+  <data name="Op_RecycleDone" xml:space="preserve">
+    <value>Envié {0:N0} elemento(s) a la papelera. Vacíala para liberar el espacio.</value>
+  </data>
+  <data name="Op_DeleteDone" xml:space="preserve">
+    <value>Eliminé {0:N0} archivos y liberé {1}.</value>
+  </data>
+  <data name="Op_Failures" xml:space="preserve">
+    <value>{0:N0} elemento(s) se quedaron, porque están en uso o sin acceso.</value>
+  </data>
+  <data name="Op_Rejected" xml:space="preserve">
+    <value>Se omitieron {0:N0} ruta(s) protegida(s).</value>
+  </data>
+  <data name="Op_Cancelled" xml:space="preserve">
+    <value>Cancelado. Parte de la selección puede estar ya eliminada.</value>
+  </data>
+  <data name="App_Administrator" xml:space="preserve">
+    <value>Administrador</value>
+  </data>
+  <data name="App_RestartAsAdmin" xml:space="preserve">
+    <value>Reiniciar como administrador</value>
+  </data>
+  <data name="App_RestartAsAdminHint" xml:space="preserve">
+    <value>Lee las carpetas protegidas y permite eliminar archivos que necesitan permisos de administrador.</value>
+  </data>
+  <data name="Item_ShowInExplorer" xml:space="preserve">
+    <value>Mostrar en el Explorador de archivos</value>
+  </data>
+  <data name="Item_CopyPath" xml:space="preserve">
+    <value>Copiar ruta</value>
+  </data>
+  <data name="Item_DeleteEllipsis" xml:space="preserve">
+    <value>Eliminar definitivamente…</value>
+  </data>
+  <data name="Item_More" xml:space="preserve">
+    <value>Más acciones</value>
+  </data>
+  <data name="Confirm_ItemRecycleMessage" xml:space="preserve">
+    <value>¿Enviar "{0}" ({1}) a la papelera de reciclaje?
+
+El espacio solo se libera cuando vacías la papelera.</value>
+  </data>
+  <data name="Confirm_ItemDeleteMessage" xml:space="preserve">
+    <value>¿Eliminar "{0}" ({1}) definitivamente? No va a la papelera de reciclaje.</value>
+  </data>
+  <data name="Confirm_InstalledProgramWarning" xml:space="preserve">
+    <value>Este elemento pertenece a un programa instalado. Eliminarlo puede dejar el programa roto. Para quitar un programa entero, desinstálalo en Configuración &gt; Aplicaciones.</value>
+  </data>
+  <data name="Op_NeedsAdmin" xml:space="preserve">
+    <value>Algunos elementos pueden necesitar permisos de administrador.</value>
+  </data>
+</root>

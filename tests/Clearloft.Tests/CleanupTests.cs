@@ -193,37 +193,6 @@ public sealed class CleanupAnalyzerTests
         }
     }
 
-    private sealed class FakeEnvironment : ICleanupEnvironment
-    {
-        private readonly Dictionary<string, string> _variables = new(StringComparer.OrdinalIgnoreCase)
-        {
-            ["LOCALAPPDATA"] = Local,
-            ["ProgramFiles"] = @"C:\Program Files",
-        };
-
-        private readonly Dictionary<string, string[]> _files = new(StringComparer.OrdinalIgnoreCase);
-
-        public FakeEnvironment WithFiles(string directory, params string[] files)
-        {
-            _files[directory] = files;
-            return this;
-        }
-
-        public string Expand(string path)
-        {
-            var result = new StringBuilder(path);
-            foreach ((string name, string value) in _variables)
-            {
-                result.Replace($"%{name}%", value);
-            }
-
-            return result.ToString();
-        }
-
-        public bool AnyFile(string directory, string pattern) =>
-            _files.TryGetValue(directory, out string[]? files) &&
-            files.Any(f => FileSystemName.MatchesSimpleExpression(pattern, f));
-    }
 }
 
 public sealed class RuleCatalogTests
@@ -253,8 +222,65 @@ public sealed class RuleCatalogTests
     }
 }
 
-public sealed class RecyclePlanTests
+public sealed class CleanupPlannerTests
 {
+    private readonly CleanupPlanner _planner = new(new FakeEnvironment());
+
+    [Theory]
+    [InlineData(@"C:\")]
+    [InlineData(@"D:\")]
+    [InlineData(@"C:\Windows")]
+    [InlineData(@"C:\Windows\System32\drivers")]
+    [InlineData(@"C:\Windows\Temp")]
+    [InlineData(@"C:\Program Files\App")]
+    [InlineData(@"C:\Program Files (x86)\App\node_modules")]
+    [InlineData(@"C:\Users")]
+    [InlineData(@"C:\Users\me")]
+    [InlineData(@"C:\Users\me\Downloads")]
+    [InlineData(@"C:\Users\me\AppData\Local")]
+    [InlineData(@"relative\path")]
+    [InlineData("")]
+    public void Refuses_critical_paths(string path) => Assert.False(_planner.IsSafeTarget(path));
+
+    [Theory]
+    [InlineData(@"C:\Windows\Temp\setup.log")]
+    [InlineData(@"C:\Users\me\AppData\Local\Temp\x")]
+    [InlineData(@"C:\Users\me\Downloads\old.zip")]
+    [InlineData(@"D:\code\app\node_modules")]
+    [InlineData(@"C:\Program FilesX\cache")]
+    public void Allows_ordinary_paths(string path) => Assert.True(_planner.IsSafeTarget(path));
+
+    [Theory]
+    [InlineData(@"C:\Program Files\Epic Games\Game\Content\Paks\pak0.pak", true)]
+    [InlineData(@"C:\Program Files\Epic Games", true)]
+    [InlineData(@"C:\Users\me\AppData\Local\Programs\Tool", true)]
+    [InlineData(@"C:\Program Files", false)]
+    [InlineData(@"C:\Users\me\AppData\Local\Programs", false)]
+    [InlineData(@"C:\Windows\System32\kernel32.dll", false)]
+    [InlineData(@"C:\Windows", false)]
+    [InlineData(@"C:\", false)]
+    [InlineData(@"C:\Users\me", false)]
+    public void User_choices_may_go_inside_Program_Files_but_never_Windows(string path, bool expected) =>
+        Assert.Equal(expected, _planner.IsSafeTarget(path, TargetPolicy.UserChoice));
+
+    [Theory]
+    [InlineData(@"C:\Program Files\App\data.pak", true)]
+    [InlineData(@"C:\Program Files (x86)\App", true)]
+    [InlineData(@"C:\Users\me\AppData\Local\Programs\Code\Code.exe", true)]
+    [InlineData(@"D:\Games\App\data.pak", false)]
+    public void Detects_installed_programs(string path, bool expected) =>
+        Assert.Equal(expected, _planner.IsInsideInstalledPrograms(path));
+
+    [Fact]
+    public void Plans_user_paths_without_nested_items_and_without_protected_ones()
+    {
+        CleanupPlan plan = _planner.BuildPlanForPaths(
+            [@"D:\cache\big", @"D:\cache", @"C:\Windows\Fonts\a.ttf", @"C:\Program Files\App\data.pak", @"D:\cache\"]);
+
+        Assert.Equal([@"D:\cache", @"C:\Program Files\App\data.pak"], plan.Targets);
+        Assert.Equal([@"C:\Windows\Fonts\a.ttf"], plan.Rejected);
+    }
+
     [Fact]
     public void Expands_contents_rules_to_their_entries_and_skips_nested_and_manual_findings()
     {
@@ -274,13 +300,15 @@ public sealed class RecyclePlanTests
         var folder = CleanupAnalyzerTests.Rule("node", paths: ["x"]);
         var manual = CleanupAnalyzerTests.Rule("dl", paths: ["x"], risk: CleanupRisk.Review, action: CleanupAction.Manual);
 
-        List<string> paths = ShellRecycleBin.ExpandToPaths(
+        CleanupPlan plan = new CleanupPlanner(new SystemCleanupEnvironment()).BuildPlan(
         [
             new CleanupFinding(contents, cache),
             new CleanupFinding(folder, modules),
             new CleanupFinding(folder, project), // ancestor of node_modules: node_modules is dropped
             new CleanupFinding(manual, downloads),
         ]);
+        IReadOnlyList<string> paths = plan.Targets;
+        Assert.Empty(plan.Rejected);
 
         Assert.Equal(
             new[]

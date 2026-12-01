@@ -3,6 +3,7 @@ using Clearloft.App.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 
 namespace Clearloft.App;
@@ -15,6 +16,7 @@ public sealed partial class MainWindow : Window
         InitializeComponent();
 
         windowContext.Handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        windowContext.WindowId = AppWindow.Id;
         RootGrid.Loaded += (_, _) => windowContext.XamlRoot = RootGrid.XamlRoot;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
@@ -39,6 +41,15 @@ public sealed partial class MainWindow : Window
         if (sender is FrameworkElement { DataContext: TreeRowViewModel row } && row.CanExpand)
         {
             row.ToggleCommand.Execute(null);
+        }
+    }
+
+    /// <summary>The "⋯" button opens the same menu as a right-click on the row.</summary>
+    private void MoreButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement button && VisualTreeHelper.GetParent(button) is UIElement { ContextFlyout: { } flyout })
+        {
+            flyout.ShowAt(button);
         }
     }
 

@@ -38,6 +38,7 @@
     <ProjectReference Include="..\Clearloft.Core\Clearloft.Core.csproj" />
     <ProjectReference Include="..\Clearloft.Scanning\Clearloft.Scanning.csproj" />
     <ProjectReference Include="..\Clearloft.Cleanup\Clearloft.Cleanup.csproj" />
+    <ProjectReference Include="..\Clearloft.Localization\Clearloft.Localization.csproj" />
   </ItemGroup>
 
 </Project>

@@ -13,6 +13,7 @@
     <Project Path="src/Clearloft.App/Clearloft.App.csproj" />
     <Project Path="src/Clearloft.Cleanup/Clearloft.Cleanup.csproj" />
     <Project Path="src/Clearloft.Core/Clearloft.Core.csproj" />
+    <Project Path="src/Clearloft.Localization/Clearloft.Localization.csproj" />
     <Project Path="src/Clearloft.Scanning/Clearloft.Scanning.csproj" />
   </Folder>
   <Folder Name="/tests/">
