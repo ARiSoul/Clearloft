@@ -199,6 +199,19 @@ public class LeakDetectorTests
     }
 
     [Fact]
+    public void Flags_growth_after_a_restart()
+    {
+        var before = Ramp(GB, 3 * GB, 240);
+        var bytes = before.Concat(Ramp(GB / 2, 16 * GB / 10, 180)).ToArray();
+        var series = Series(Minute, bytes);
+
+        var trend = LeakDetector.Analyze(series, LeakThresholds.Apps);
+
+        Assert.NotNull(trend);
+        Assert.Equal(series[before.Length].AtUtc, trend.SinceUtc);
+    }
+
+    [Fact]
     public void Survives_a_gap_after_sleep()
     {
         var first = Series(Minute, Ramp(GB, GB + GB / 2, 90));
@@ -209,6 +222,7 @@ public class LeakDetectorTests
         var trend = LeakDetector.Analyze([.. first, .. second], LeakThresholds.Apps);
 
         Assert.NotNull(trend);
+        Assert.Equal(GB * 11 / 10.0, trend.GrowthBytes, GB * 11 / 10.0 * 0.05);
     }
 }
 
