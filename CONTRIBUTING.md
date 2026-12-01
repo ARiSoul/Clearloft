@@ -25,6 +25,20 @@ dotnet test --solution Clearloft.slnx
 
 Add a line to [CHANGELOG.md](CHANGELOG.md), under **Unreleased**, for any change a user would notice.
 
+## Release a version
+
+1. Update `CHANGELOG.md`: move the **Unreleased** entries under a new heading, such as `## [0.2.0] - 2026-12-15`.
+2. Commit, then tag and push:
+
+   ```powershell
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+3. The **Release** workflow tests, builds the installer with `build-installer.ps1`, and publishes the GitHub release. Installed copies find it at their next start.
+
+To try the installer locally first: `.\build-installer.ps1 -Version 0.2.0`. The files go to `artifacts\releases`.
+
 ## Code style
 
 - Follow `.editorconfig`: file-scoped namespaces, four spaces, CRLF.

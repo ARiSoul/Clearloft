@@ -40,6 +40,9 @@ public partial class App : Application
         {
             main.ScanCommand.Execute(path);
         }
+
+        // Installed copies look for a newer release on GitHub, once, in the background.
+        _ = main.Updates.CheckAsync();
     }
 
     private static string? StartupScanPath(string[] arguments)
@@ -76,6 +79,8 @@ public partial class App : Application
         services.AddSingleton<OperationViewModel>();
         services.AddSingleton<ItemActionsViewModel>();
         services.AddSingleton<TreemapViewModel>();
+        services.AddSingleton<IUpdateService, VelopackUpdateService>();
+        services.AddSingleton<UpdateViewModel>();
         services.AddSingleton<CleanupViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

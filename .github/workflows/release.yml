@@ -1,0 +1,52 @@
+name: Release
+
+# Push a tag such as v0.1.0 to build the installer and publish a GitHub release.
+# Installed copies of Clearloft find new releases here and update themselves.
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Version from the tag
+        shell: pwsh
+        run: |
+          $version = '${{ github.ref_name }}'.TrimStart('v')
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      # The previous release lets Velopack build a small delta update next to the full one.
+      - name: Download the previous release
+        continue-on-error: true
+        shell: pwsh
+        run: dotnet vpk download github --repoUrl "${{ github.server_url }}/${{ github.repository }}" --token "${{ secrets.GITHUB_TOKEN }}" --outputDir artifacts/releases
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./build-installer.ps1 -Version $env:VERSION
+
+      - name: Publish the release
+        shell: pwsh
+        run: >
+          dotnet vpk upload github
+          --repoUrl "${{ github.server_url }}/${{ github.repository }}"
+          --token "${{ secrets.GITHUB_TOKEN }}"
+          --outputDir artifacts/releases
+          --releaseName "Clearloft $env:VERSION"
+          --tag "${{ github.ref_name }}"
+          --publish

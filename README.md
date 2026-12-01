@@ -19,8 +19,14 @@
 
 ---
 
+## Install
+
+Download `Clearloft-win-Setup.exe` from the [latest release](https://github.com/ARiSoul/Clearloft/releases/latest) and run it. It installs for your user only (no administrator rights needed), adds Clearloft to the Start menu and the desktop, and keeps it up to date: when a new release is out, Clearloft offers to update and restart.
+
+Prefer no installation? Download `Clearloft-win-Portable.zip`, unzip it anywhere and run `Clearloft.exe`.
+
 > [!NOTE]
-> Clearloft has no installer or release yet. Build it from source (see [Getting started](#getting-started)). An installer with automatic updates is on the [roadmap](#roadmap).
+> The installer is not code-signed yet, so Windows SmartScreen may warn you the first time. Choose **More info**, then **Run anyway**.
 
 ## Features
 
@@ -50,7 +56,7 @@
   - It never follows junctions or symbolic links, and never opens files during a scan, so OneDrive placeholders are not downloaded. Folders with other reparse points, such as OneDrive, are read like any folder.
   - After a cleanup, Clearloft scans the folder again, so every total stays right.
 - **English, Spanish and Portuguese.** Follows the Windows display language, or the language you choose in the app.
-- **Private.** Clearloft never connects to the network and sends no telemetry.
+- **Private.** Clearloft sends no telemetry. Its only network access is one check of this repository's GitHub releases at startup, for installed copies.
 - **Modern UI.** Windows 11 look with Mica, light and dark themes.
 
 ## Requirements
@@ -58,8 +64,9 @@
 - Windows 10 version 1809 or later, or Windows 11 (x64 or ARM64)
 - To build: [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - Optional: administrator rights, for complete and faster scans of whole NTFS drives
+- Nothing else: the installer brings its own .NET and Windows App SDK
 
-## Getting started
+## Build from source
 
 ```powershell
 git clone https://github.com/ARiSoul/Clearloft.git
@@ -87,6 +94,12 @@ dotnet test --solution Clearloft.slnx
 > [!NOTE]
 > Clone into a short path, such as `C:\src\Clearloft`. The WinUI XAML compiler fails when build paths are longer than 260 characters.
 
+To build the installer yourself:
+
+```powershell
+.\build-installer.ps1 -Version 0.1.0   # writes artifacts\releases\Clearloft-win-Setup.exe
+```
+
 ## How to use
 
 1. Click a drive on the left, or choose **Scan folder…** to scan one folder.
@@ -112,6 +125,7 @@ Items you pick by hand may be inside Program Files: Clearloft warns you that the
 | Settings (language) | `%LOCALAPPDATA%\Clearloft\settings.json` |
 | Crash reports | `%LOCALAPPDATA%\Clearloft\logs` |
 | Cleanup rules | `rules.json`, next to `Clearloft.exe` |
+| The installed app | `%LOCALAPPDATA%\Clearloft` (remove it in Windows Settings > Apps) |
 
 ## Languages
 
@@ -194,9 +208,11 @@ Done:
 - [x] MFT scanner for NTFS, with hard links counted once
 - [x] Treemap view
 
+- [x] Installer and automatic updates with [Velopack](https://velopack.io)
+
 Next:
 
-- [ ] Installer and automatic updates with [Velopack](https://velopack.io)
+- [ ] Code signing, so SmartScreen does not warn
 - [ ] Rule for old, unused large files
 
 See [CHANGELOG.md](CHANGELOG.md) for the details of each change.

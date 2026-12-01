@@ -130,6 +130,15 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                     <InfoBar
+                        IsOpen="{x:Bind ViewModel.Updates.IsUpdateAvailable, Mode=OneWay}"
+                        IsClosable="True"
+                        Severity="Success"
+                        Message="{x:Bind ViewModel.Updates.Message, Mode=OneWay}">
+                        <InfoBar.ActionButton>
+                            <Button Content="{x:Bind loc:Loc.Get('Update_Install')}" Command="{x:Bind ViewModel.Updates.InstallCommand}" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
+                    <InfoBar
                         IsOpen="{x:Bind ViewModel.IsRestartNeeded, Mode=OneWay}"
                         IsClosable="False"
                         Severity="Informational"
@@ -138,6 +147,11 @@
                             <Button Content="{x:Bind loc:Loc.Get('App_RestartNow')}" Command="{x:Bind ViewModel.RestartCommand}" />
                         </InfoBar.ActionButton>
                     </InfoBar>
+                    <TextBlock
+                        Text="{x:Bind ViewModel.Updates.VersionText}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                        HorizontalAlignment="Center" />
                 </StackPanel>
             </Grid>
 

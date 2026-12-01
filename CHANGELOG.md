@@ -6,6 +6,7 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Installer and automatic updates** with [Velopack](https://velopack.io): `Clearloft-win-Setup.exe` (per-user, no administrator rights), a portable zip, and update packages, built by `build-installer.ps1` and published by a GitHub Actions workflow for every `v*` tag. Installed copies check the GitHub releases at startup and offer to update and restart. The version shows at the bottom left.
 - **Treemap view** (the **Map** tab): every folder as a rectangle sized by its space on disk, coloured by its share of the folder shown (light green, yellow at about 1%, dark red for the largest; logarithmic scale, with a legend). Point for the path and size, click to zoom in, path bar and up arrow to go back, right-click for the same actions as the lists. Drawn with Composition, up to 20,000 rectangles.
 - **NTFS MFT scanner** ([#3](https://github.com/ARiSoul/Clearloft/pull/3)). As administrator, a whole NTFS drive is scanned by reading the Master File Table directly: 5 to 8 seconds for 2.5 million files, no "access denied", and hard links counted once. A fragmented MFT is supported. Clearloft falls back to the folder scan if the MFT read fails, and the status line shows "MFT" when it used the MFT.
 - **Actions on any folder or file** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)): show in File Explorer, copy path, move to the Recycle Bin, delete permanently. Available from a right-click or the **⋯** button.

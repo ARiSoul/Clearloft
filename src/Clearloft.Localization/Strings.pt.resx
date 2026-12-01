@@ -260,4 +260,19 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Treemap_LegendHint" xml:space="preserve">
     <value>A cor mostra a parte da pasta mostrada que cada retângulo ocupa: verde para os mais pequenos, amarelo perto de 1 %, vermelho escuro para os maiores.</value>
   </data>
+  <data name="App_Version" xml:space="preserve">
+    <value>Versão {0}</value>
+  </data>
+  <data name="Update_Available" xml:space="preserve">
+    <value>O Clearloft {0} está disponível.</value>
+  </data>
+  <data name="Update_Install" xml:space="preserve">
+    <value>Atualizar e reiniciar</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>A descarregar a atualização… {0} %</value>
+  </data>
+  <data name="Update_Failed" xml:space="preserve">
+    <value>Não foi possível atualizar: {0}</value>
+  </data>
 </root>
