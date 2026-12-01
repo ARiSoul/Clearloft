@@ -147,6 +147,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsScanning = false;
             LoadDrives(); // Free space changes after a cleanup.
+            MemoryTrim.ReleaseUnused();
         }
     }
 

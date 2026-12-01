@@ -41,7 +41,7 @@ public static class TreeAggregator
             }
 
             node.SetTotals(bytes, allocated, files, directories);
-            node.SortChildrenBySpaceOnDisk();
+            node.FreezeChildrenBySpaceOnDisk();
         }
     }
 }

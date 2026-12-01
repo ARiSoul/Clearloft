@@ -9,7 +9,9 @@ namespace Clearloft.Core;
 /// </summary>
 public sealed class DirectoryNode
 {
-    private List<DirectoryNode>? _children;
+    // A List while the scan adds children, then an exact-size array once the tree is aggregated:
+    // one field instead of two, and no spare list capacity on hundreds of thousands of nodes.
+    private object? _children;
 
     public DirectoryNode(string name, DirectoryNode? parent)
     {
@@ -24,7 +26,12 @@ public sealed class DirectoryNode
     public DirectoryNode? Parent { get; }
 
     /// <summary>Subfolders. After <see cref="TreeAggregator.ComputeTotals"/>, sorted by space on disk, largest first.</summary>
-    public IReadOnlyList<DirectoryNode> Children => (IReadOnlyList<DirectoryNode>?)_children ?? [];
+    public IReadOnlyList<DirectoryNode> Children => _children switch
+    {
+        DirectoryNode[] array => array,
+        List<DirectoryNode> list => list,
+        _ => [],
+    };
 
     /// <summary>Logical size of the files directly in this folder.</summary>
     public long OwnFileBytes { get; private set; }
@@ -53,7 +60,13 @@ public sealed class DirectoryNode
     public DirectoryNode AddChild(string name)
     {
         var child = new DirectoryNode(name, this);
-        (_children ??= []).Add(child);
+        if (_children is not List<DirectoryNode> list)
+        {
+            list = _children is DirectoryNode[] frozen ? [.. frozen] : [];
+            _children = list;
+        }
+
+        list.Add(child);
         return child;
     }
 
@@ -106,12 +119,28 @@ public sealed class DirectoryNode
         TotalDirectoryCount = directoryCount;
     }
 
-    internal void SortChildrenBySpaceOnDisk() =>
-        _children?.Sort(static (a, b) =>
+    /// <summary>Sorts the children by space on disk and stores them as an exact-size array.</summary>
+    internal void FreezeChildrenBySpaceOnDisk()
+    {
+        DirectoryNode[]? array = _children switch
+        {
+            List<DirectoryNode> list => list.ToArray(),
+            DirectoryNode[] frozen => frozen,
+            _ => null,
+        };
+
+        if (array is null)
+        {
+            return;
+        }
+
+        Array.Sort(array, static (a, b) =>
         {
             int bySize = b.TotalAllocatedBytes.CompareTo(a.TotalAllocatedBytes);
             return bySize != 0 ? bySize : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
         });
+        _children = array;
+    }
 }
 
 public enum DirectoryReadError

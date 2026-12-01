@@ -45,6 +45,20 @@ public sealed class TreeAggregatorTests
     }
 
     [Fact]
+    public void Children_can_still_be_added_after_the_totals_are_computed()
+    {
+        var root = new DirectoryNode(@"C:\", parent: null);
+        root.AddChild("small").SetOwnFiles(1, 1, 1);
+        TreeAggregator.ComputeTotals(root);
+
+        root.AddChild("big").SetOwnFiles(100, 100, 1);
+        TreeAggregator.ComputeTotals(root);
+
+        Assert.Equal(["big", "small"], root.Children.Select(c => c.Name));
+        Assert.Equal(101, root.TotalAllocatedBytes);
+    }
+
+    [Fact]
     public void Builds_full_paths_from_the_parent_chain()
     {
         var root = new DirectoryNode(@"C:\", parent: null);

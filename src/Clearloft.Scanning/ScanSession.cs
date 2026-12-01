@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Threading.Channels;
@@ -23,6 +24,12 @@ internal sealed class ScanSession
         new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
     private readonly TopFilesCollector[] _collectors;
 
+    // Folder names repeat a lot (bin, obj, Debug, node_modules, en-US...): about three in four on a
+    // system drive. Sharing one string per distinct name saves memory for the life of the tree.
+    // The lookup by span finds an existing name without allocating a new string first.
+    private readonly ConcurrentDictionary<string, string> _names = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> _nameLookup;
+
     private long _pending;
     private long _files;
     private long _directories;
@@ -36,6 +43,7 @@ internal sealed class ScanSession
         Root = root;
         _options = options;
         _cancellationToken = cancellationToken;
+        _nameLookup = _names.GetAlternateLookup<ReadOnlySpan<char>>();
         _collectors = new TopFilesCollector[Math.Max(1, options.MaxDegreeOfParallelism)];
         for (int i = 0; i < _collectors.Length; i++)
         {
@@ -207,10 +215,21 @@ internal sealed class ScanSession
             return;
         }
 
-        string childName = new(name);
+        string childName = Intern(name);
         DirectoryNode child = parent.Node.AddChild(childName);
         Interlocked.Increment(ref _pending);
         _queue.Writer.TryWrite(new WorkItem(child, PathUtil.Combine(parent.Path, childName)));
+    }
+
+    private string Intern(ReadOnlySpan<char> name)
+    {
+        if (_nameLookup.TryGetValue(name, out string? existing))
+        {
+            return existing;
+        }
+
+        string created = new(name);
+        return _names.GetOrAdd(created, created);
     }
 
     private void RecordError(DirectoryNode node, int error)
