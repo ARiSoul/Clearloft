@@ -4,6 +4,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-01
+
 ### Added
 
 - **Large files not changed in over a year** (a new cleanup rule, risk *Review*). Files of 100 MB or more not modified for more than a year, with their dates, outside Windows, program folders, AppData and OneDrive. Both limits can be changed in `rules.json`, with the new `oldFiles` rule type.
@@ -70,7 +72,8 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/ARiSoul/Clearloft/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ARiSoul/Clearloft/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ARiSoul/Clearloft/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ARiSoul/Clearloft/compare/v0.1.0...v0.1.1
