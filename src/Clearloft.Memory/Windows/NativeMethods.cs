@@ -1,0 +1,195 @@
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+
+namespace Clearloft.Memory.Windows;
+
+internal static partial class NativeMethods
+{
+    internal const int ERROR_ACCESS_DENIED = 5;
+    internal const int ERROR_INVALID_PARAMETER = 87;
+    internal const int ERROR_INSUFFICIENT_BUFFER = 122;
+
+    internal const uint TH32CS_SNAPPROCESS = 0x0000_0002;
+    internal const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    internal const uint GW_OWNER = 4;
+
+    internal const uint PDH_FMT_DOUBLE = 0x0000_0200;
+    internal const uint PDH_FMT_LARGE = 0x0000_0400;
+    internal const uint PDH_CSTATUS_VALID_DATA = 0;
+    internal const uint PDH_CSTATUS_NEW_DATA = 1;
+
+    /// <summary>A kernel handle that is closed with <c>CloseHandle</c>.</summary>
+    internal sealed class SafeKernelHandle : SafeHandleZeroOrMinusOneIsInvalid
+    {
+        public SafeKernelHandle()
+            : base(ownsHandle: true)
+        {
+        }
+
+        protected override bool ReleaseHandle() => CloseHandle(handle);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MEMORYSTATUSEX
+    {
+        public uint dwLength;
+        public uint dwMemoryLoad;
+        public ulong ullTotalPhys;
+        public ulong ullAvailPhys;
+        public ulong ullTotalPageFile;
+        public ulong ullAvailPageFile;
+        public ulong ullTotalVirtual;
+        public ulong ullAvailVirtual;
+        public ulong ullAvailExtendedVirtual;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PERFORMANCE_INFORMATION
+    {
+        public uint cb;
+        public nuint CommitTotal;
+        public nuint CommitLimit;
+        public nuint CommitPeak;
+        public nuint PhysicalTotal;
+        public nuint PhysicalAvailable;
+        public nuint SystemCache;
+        public nuint KernelTotal;
+        public nuint KernelPaged;
+        public nuint KernelNonpaged;
+        public nuint PageSize;
+        public uint HandleCount;
+        public uint ProcessCount;
+        public uint ThreadCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PROCESS_MEMORY_COUNTERS_EX
+    {
+        public uint cb;
+        public uint PageFaultCount;
+        public nuint PeakWorkingSetSize;
+        public nuint WorkingSetSize;
+        public nuint QuotaPeakPagedPoolUsage;
+        public nuint QuotaPagedPoolUsage;
+        public nuint QuotaPeakNonPagedPoolUsage;
+        public nuint QuotaNonPagedPoolUsage;
+        public nuint PagefileUsage;
+        public nuint PeakPagefileUsage;
+        public nuint PrivateUsage;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct PROCESSENTRY32W
+    {
+        public uint dwSize;
+        public uint cntUsage;
+        public uint th32ProcessID;
+        public nuint th32DefaultHeapID;
+        public uint th32ModuleID;
+        public uint cntThreads;
+        public uint th32ParentProcessID;
+        public int pcPriClassBase;
+        public uint dwFlags;
+        public fixed char szExeFile[260];
+    }
+
+    /// <summary>PDH_FMT_COUNTERVALUE: a status, then an 8-byte-aligned union of the value formats.</summary>
+    [StructLayout(LayoutKind.Explicit)]
+    internal struct PDH_FMT_COUNTERVALUE
+    {
+        [FieldOffset(0)] public uint CStatus;
+        [FieldOffset(8)] public long LargeValue;
+        [FieldOffset(8)] public double DoubleValue;
+    }
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool GlobalMemoryStatusEx(MEMORYSTATUSEX* buffer);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "K32GetPerformanceInfo", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool GetPerformanceInfo(PERFORMANCE_INFORMATION* information, uint cb);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static partial SafeKernelHandle CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "Process32FirstW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool Process32First(SafeKernelHandle snapshot, PROCESSENTRY32W* entry);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "Process32NextW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool Process32Next(SafeKernelHandle snapshot, PROCESSENTRY32W* entry);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static partial SafeKernelHandle OpenProcess(
+        uint desiredAccess,
+        [MarshalAs(UnmanagedType.Bool)] bool inheritHandle,
+        uint processId);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "K32GetProcessMemoryInfo", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool GetProcessMemoryInfo(
+        SafeKernelHandle process,
+        PROCESS_MEMORY_COUNTERS_EX* counters,
+        uint cb);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool QueryFullProcessImageName(
+        SafeKernelHandle process,
+        uint flags,
+        char* exeName,
+        ref uint size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool ProcessIdToSessionId(uint processId, out uint sessionId);
+
+    /// <summary>The FILETIME values are read as 64-bit counts of 100-nanosecond intervals.</summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetProcessTimes(
+        SafeKernelHandle process,
+        out long creationTime,
+        out long exitTime,
+        out long kernelTime,
+        out long userTime);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool EnumWindows(delegate* unmanaged<nint, nint, int> callback, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsWindowVisible(nint window);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial nint GetWindow(nint window, uint command);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial uint GetWindowThreadProcessId(nint window, out uint processId);
+
+    [LibraryImport("pdh.dll", EntryPoint = "PdhOpenQueryW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint PdhOpenQuery(string? dataSource, nint userData, out nint query);
+
+    [LibraryImport("pdh.dll", EntryPoint = "PdhAddEnglishCounterW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial uint PdhAddEnglishCounter(nint query, string counterPath, nint userData, out nint counter);
+
+    [LibraryImport("pdh.dll")]
+    internal static partial uint PdhCollectQueryData(nint query);
+
+    [LibraryImport("pdh.dll")]
+    internal static partial uint PdhGetFormattedCounterValue(
+        nint counter,
+        uint format,
+        out uint type,
+        out PDH_FMT_COUNTERVALUE value);
+
+    [LibraryImport("pdh.dll")]
+    internal static partial uint PdhCloseQuery(nint query);
+}
