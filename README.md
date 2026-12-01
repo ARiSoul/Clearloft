@@ -131,6 +131,10 @@ To build the installer yourself:
 
 Items you pick by hand may be inside Program Files: Clearloft warns you that the program can stop working. To remove a whole program, uninstall it in Windows Settings.
 
+### Runs in the notification area
+
+An installed Clearloft starts a small helper, `Clearloft.Agent.exe`, in the notification area. In this version it checks for updates every 6 hours and shows a notice when one is ready. It also records memory history for the coming Memory view. **Start with Windows** is off by default: turn it on from the helper's menu. Choose **Exit** from the same menu to close the helper. Uninstalling Clearloft stops the helper and removes its settings.
+
 ### Where Clearloft keeps its files
 
 | What | Where |

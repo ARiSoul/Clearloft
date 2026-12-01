@@ -28,6 +28,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $project = Join-Path $root 'src\Clearloft.App\Clearloft.App.csproj'
+$agentProject = Join-Path $root 'src\Clearloft.Agent\Clearloft.Agent.csproj'
 $publishDir = Join-Path $root "artifacts\publish\$Runtime"
 $releasesDir = Join-Path $root 'artifacts\releases'
 $platform = if ($Runtime -eq 'win-arm64') { 'ARM64' } else { 'x64' }
@@ -73,7 +74,17 @@ try {
             -p:Version=$Version
     }
 
-    $notesArguments = if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
+    # The tray agent goes in the same folder, so that the package carries Clearloft.Agent.exe.
+    Invoke-Step "Publish the agent ($Runtime)" {
+        dotnet publish $agentProject `
+            --configuration Release `
+            --runtime $Runtime `
+            -p:PublishAot=true `
+            -p:Version=$Version `
+            --output $publishDir
+    }
+
+    $notesArguments =if ($ReleaseNotes) { @('--releaseNotes', $ReleaseNotes) } else { @() }
 
     Invoke-Step 'Pack with Velopack' {
         dotnet vpk pack @notesArguments `
