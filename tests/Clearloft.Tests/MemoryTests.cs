@@ -124,3 +124,131 @@ public class MemoryHistoryTests
         Assert.Equal(222, history.NonPagedPool[1].Bytes);
     }
 }
+
+public class LeakDetectorTests
+{
+    private const long MB = 1024L * 1024;
+    private const long GB = 1024L * MB;
+    private static readonly DateTime Start = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
+
+    private static List<MemorySample> Series(TimeSpan step, params long[] bytes)
+    {
+        var list = new List<MemorySample>(bytes.Length);
+        for (var i = 0; i < bytes.Length; i++)
+            list.Add(new MemorySample(Start + step * i, bytes[i]));
+        return list;
+    }
+
+    private static long[] Ramp(long from, long to, int count) =>
+        Enumerable.Range(0, count).Select(i => from + (long)((to - from) * (double)i / (count - 1))).ToArray();
+
+    [Fact]
+    public void Flags_steady_growth()
+    {
+        var series = Series(Minute, Ramp(GB, 2 * GB, 180));
+
+        var trend = LeakDetector.Analyze(series, LeakThresholds.Apps);
+
+        Assert.NotNull(trend);
+        Assert.Equal(GB, trend.GrowthBytes, GB / 20.0);
+        Assert.Equal(series[0].AtUtc, trend.SinceUtc);
+    }
+
+    [Fact]
+    public void Ignores_a_stable_app()
+    {
+        var random = new Random(42);
+        var bytes = Enumerable.Range(0, 360).Select(_ => GB + random.NextInt64(-20 * MB, 20 * MB + 1)).ToArray();
+
+        Assert.Null(LeakDetector.Analyze(Series(Minute, bytes), LeakThresholds.Apps));
+    }
+
+    [Fact]
+    public void Ignores_a_sawtooth()
+    {
+        var bytes = Enumerable.Range(0, 360).Select(i => GB + (long)(0.4 * GB * (i % 20) / 19.0)).ToArray();
+
+        Assert.Null(LeakDetector.Analyze(Series(Minute, bytes), LeakThresholds.Apps));
+    }
+
+    [Fact]
+    public void Ignores_a_short_window()
+    {
+        Assert.Null(LeakDetector.Analyze(Series(Minute, Ramp(GB, 2 * GB, 90)), LeakThresholds.Apps));
+    }
+
+    [Fact]
+    public void Ignores_small_absolute_growth()
+    {
+        Assert.Null(LeakDetector.Analyze(Series(Minute, Ramp(200 * MB, 400 * MB, 180)), LeakThresholds.Apps));
+    }
+
+    [Fact]
+    public void Ignores_small_relative_growth()
+    {
+        Assert.Null(LeakDetector.Analyze(Series(Minute, Ramp(4 * GB, 4 * GB + 600 * MB, 180)), LeakThresholds.Apps));
+    }
+
+    [Fact]
+    public void Starts_again_after_a_restart()
+    {
+        var bytes = Ramp(GB, 3 * GB, 240).Concat(Ramp(GB / 2, GB / 2 + 200 * MB, 60)).ToArray();
+
+        Assert.Null(LeakDetector.Analyze(Series(Minute, bytes), LeakThresholds.Apps));
+    }
+
+    [Fact]
+    public void Survives_a_gap_after_sleep()
+    {
+        var first = Series(Minute, Ramp(GB, GB + GB / 2, 90));
+        var offset = first[^1].AtUtc + TimeSpan.FromHours(8);
+        var second = Ramp(GB + GB / 2, GB * 21 / 10, 90)
+            .Select((b, i) => new MemorySample(offset + Minute * i, b));
+
+        var trend = LeakDetector.Analyze([.. first, .. second], LeakThresholds.Apps);
+
+        Assert.NotNull(trend);
+    }
+}
+
+public class MemoryWarningsTests
+{
+    private const long MB = 1024L * 1024;
+    private const long GB = 1024L * MB;
+
+    private static SystemMemory System(long commitCharge = 10 * GB, long nonPaged = 100 * MB) =>
+        new(16 * GB, 8 * GB, commitCharge, 24 * GB, 200 * MB, nonPaged, null, null, null, null, null);
+
+    [Fact]
+    public void Warns_when_commit_is_near_the_limit()
+    {
+        var warnings = MemoryWarnings.Evaluate(System(commitCharge: 22 * GB), []);
+        Assert.Contains(warnings, w => w.Kind == MemoryWarningKind.CommitNearLimit && w.Bytes == 22 * GB);
+
+        Assert.DoesNotContain(MemoryWarnings.Evaluate(System(commitCharge: 20 * GB), []),
+            w => w.Kind == MemoryWarningKind.CommitNearLimit);
+    }
+
+    [Fact]
+    public void Warns_when_the_non_paged_pool_is_large()
+    {
+        var bytes = 12 * GB / 10;
+        var warnings = MemoryWarnings.Evaluate(System(nonPaged: bytes), []);
+
+        Assert.Contains(warnings, w => w.Kind == MemoryWarningKind.DriverLeak && w.Bytes == bytes);
+    }
+
+    [Fact]
+    public void Warns_when_the_non_paged_pool_keeps_growing()
+    {
+        var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var series = Enumerable.Range(0, 180)
+            .Select(i => new MemorySample(start.AddMinutes(i), 300 * MB + 300 * MB * i / 179))
+            .ToList();
+
+        var warnings = MemoryWarnings.Evaluate(System(nonPaged: 600 * MB), series);
+
+        Assert.Single(warnings, w => w.Kind == MemoryWarningKind.DriverLeak);
+    }
+}
