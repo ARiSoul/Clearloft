@@ -242,4 +242,19 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Op_NeedsAdmin" xml:space="preserve">
     <value>Algunos elementos pueden necesitar permisos de administrador.</value>
   </data>
+  <data name="Tab_Treemap" xml:space="preserve">
+    <value>Mapa</value>
+  </data>
+  <data name="Treemap_Up" xml:space="preserve">
+    <value>Subir un nivel</value>
+  </data>
+  <data name="Treemap_ZoomIn" xml:space="preserve">
+    <value>Ampliar</value>
+  </data>
+  <data name="Treemap_Hint" xml:space="preserve">
+    <value>Haz clic en una carpeta para ampliarla. Clic derecho para ver las acciones.</value>
+  </data>
+  <data name="Treemap_Empty" xml:space="preserve">
+    <value>Analiza una unidad para ver su mapa.</value>
+  </data>
 </root>

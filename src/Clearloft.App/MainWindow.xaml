@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Clearloft.App"
+    xmlns:controls="using:Clearloft.App.Controls"
     xmlns:loc="using:Clearloft.Localization"
     xmlns:vm="using:Clearloft.App.ViewModels"
     Title="Clearloft">
@@ -217,6 +218,7 @@
                 <SelectorBar x:Name="ViewSelector" Grid.Row="2" SelectionChanged="ViewSelector_SelectionChanged">
                     <SelectorBarItem x:Name="FoldersTab" Text="{x:Bind loc:Loc.Get('Tab_Folders')}" IsSelected="True" />
                     <SelectorBarItem x:Name="FilesTab" Text="{x:Bind loc:Loc.Get('Tab_LargestFiles')}" />
+                    <SelectorBarItem x:Name="TreemapTab" Text="{x:Bind loc:Loc.Get('Tab_Treemap')}" />
                     <SelectorBarItem x:Name="CleanupTab" Text="{x:Bind loc:Loc.Get('Tab_Cleanup')}" />
                 </SelectorBar>
 
@@ -465,6 +467,54 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
+                </Grid>
+
+                <!-- Treemap -->
+                <Grid x:Name="TreemapView" Grid.Row="3" RowSpacing="8" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button
+                            Width="32"
+                            Height="32"
+                            Padding="0"
+                            Command="{x:Bind ViewModel.Treemap.UpCommand}"
+                            ToolTipService.ToolTip="{x:Bind loc:Loc.Get('Treemap_Up')}">
+                            <FontIcon Glyph="&#xE74A;" FontSize="14" />
+                        </Button>
+                        <BreadcrumbBar
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            ItemsSource="{x:Bind ViewModel.Treemap.Path}"
+                            ItemClicked="TreemapPath_ItemClicked" />
+                    </Grid>
+
+                    <Border
+                        Grid.Row="1"
+                        CornerRadius="6"
+                        Background="{ThemeResource ControlStrongFillColorDisabledBrush}">
+                        <controls:TreemapControl
+                            x:Name="Treemap"
+                            Root="{x:Bind ViewModel.Treemap.Focus, Mode=OneWay}"
+                            ItemHovered="Treemap_ItemHovered"
+                            FolderInvoked="Treemap_FolderInvoked"
+                            ItemContextRequested="Treemap_ItemContextRequested" />
+                    </Border>
+
+                    <TextBlock
+                        Grid.Row="2"
+                        Text="{x:Bind ViewModel.Treemap.HoverText, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis" />
                 </Grid>
 
                 <!-- Cleanup suggestions -->

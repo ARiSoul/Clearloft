@@ -242,4 +242,19 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Op_NeedsAdmin" xml:space="preserve">
     <value>Some items may need administrator rights.</value>
   </data>
+  <data name="Tab_Treemap" xml:space="preserve">
+    <value>Map</value>
+  </data>
+  <data name="Treemap_Up" xml:space="preserve">
+    <value>Up one level</value>
+  </data>
+  <data name="Treemap_ZoomIn" xml:space="preserve">
+    <value>Zoom in</value>
+  </data>
+  <data name="Treemap_Hint" xml:space="preserve">
+    <value>Click a folder to zoom in. Right-click for actions.</value>
+  </data>
+  <data name="Treemap_Empty" xml:space="preserve">
+    <value>Scan a drive to see its map.</value>
+  </data>
 </root>

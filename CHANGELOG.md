@@ -6,6 +6,7 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Treemap view** (the **Map** tab): every folder as a rectangle sized by its space on disk, coloured by top-level folder. Point for the path and size, click to zoom in, path bar and up arrow to go back, right-click for the same actions as the lists. Drawn with Composition, up to 20,000 rectangles.
 - **NTFS MFT scanner** ([#3](https://github.com/ARiSoul/Clearloft/pull/3)). As administrator, a whole NTFS drive is scanned by reading the Master File Table directly: 5 to 8 seconds for 2.5 million files, no "access denied", and hard links counted once. A fragmented MFT is supported. Clearloft falls back to the folder scan if the MFT read fails, and the status line shows "MFT" when it used the MFT.
 - **Actions on any folder or file** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)): show in File Explorer, copy path, move to the Recycle Bin, delete permanently. Available from a right-click or the **⋯** button.
 - **Permanent deletion** ([#1](https://github.com/ARiSoul/Clearloft/pull/1)), behind an "I understand that this cannot be undone" check box.
