@@ -7,6 +7,7 @@ public readonly record struct MemorySample(DateTime AtUtc, long Bytes);
 /// Keeps up to 24 hours of one-minute samples for the largest apps and for the kernel non-paged pool.
 /// Each series is a fixed-size ring buffer, so memory use stays bounded.
 /// </summary>
+/// <remarks>Not thread-safe: call it from one thread only.</remarks>
 public sealed class MemoryHistory
 {
     /// <summary>The most samples kept per series (24 hours at one sample per minute).</summary>
@@ -20,6 +21,7 @@ public sealed class MemoryHistory
     private DateTime _lastUtc = DateTime.MinValue;
 
     /// <summary>The ids of the apps that have a history, as computed by the last <see cref="Record"/>.</summary>
+    /// <remarks>A live view: the next <see cref="Record"/> changes it. Copy it to keep it.</remarks>
     public IReadOnlyCollection<string> TrackedIds => _rings.Keys;
 
     /// <summary>The kernel non-paged pool samples, oldest first.</summary>

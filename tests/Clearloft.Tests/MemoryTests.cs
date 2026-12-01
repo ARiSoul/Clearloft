@@ -262,6 +262,14 @@ public class MemoryWarningsTests
     }
 
     [Fact]
+    public void Does_not_warn_about_commit_when_the_limit_is_unknown()
+    {
+        var system = System() with { CommitChargeBytes = 0, CommitLimitBytes = 0 };
+
+        Assert.DoesNotContain(MemoryWarnings.Evaluate(system, []), w => w.Kind == MemoryWarningKind.CommitNearLimit);
+    }
+
+    [Fact]
     public void Warns_when_the_non_paged_pool_is_large()
     {
         var bytes = 12 * GB / 10;
@@ -307,6 +315,75 @@ public class MemoryMonitorTests
         }
 
         Assert.Equal(3, monitor.History.Series(LeakerId).Count);
+    }
+
+    [Fact]
+    public void Records_history_when_the_timer_fires_a_little_early()
+    {
+        var clock = new FakeTimeProvider();
+        var t0 = clock.UtcNow;
+        var reader = new FakeMemoryReader { Processes = new([Proc(1, LeakerPath, Gb)], 0) };
+        var monitor = new MemoryMonitor(reader, clock);
+
+        foreach (var seconds in new[] { 0, 60.05, 119.98 })
+        {
+            clock.UtcNow = t0.AddSeconds(seconds);
+            monitor.Sample();
+        }
+
+        Assert.Equal(3, monitor.History.Series(LeakerId).Count);
+    }
+
+    [Fact]
+    public void Starts_a_new_history_when_the_clock_goes_back()
+    {
+        var clock = new FakeTimeProvider();
+        var minute = 0;
+        var reader = new FakeMemoryReader
+        {
+            ProcessesFactory = () => new([Proc(1, LeakerPath, Gb + Gb * minute / 180)], 0),
+        };
+        var monitor = new MemoryMonitor(reader, clock);
+
+        MemorySnapshot? last = null;
+        for (minute = 0; minute <= 180; minute++)
+        {
+            last = monitor.Sample();
+            clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.NotEmpty(last!.Suspects);
+
+        clock.Advance(TimeSpan.FromHours(-2));
+        var afterJump = monitor.Sample();
+
+        Assert.Single(monitor.History.Series(LeakerId));
+        Assert.Empty(afterJump.Suspects);
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        monitor.Sample();
+        clock.Advance(TimeSpan.FromMinutes(1));
+        monitor.Sample();
+
+        Assert.Equal(3, monitor.History.Series(LeakerId).Count);
+    }
+
+    [Fact]
+    public void Keeps_the_history_when_a_read_returns_no_processes()
+    {
+        var clock = new FakeTimeProvider();
+        var reader = new FakeMemoryReader { Processes = new([Proc(1, LeakerPath, Gb)], 0) };
+        var monitor = new MemoryMonitor(reader, clock);
+
+        monitor.Sample();
+        clock.Advance(TimeSpan.FromMinutes(1));
+        reader.Processes = new([], 0);
+        monitor.Sample();
+        clock.Advance(TimeSpan.FromMinutes(1));
+        reader.Processes = new([Proc(1, LeakerPath, Gb)], 0);
+        monitor.Sample();
+
+        Assert.Equal(2, monitor.History.Series(LeakerId).Count);
     }
 
     [Fact]

@@ -4,8 +4,10 @@ namespace Clearloft.Memory;
 public interface IMemoryReader
 {
     /// <summary>Reads the system-wide memory counters.</summary>
+    /// <exception cref="InvalidOperationException">A system API failed.</exception>
     SystemMemory ReadSystem();
 
-    /// <summary>Reads the memory use of all processes that the caller can open.</summary>
+    /// <summary>Reads the memory use of all processes.</summary>
+    /// <exception cref="InvalidOperationException">A system API failed.</exception>
     ProcessReadResult ReadProcesses();
 }

@@ -16,19 +16,30 @@ public sealed record MemorySnapshot(
     IReadOnlyList<MemoryWarning> Warnings);
 
 /// <summary>Samples the memory, keeps the history (one sample a minute) and reports leak suspects and warnings.</summary>
+/// <remarks>Not thread-safe: call it from one thread only.</remarks>
 public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time)
 {
     /// <summary>The least time between two history samples.</summary>
     public static readonly TimeSpan HistoryInterval = TimeSpan.FromMinutes(1);
 
+    /// <summary>A timer that fires this much early still records, so jitter does not drop a minute.</summary>
+    private static readonly TimeSpan IntervalSlack = TimeSpan.FromSeconds(1);
+
     private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
     private DateTime? _lastRecordedUtc;
     private IReadOnlyList<LeakSuspect> _suspects = [];
+    private LeakTrend? _nonPagedTrend;
 
-    /// <summary>The memory history that this monitor fills.</summary>
-    public MemoryHistory History { get; } = new();
+    /// <summary>
+    /// The memory history that this monitor fills. When the clock goes back by more than
+    /// <see cref="HistoryInterval"/>, the monitor starts a new history and this returns the new one.
+    /// </summary>
+    public MemoryHistory History { get; private set; } = new();
 
-    /// <summary>Reads the memory now. Records history and recomputes suspects at most once per <see cref="HistoryInterval"/>.</summary>
+    /// <summary>
+    /// Reads the memory now. Records history and recomputes suspects at most once per <see cref="HistoryInterval"/>,
+    /// and never from a read that returned no processes.
+    /// </summary>
     public MemorySnapshot Sample()
     {
         var now = time.GetUtcNow().UtcDateTime;
@@ -36,15 +47,27 @@ public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time)
         var read = reader.ReadProcesses();
         var apps = AppGrouper.Group(read.Processes);
 
-        if (_lastRecordedUtc is null || now - _lastRecordedUtc.Value >= HistoryInterval)
+        if (_lastRecordedUtc is not null && now < _lastRecordedUtc.Value - HistoryInterval)
+        {
+            // The clock went back: the old samples are in the future now, so start again.
+            History = new MemoryHistory();
+            _suspects = [];
+            _nonPagedTrend = null;
+            _names.Clear();
+            _lastRecordedUtc = null;
+        }
+
+        var due = _lastRecordedUtc is null || now - _lastRecordedUtc.Value >= HistoryInterval - IntervalSlack;
+        if (due && apps.Count > 0)
         {
             _lastRecordedUtc = now;
             var keep = new HashSet<string>(_suspects.Select(s => s.AppId), StringComparer.Ordinal);
             History.Record(now, apps, system.KernelNonPagedBytes, keep);
             _suspects = FindSuspects(apps);
+            _nonPagedTrend = LeakDetector.Analyze(History.NonPagedPool, LeakThresholds.NonPagedPool);
         }
 
-        var warnings = MemoryWarnings.Evaluate(system, History.NonPagedPool);
+        var warnings = MemoryWarnings.Evaluate(system, _nonPagedTrend);
         return new MemorySnapshot(now, system, apps, read.UnreadableProcesses, _suspects, warnings);
     }
 
