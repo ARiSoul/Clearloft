@@ -26,6 +26,9 @@ The app must stay what it is today: fast, light and honest. A memory optimizer t
    memory use, and notifies the user about a leak.
 4. **Measure the effect.** Show what an action changed, in numbers that matter (commit charge, hard
    page faults), not only "free RAM".
+5. **Find updates while it runs.** Because the agent is always running, it also looks for a new
+   Clearloft release from time to time and tells the user. Today the app looks only once, when the
+   window opens, which would almost never happen.
 
 ## Non-goals (first version)
 
@@ -36,6 +39,10 @@ The app must stay what it is today: fast, light and honest. A memory optimizer t
 - Restarting a leaking app automatically. The app notifies and offers a restart button; the user
   clicks it. (An opt-in automatic restart may come later.)
 - Per-tag kernel pool analysis (what poolmon shows). The first version reports pool totals only.
+- Downloading or installing an update without the user. The agent only tells; the user starts the
+  update. (An opt-in "Download automatically" may come later.)
+- A push notice from GitHub. GitHub cannot notify a program on a PC; it would need a server of our
+  own that is always on. Checking from time to time is enough.
 
 ## Anti-goals
 
@@ -74,6 +81,9 @@ counts.
 - The agent runs without administrator rights (see Constraints for why).
 - Startup apps: list them with their memory use; turning one off can be undone at any time.
 - A leaking app: Clearloft proposes a restart; the user decides.
+- Updates: the agent checks for a new release at start, every 6 hours and after the PC wakes from
+  sleep, and shows a tray notice. A click opens Clearloft with the existing update bar. The user
+  decides when to update. (Decided 2026-12-01.)
 
 ## Constraints
 
@@ -218,12 +228,12 @@ offers to end it, with a warning about unsaved work. Ending a process is never a
   - from Clearloft.exe when the Memory view opens and the agent is not running.
 - The scheduled task runs at the user's normal level, never "with highest privileges" (see
   Constraints).
-- Tray icon: the Clearloft icon. Menu: Open Clearloft, Focus mode (on/off), Notifications (on/off),
+- Tray icon: the Clearloft icon. Menu: Open Clearloft, Focus mode (on/off), Notifications (on/off), Update to x.y.z (only while an update waits),
   Exit. Double-click opens Clearloft.
 - Exit really exits (and restores focus mode). Clearloft.exe starts the agent again only when the
   Memory view is opened.
 - Settings: its own file, `%LOCALAPPDATA%\Clearloft\agent.json` (start with Windows,
-  notifications, focus exclusions), so the two programs never write the same file. The UI language
+  notifications, update checks, focus exclusions), so the two programs never write the same file. The UI language
   comes from the existing `settings.json` (read only).
 - Crashes go to the same crash log folder as the app.
 
@@ -275,6 +285,34 @@ action needs it.
   restores focus mode; then the hook removes the scheduled task and `agent.json`.
 - After an update, Clearloft.exe restarts and starts the new agent (protocol version check above).
 
+### Update checks
+
+- **When:** the agent checks for a newer release when it starts, then every 6 hours, and again
+  after the PC resumes from sleep (`WM_POWERBROADCAST` / `PBT_APMRESUMEAUTOMATIC`) if the last check
+  is more than 6 hours old. A failed check (no network) waits for the next one; it never shows an
+  error.
+- **How:** with Velopack, from the same GitHub Releases source as the app today (`GithubSource`, and
+  the `CLEARLOFT_UPDATE_SOURCE` override for local testing). One check is one small request; at four
+  a day it is far below GitHub's limit of 60 requests an hour without an account. The builder must
+  check that the Velopack library works in a NativeAOT build. If it does not, the agent reads
+  `releases.win.json` from the latest release's download URL with `HttpClient` and a
+  source-generated JSON context, and compares versions itself.
+- **Only for an installed copy**, as today: a copy run from a build folder never checks.
+- **Notice:** when a version is found that the user has not been told about yet, the agent shows a
+  tray notice once ("Clearloft 0.2.0 is available"), with the same balloon mechanism as the leak
+  notices. A click while the notice is on screen opens Clearloft with the existing update bar
+  ("Update and restart", "What's new"). The tray menu also gets an "Update to 0.2.0" item while an
+  update is waiting; it does the same.
+- **The window:** when the agent is running, the window asks the agent for the last check result
+  instead of checking itself, so there is one check, not two. When the agent is not running, the
+  window checks once at start, as today.
+- **Applying the update** stays in the window (`DownloadAndRestartAsync`), with the agent stopped
+  first, as described in "Installer and updates". The agent never downloads or applies an update
+  itself.
+- **Setting:** "Check for updates" (on by default) in `agent.json`, shown in the window's settings.
+  Off means no network access at all from the agent.
+- **Privacy:** this stays the only network access Clearloft makes. The request carries no user data.
+
 ### Success measures
 
 - Agent idle: private bytes ≤ 15 MB, average CPU ≤ 0.1 %, measured the same way as the 0.1.x memory
@@ -296,5 +334,5 @@ action needs it.
 - Whether "Start with Windows" defaults to on at first use or is a first-run choice.
 - Whether scheduled tasks in the startup list are read-only in the first version.
 - Splitting the work into several PRs (suggested: 1. `Clearloft.Memory` with diagnosis and tests;
-  2. the agent, pipe and tray; 3. the Memory view; 4. focus mode; 5. startup apps; 6. installer and
+  2. the agent, pipe, tray and update checks; 3. the Memory view; 4. focus mode; 5. startup apps; 6. installer and
   update handling).
