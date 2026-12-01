@@ -20,6 +20,8 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <!-- CommunityToolkit.Mvvm partial properties ([ObservableProperty] on properties). -->
     <LangVersion>preview</LangVersion>
+    <!-- LibraryImport (SingleInstance) generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Program.cs is the entry point, so Velopack runs first. -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <StartupObject>Clearloft.App.Program</StartupObject>

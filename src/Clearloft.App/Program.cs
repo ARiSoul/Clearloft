@@ -20,6 +20,13 @@ public static class Program
             .Run();
 
         WinRT.ComWrappersSupport.InitializeComWrappers();
+
+        // One window: a second start brings the running one to the front instead.
+        if (!SingleInstance.TryBecomeMain())
+        {
+            return;
+        }
+
         Application.Start(static parameters =>
         {
             var context = new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread());

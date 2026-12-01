@@ -179,6 +179,8 @@ public sealed class ShellService : IShellService
             start.ArgumentList.Add(argument);
         }
 
+        // The new process must become the one Clearloft window, not hand itself back to this one.
+        SingleInstance.Release();
         try
         {
             Process.Start(start);
@@ -186,7 +188,13 @@ public sealed class ShellService : IShellService
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
         {
+            SingleInstance.Reclaim();
             return false; // The user said no to the administrator prompt.
+        }
+        catch
+        {
+            SingleInstance.Reclaim();
+            throw;
         }
     }
 
