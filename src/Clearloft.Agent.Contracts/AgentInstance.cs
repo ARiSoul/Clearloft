@@ -1,0 +1,49 @@
+namespace Clearloft.Agent.Contracts;
+
+/// <summary>Helpers for the single-instance mutex of the agent.</summary>
+public static class AgentInstance
+{
+    /// <summary>The name of the mutex that the running agent owns.</summary>
+    public const string MutexName = @"Local\Clearloft.Agent";
+
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>True when an agent is running.</summary>
+    public static bool IsRunning() => IsRunning(MutexName);
+
+    /// <summary>Waits until the agent has exited. Returns false when the timeout passes first.</summary>
+    public static Task<bool> WaitForExitAsync(TimeSpan timeout, CancellationToken ct = default) =>
+        WaitForExitAsync(MutexName, timeout, ct);
+
+    internal static bool IsRunning(string mutexName)
+    {
+        if (!Mutex.TryOpenExisting(mutexName, out var mutex))
+        {
+            return false;
+        }
+
+        mutex.Dispose();
+        return true;
+    }
+
+    internal static async Task<bool> WaitForExitAsync(string mutexName, TimeSpan timeout, CancellationToken ct = default)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!IsRunning(mutexName))
+            {
+                return true;
+            }
+
+            var left = deadline - DateTime.UtcNow;
+            if (left <= TimeSpan.Zero)
+            {
+                return false;
+            }
+
+            await Task.Delay(left < PollInterval ? left : PollInterval, ct);
+        }
+    }
+}
