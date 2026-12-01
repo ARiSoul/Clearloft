@@ -128,8 +128,8 @@ leak detection, focus mode and startup changes are tested without touching the r
 ### Leak detection
 
 - The agent keeps, per app group, a ring buffer of samples: 24 hours at one per minute, for the
-  top ~50 apps by private bytes plus any app already flagged. Memory: about 50 × 1440 × 8 bytes,
-  well under 1 MB. History is in memory only; it starts again when the agent starts.
+  top ~50 apps by private bytes plus any app already flagged. Memory: about 51 × 1440 × 16 bytes,
+  about 1.2 MB. History is in memory only; it starts again when the agent starts.
 - An app is a **leak suspect** when its private bytes grow steadily: over at least 2 hours, the
   linear trend is positive, it explains most of the variance (R² high), and the total growth is both
   large in absolute terms (for example ≥ 500 MB) and relative (for example ≥ 50 %). The exact
