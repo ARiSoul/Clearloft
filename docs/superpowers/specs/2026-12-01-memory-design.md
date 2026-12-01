@@ -60,7 +60,7 @@ administrator rights need a UAC prompt each time.
 
 **B. A separate light agent (chosen).** A small `Clearloft.Agent.exe`, without WinUI and compiled
 with NativeAOT, owns the tray icon, the sampling, the leak history, focus mode and the notifications.
-The WinUI window asks the agent for data when it opens. A scheduled task starts the agent at sign-in.
+The WinUI window asks the agent for data when it opens. The per-user Run key starts the agent at sign-in.
 Cost: two programs that talk to each other, and the installer and updates must stop and start the
 agent. (An earlier idea, an elevated agent started by the task without a UAC prompt, was dropped:
 see Constraints.)
@@ -223,11 +223,12 @@ offers to end it, with a warning about unsaved work. Ending a process is never a
 ### The agent
 
 - One instance per user session (a named mutex). It starts:
-  - at sign-in through a scheduled task, when "Start with Windows" is on (default on after the user
-    first opens the Memory view, or a first-run choice: builder's call);
-  - from Clearloft.exe when the Memory view opens and the agent is not running.
-- The scheduled task runs at the user's normal level, never "with highest privileges" (see
-  Constraints).
+  - at sign-in, when "Start with Windows" is on (default off; a check item in the tray menu). This
+    uses the per-user `Run` registry key, which needs no administrator rights and which Task
+    Manager can also turn off. *(Changed in the part 2 plan: a scheduled task was only needed for
+    the dropped elevated mode.)*
+  - from Clearloft.exe when it starts (installed copies) and the agent is not running.
+- The agent always runs at the user's normal level (see Constraints).
 - Tray icon: the Clearloft icon. Menu: Open Clearloft, Focus mode (on/off), Notifications (on/off), Update to x.y.z (only while an update waits),
   Exit. Double-click opens Clearloft.
 - Exit really exits (and restores focus mode). Clearloft.exe starts the agent again only when the
@@ -282,7 +283,7 @@ action needs it.
   must check what Velopack 1.2.161 does with other processes running from the app folder, and if
   needed stop the agent through the pipe before `ApplyUpdatesAndRestart`, and in the Velopack
   uninstall hook (`VelopackApp.Build().OnBeforeUninstallFastCallback`). On uninstall the agent first
-  restores focus mode; then the hook removes the scheduled task and `agent.json`.
+  restores focus mode; then the hook removes the Run value and `agent.json`.
 - After an update, Clearloft.exe restarts and starts the new agent (protocol version check above).
 
 ### Update checks
