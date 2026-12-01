@@ -52,7 +52,10 @@ public sealed class VelopackUpdateService : IUpdateService
 
         // The agent checks in the background: use its answer when it has already checked.
         AgentResponse? status = await _agent.SendAsync(AgentCommands.UpdateStatus);
-        if (status is { Ok: true, LastUpdateCheckUtc: not null })
+        if (status is { Ok: true, LastUpdateCheckUtc: { } checkedAt }
+            && DateTime.UtcNow - checkedAt is var age
+            && age < UpdateCheckSchedule.Interval
+            && age > TimeSpan.FromMinutes(-1))
         {
             return status.AvailableVersion;
         }
