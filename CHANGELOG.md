@@ -4,10 +4,16 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-01
+
 ### Added
 
 - Screenshots in the README, made from a demo folder by scripts in `tools/screenshots`.
 - `--language` and `--culture` command-line options, which apply to the current run only.
+
+### Changed
+
+- In the treemap, the block of a folder's own files is less grey, so the green-to-red scale shows better.
 
 ### Fixed
 
@@ -47,5 +53,6 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/ARiSoul/Clearloft/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ARiSoul/Clearloft/releases/tag/v0.1.0
