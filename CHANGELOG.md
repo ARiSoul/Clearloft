@@ -4,6 +4,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-01
+
 ### Added
 
 - **Release notes.** Each GitHub release now shows its section of this changelog, and the update notice in the app has a **What's new** link to it.
@@ -63,7 +65,8 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/ARiSoul/Clearloft/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ARiSoul/Clearloft/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/ARiSoul/Clearloft/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/ARiSoul/Clearloft/releases/tag/v0.1.0
