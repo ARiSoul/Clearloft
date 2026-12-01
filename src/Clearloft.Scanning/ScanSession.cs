@@ -23,6 +23,7 @@ internal sealed class ScanSession
     private readonly Channel<WorkItem> _queue = Channel.CreateUnbounded<WorkItem>(
         new UnboundedChannelOptions { SingleReader = false, SingleWriter = false });
     private readonly TopFilesCollector[] _collectors;
+    private readonly TopFilesCollector[] _largeCollectors;
 
     // Folder names repeat a lot (bin, obj, Debug, node_modules, en-US...): about three in four on a
     // system drive. Sharing one string per distinct name saves memory for the life of the tree.
@@ -45,6 +46,12 @@ internal sealed class ScanSession
         _cancellationToken = cancellationToken;
         _nameLookup = _names.GetAlternateLookup<ReadOnlySpan<char>>();
         _collectors = new TopFilesCollector[Math.Max(1, options.MaxDegreeOfParallelism)];
+        _largeCollectors = new TopFilesCollector[_collectors.Length];
+        for (int i = 0; i < _largeCollectors.Length; i++)
+        {
+            _largeCollectors[i] = new TopFilesCollector(options.LargeFilesCount);
+        }
+
         for (int i = 0; i < _collectors.Length; i++)
         {
             _collectors[i] = new TopFilesCollector(options.LargestFilesCount);
@@ -62,7 +69,8 @@ internal sealed class ScanSession
         for (int i = 0; i < workers.Length; i++)
         {
             TopFilesCollector collector = _collectors[i];
-            workers[i] = Task.Run(() => WorkerAsync(collector), _cancellationToken);
+            TopFilesCollector large = _largeCollectors[i];
+            workers[i] = Task.Run(() => WorkerAsync(collector, large), _cancellationToken);
         }
 
         await Task.WhenAll(workers).ConfigureAwait(false);
@@ -84,7 +92,10 @@ internal sealed class ScanSession
     public IReadOnlyList<LargestFile> GetLargestFiles() =>
         TopFilesCollector.Merge(_collectors, _options.LargestFilesCount);
 
-    private async Task WorkerAsync(TopFilesCollector collector)
+    public IReadOnlyList<LargestFile> GetLargeFiles() =>
+        TopFilesCollector.Merge(_largeCollectors, _options.LargeFilesCount);
+
+    private async Task WorkerAsync(TopFilesCollector collector, TopFilesCollector large)
     {
         byte[] buffer = GC.AllocateUninitializedArray<byte>(BufferSize, pinned: true);
         ChannelReader<WorkItem> reader = _queue.Reader;
@@ -97,7 +108,7 @@ internal sealed class ScanSession
                 {
                     try
                     {
-                        ScanDirectory(item, buffer, collector);
+                        ScanDirectory(item, buffer, collector, large);
                     }
                     finally
                     {
@@ -117,7 +128,7 @@ internal sealed class ScanSession
         }
     }
 
-    private unsafe void ScanDirectory(WorkItem item, byte[] buffer, TopFilesCollector collector)
+    private unsafe void ScanDirectory(WorkItem item, byte[] buffer, TopFilesCollector collector, TopFilesCollector large)
     {
         _cancellationToken.ThrowIfCancellationRequested();
         Interlocked.Increment(ref _directories);
@@ -174,15 +185,27 @@ internal sealed class ScanSession
                         allocated += onDisk;
                         files++;
 
-                        if (onDisk > collector.Threshold)
+                        bool forLargest = onDisk > collector.Threshold;
+                        bool forLarge = onDisk >= _options.LargeFileMinBytes && onDisk > large.Threshold;
+                        if (forLargest || forLarge)
                         {
                             long lastWrite = MemoryMarshal.Read<long>(entry[OffsetLastWriteTime..]);
-                            collector.Offer(new LargestFile(
+                            var file = new LargestFile(
                                 item.Node,
                                 new string(name),
                                 size,
                                 onDisk,
-                                DateTime.FromFileTimeUtc(Math.Max(0, lastWrite))));
+                                DateTime.FromFileTimeUtc(Math.Max(0, lastWrite)));
+
+                            if (forLargest)
+                            {
+                                collector.Offer(file);
+                            }
+
+                            if (forLarge)
+                            {
+                                large.Offer(file);
+                            }
                         }
                     }
 

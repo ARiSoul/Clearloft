@@ -10,6 +10,9 @@ public interface ICleanupEnvironment
 
     /// <summary>True if at least one file in the folder matches the pattern (for example *.csproj).</summary>
     bool AnyFile(string directory, string pattern);
+
+    /// <summary>The current time, to measure how old a file is.</summary>
+    DateTime UtcNow => DateTime.UtcNow;
 }
 
 public sealed class SystemCleanupEnvironment : ICleanupEnvironment
@@ -29,11 +32,12 @@ public sealed class SystemCleanupEnvironment : ICleanupEnvironment
     }
 }
 
-public sealed record CleanupFinding(CleanupRule Rule, DirectoryNode Node)
+/// <summary>A folder, or for an old-files rule a file (then <see cref="Node"/> is the folder that holds it).</summary>
+public sealed record CleanupFinding(CleanupRule Rule, DirectoryNode Node, LargestFile? File = null)
 {
-    public string FullPath => Node.GetFullPath();
+    public string FullPath => File?.FullPath ?? Node.GetFullPath();
 
-    public long AllocatedBytes => Node.TotalAllocatedBytes;
+    public long AllocatedBytes => File?.AllocatedBytes ?? Node.TotalAllocatedBytes;
 }
 
 public sealed record CleanupGroup(CleanupRule Rule, IReadOnlyList<CleanupFinding> Findings)
@@ -47,12 +51,18 @@ public sealed class CleanupAnalyzer(RuleCatalog catalog, ICleanupEnvironment env
     private const char Separator = '\\';
     private const string AnySegment = "*";
 
-    public IReadOnlyList<CleanupGroup> Analyze(DirectoryNode root)
+    /// <param name="largeFiles">The large files the scan collected (<see cref="ScanResult.LargeFiles"/>), for old-files rules.</param>
+    public IReadOnlyList<CleanupGroup> Analyze(DirectoryNode root, IReadOnlyList<LargestFile>? largeFiles = null)
     {
         ArgumentNullException.ThrowIfNull(root);
         string rootPath = root.GetFullPath();
 
-        Dictionary<CleanupRule, List<DirectoryNode>> byName = FindByFolderName(root, rootPath);
+        // Rules that search anywhere never look inside these folders.
+        var excluded = new HashSet<DirectoryNode>(
+            catalog.FolderRulesExcludeUnder.SelectMany(p => Resolve(root, rootPath, p)),
+            ReferenceEqualityComparer.Instance);
+
+        Dictionary<CleanupRule, List<DirectoryNode>> byName = FindByFolderName(root, excluded);
 
         var groups = new List<CleanupGroup>();
         foreach (CleanupRule rule in catalog.Rules)
@@ -71,6 +81,7 @@ public sealed class CleanupAnalyzer(RuleCatalog catalog, ICleanupEnvironment env
             List<CleanupFinding> findings = nodes
                 .Where(static n => n.TotalAllocatedBytes > 0)
                 .Select(n => new CleanupFinding(rule, n))
+                .Concat(FindOldFiles(rule, largeFiles, excluded, root, rootPath))
                 .OrderByDescending(static f => f.AllocatedBytes)
                 .ToList();
 
@@ -152,7 +163,50 @@ public sealed class CleanupAnalyzer(RuleCatalog catalog, ICleanupEnvironment env
         return target[rootPath.Length] == Separator ? target[(rootPath.Length + 1)..] : null;
     }
 
-    private Dictionary<CleanupRule, List<DirectoryNode>> FindByFolderName(DirectoryNode root, string rootPath)
+    private IEnumerable<CleanupFinding> FindOldFiles(
+        CleanupRule rule,
+        IReadOnlyList<LargestFile>? files,
+        HashSet<DirectoryNode> catalogExcluded,
+        DirectoryNode root,
+        string rootPath)
+    {
+        if (rule.OldFiles is not { } criteria || files is null)
+        {
+            yield break;
+        }
+
+        var excluded = new HashSet<DirectoryNode>(catalogExcluded, ReferenceEqualityComparer.Instance);
+        excluded.UnionWith(criteria.ExcludeUnder.SelectMany(p => Resolve(root, rootPath, p)));
+
+        long minBytes = criteria.MinSizeMB * 1024L * 1024L;
+        DateTime cutoff = environment.UtcNow.AddDays(-criteria.OlderThanDays);
+
+        foreach (LargestFile file in files)
+        {
+            if (file.AllocatedBytes >= minBytes &&
+                file.LastWriteTimeUtc < cutoff &&
+                !criteria.ExcludeNames.Any(pattern => System.IO.Enumeration.FileSystemName.MatchesSimpleExpression(pattern, file.Name)) &&
+                !IsUnder(file.Directory, excluded))
+            {
+                yield return new CleanupFinding(rule, file.Directory, file);
+            }
+        }
+    }
+
+    private static bool IsUnder(DirectoryNode node, HashSet<DirectoryNode> folders)
+    {
+        for (DirectoryNode? current = node; current is not null; current = current.Parent)
+        {
+            if (folders.Contains(current))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private Dictionary<CleanupRule, List<DirectoryNode>> FindByFolderName(DirectoryNode root, HashSet<DirectoryNode> excluded)
     {
         var result = new Dictionary<CleanupRule, List<DirectoryNode>>();
         var rulesByName = new Dictionary<string, List<CleanupRule>>(StringComparer.OrdinalIgnoreCase);
@@ -173,10 +227,6 @@ public sealed class CleanupAnalyzer(RuleCatalog catalog, ICleanupEnvironment env
         {
             return result;
         }
-
-        var excluded = new HashSet<DirectoryNode>(
-            catalog.FolderRulesExcludeUnder.SelectMany(p => Resolve(root, rootPath, p)),
-            ReferenceEqualityComparer.Instance);
 
         var stack = new Stack<DirectoryNode>();
         stack.Push(root);

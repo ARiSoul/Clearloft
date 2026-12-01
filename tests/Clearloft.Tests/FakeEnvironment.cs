@@ -23,6 +23,8 @@ internal sealed class FakeEnvironment : ICleanupEnvironment
 
     private readonly Dictionary<string, string[]> _files = new(StringComparer.OrdinalIgnoreCase);
 
+    public DateTime UtcNow { get; set; } = new(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+
     public FakeEnvironment WithFiles(string directory, params string[] files)
     {
         _files[directory] = files;

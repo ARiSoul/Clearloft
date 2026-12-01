@@ -22,6 +22,12 @@ public sealed record ScanOptions
     /// <summary>How many of the largest files to keep. Zero turns the list off.</summary>
     public int LargestFilesCount { get; init; } = 200;
 
+    /// <summary>Files this big or bigger go to <see cref="ScanResult.LargeFiles"/>, for cleanup rules.</summary>
+    public long LargeFileMinBytes { get; init; } = 32L * 1024 * 1024;
+
+    /// <summary>How many large files to keep, largest first. Zero turns the list off.</summary>
+    public int LargeFilesCount { get; init; } = 5000;
+
     public TimeSpan ProgressInterval { get; init; } = TimeSpan.FromMilliseconds(150);
 }
 
@@ -39,7 +45,15 @@ public sealed record ScanResult(
     IReadOnlyList<LargestFile> LargestFiles,
     ScanStatistics Statistics,
     TimeSpan Duration,
-    ScanMethod Method = ScanMethod.Directory);
+    ScanMethod Method = ScanMethod.Directory)
+{
+    /// <summary>
+    /// Every file of at least <see cref="ScanOptions.LargeFileMinBytes"/> (up to
+    /// <see cref="ScanOptions.LargeFilesCount"/>, largest first), with its last write time.
+    /// The cleanup rules for old large files read this list.
+    /// </summary>
+    public IReadOnlyList<LargestFile> LargeFiles { get; init; } = [];
+}
 
 public enum ScanMethod
 {

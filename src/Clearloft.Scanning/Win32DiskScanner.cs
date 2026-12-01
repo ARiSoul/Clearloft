@@ -54,7 +54,10 @@ public sealed class Win32DiskScanner : IDiskScanner
             session.Root,
             session.GetLargestFiles(),
             session.GetStatistics(),
-            stopwatch.Elapsed);
+            stopwatch.Elapsed)
+        {
+            LargeFiles = session.GetLargeFiles(),
+        };
     }
 
     private static async Task ReportProgressAsync(

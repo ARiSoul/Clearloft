@@ -281,4 +281,7 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Update_WhatsNew" xml:space="preserve">
     <value>Novedades</value>
   </data>
+  <data name="Cleanup_Modified" xml:space="preserve">
+    <value>Modificado {0:d}</value>
+  </data>
 </root>

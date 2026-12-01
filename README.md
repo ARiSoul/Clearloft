@@ -47,7 +47,7 @@ Prefer no installation? Download `Clearloft-win-Portable.zip`, unzip it anywhere
   | Risk | Meaning | Examples |
   |---|---|---|
   | **Safe** | Rebuilt on demand by its owner | `%TEMP%`, browser caches, npm/pip/NuGet HTTP caches, `node_modules`, `bin`/`obj`, `target`, `__pycache__` |
-  | **Review** | Often safe, but look first | Downloads, global NuGet packages, Gradle caches, `Windows.old`, Docker data |
+  | **Review** | Often safe, but look first | Downloads, global NuGet packages, Gradle caches, `Windows.old`, Docker data, large files not changed in over a year |
   | **Protected** | Never delete by hand: Clearloft explains the right tool | `WinSxS`, `C:\Windows\Installer`, `Program Files`, `System32` |
 
 - **Two ways to clean.** Move the selection to the **Recycle Bin**, or **delete it permanently** to free the space at once. Permanent deletion asks you to tick "I understand that this cannot be undone" first.
@@ -206,6 +206,12 @@ The rules live in [`src/Clearloft.Cleanup/rules.json`](src/Clearloft.Cleanup/rul
 
 - `paths` expand environment variables. A `*` segment matches any one folder.
 - `folderNames` rules never look inside `folderRulesExcludeUnder` (Windows, Program Files, AppData, …), because installed apps ship their own `node_modules` and `bin` folders.
+- An `oldFiles` rule finds **files** instead of folders: at least `minSizeMB`, not modified for `olderThanDays`, outside `folderRulesExcludeUnder` and its own `excludeUnder`, and not matching `excludeNames`. The shipped rule uses 100 MB and one year, and leaves out OneDrive folders, where removing a file also removes it from the cloud.
+
+  ```jsonc
+  "action": "RecycleFile",
+  "oldFiles": { "minSizeMB": 100, "olderThanDays": 365, "excludeNames": [ "pagefile.sys", "$*" ], "excludeUnder": [ "%OneDrive%" ] }
+  ```
 - The loader rejects unsafe rules: for example, a protected rule that is not `Manual`, or a generic name such as `bin` without a project-file requirement.
 
 ## Roadmap

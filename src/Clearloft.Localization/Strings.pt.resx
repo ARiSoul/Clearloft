@@ -281,4 +281,7 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Update_WhatsNew" xml:space="preserve">
     <value>Novidades</value>
   </data>
+  <data name="Cleanup_Modified" xml:space="preserve">
+    <value>Alterado em {0:d}</value>
+  </data>
 </root>

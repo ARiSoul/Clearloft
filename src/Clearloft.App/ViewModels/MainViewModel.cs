@@ -142,7 +142,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             ScanResult result = await _scanner.ScanAsync(path, progress: progress, cancellationToken: cancellationToken);
             ShowResult(result);
-            await Cleanup.AnalyzeAsync(result.Root);
+            await Cleanup.AnalyzeAsync(result.Root, result.LargeFiles);
         }
         catch (OperationCanceledException)
         {
