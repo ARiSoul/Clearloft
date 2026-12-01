@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Simplified Clearloft icon for 16-24 px: thicker shapes, no spark. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2CC9B5" />
+      <stop offset="0.55" stop-color="#2E8FD8" />
+      <stop offset="1" stop-color="#4B3FD6" />
+    </linearGradient>
+  </defs>
+
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="url(#bg)" />
+
+  <path d="M44 124 L128 54 L212 124" fill="none" stroke="#FFFFFF" stroke-width="30"
+        stroke-linecap="round" stroke-linejoin="round" />
+
+  <rect x="68" y="140" width="120" height="30" rx="15" fill="#FFFFFF" />
+  <rect x="68" y="190" width="70" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.75" />
+</svg>

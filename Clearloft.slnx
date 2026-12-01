@@ -1,0 +1,21 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Clearloft.App/Clearloft.App.csproj" />
+    <Project Path="src/Clearloft.Cleanup/Clearloft.Cleanup.csproj" />
+    <Project Path="src/Clearloft.Core/Clearloft.Core.csproj" />
+    <Project Path="src/Clearloft.Scanning/Clearloft.Scanning.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Clearloft.Tests/Clearloft.Tests.csproj" />
+  </Folder>
+</Solution>

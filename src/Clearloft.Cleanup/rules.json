@@ -1,0 +1,244 @@
+{
+  // Clearloft cleanup rules.
+  // risk:   Safe (rebuilt on demand) | Review (look first) | Protected (never delete by hand)
+  // action: RecycleContents (keep the folder) | RecycleFolder | Manual (advice only)
+  // paths:  environment variables are expanded; a "*" segment matches any one folder.
+  // folderNames: found anywhere, except under folderRulesExcludeUnder, and only when
+  //              requiresAll / requiresAny file patterns exist next to the folder.
+  "version": 1,
+
+  "folderRulesExcludeUnder": [
+    "%WINDIR%",
+    "%ProgramFiles%",
+    "%ProgramFiles(x86)%",
+    "%ProgramData%",
+    "%APPDATA%",
+    "%LOCALAPPDATA%",
+    "%SystemDrive%\\$Recycle.Bin"
+  ],
+
+  "rules": [
+    // ---------- Safe: caches and temporary files ----------
+    {
+      "id": "user-temp",
+      "name": "Ficheiros temporários do utilizador",
+      "description": "Ficheiros que as aplicações criam para uso temporário. O Windows e as aplicações recriam o que precisarem.",
+      "risk": "Safe",
+      "action": "RecycleContents",
+      "paths": [ "%TEMP%" ],
+      "advice": "Os ficheiros em uso ficam onde estão. Fecha as aplicações abertas para libertar mais."
+    },
+    {
+      "id": "windows-temp",
+      "name": "Ficheiros temporários do Windows",
+      "description": "Ficheiros temporários do sistema e dos instaladores.",
+      "risk": "Safe",
+      "action": "RecycleContents",
+      "paths": [ "%WINDIR%\\Temp" ],
+      "advice": "Precisa de administrador para ler e limpar a maior parte destes ficheiros."
+    },
+    {
+      "id": "crash-dumps",
+      "name": "Despejos de falhas (crash dumps)",
+      "description": "Cópias da memória de aplicações que falharam. Só servem para diagnóstico.",
+      "risk": "Safe",
+      "action": "RecycleContents",
+      "paths": [ "%LOCALAPPDATA%\\CrashDumps" ]
+    },
+    {
+      "id": "error-reports",
+      "name": "Relatórios de erros do Windows",
+      "description": "Relatórios de falhas já enviados ou em fila para a Microsoft.",
+      "risk": "Safe",
+      "action": "RecycleContents",
+      "paths": [
+        "%LOCALAPPDATA%\\Microsoft\\Windows\\WER",
+        "%ProgramData%\\Microsoft\\Windows\\WER\\ReportArchive",
+        "%ProgramData%\\Microsoft\\Windows\\WER\\ReportQueue"
+      ]
+    },
+    {
+      "id": "browser-cache",
+      "name": "Cache dos browsers",
+      "description": "Cópias locais de páginas, imagens e scripts. O browser volta a descarregar o que precisar.",
+      "risk": "Safe",
+      "action": "RecycleContents",
+      "paths": [
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Cache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\Code Cache",
+        "%LOCALAPPDATA%\\BraveSoftware\\Brave-Browser\\User Data\\*\\GPUCache",
+        "%LOCALAPPDATA%\\Mozilla\\Firefox\\Profiles\\*\\cache2"
+      ],
+      "advice": "Fecha os browsers antes de limpar."
+    },
+    {
+      "id": "package-caches",
+      "name": "Caches de gestores de pacotes",
+      "description": "Pacotes descarregados pelo npm, pip, Yarn e pela cache HTTP do NuGet. São descarregados de novo quando forem precisos.",
+      "risk": "Safe",
+      "action": "RecycleContents",
+      "paths": [
+        "%LOCALAPPDATA%\\npm-cache",
+        "%LOCALAPPDATA%\\pip\\Cache",
+        "%LOCALAPPDATA%\\Yarn\\Cache",
+        "%LOCALAPPDATA%\\NuGet\\v3-cache",
+        "%LOCALAPPDATA%\\NuGet\\plugins-cache"
+      ]
+    },
+
+    // ---------- Safe: build output of your own projects ----------
+    {
+      "id": "node-modules",
+      "name": "Dependências de projetos Node.js (node_modules)",
+      "description": "Pacotes instalados por projeto. O comando npm install (ou equivalente) volta a criá-los.",
+      "risk": "Safe",
+      "action": "RecycleFolder",
+      "folderNames": [ "node_modules" ],
+      "requiresAll": [ "package.json" ],
+      "requiresAny": [ "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb", "bun.lock" ]
+    },
+    {
+      "id": "dotnet-build",
+      "name": "Saídas de compilação .NET (bin e obj)",
+      "description": "Ficheiros gerados ao compilar projetos .NET. A próxima compilação volta a criá-los.",
+      "risk": "Safe",
+      "action": "RecycleFolder",
+      "folderNames": [ "bin", "obj" ],
+      "requiresAny": [ "*.csproj", "*.fsproj", "*.vbproj" ]
+    },
+    {
+      "id": "rust-target",
+      "name": "Saídas de compilação Rust (target)",
+      "description": "Ficheiros gerados pelo cargo build. A próxima compilação volta a criá-los.",
+      "risk": "Safe",
+      "action": "RecycleFolder",
+      "folderNames": [ "target" ],
+      "requiresAll": [ "Cargo.toml" ]
+    },
+    {
+      "id": "python-cache",
+      "name": "Cache de bytecode Python (__pycache__)",
+      "description": "Ficheiros .pyc que o Python recria ao importar módulos.",
+      "risk": "Safe",
+      "action": "RecycleFolder",
+      "folderNames": [ "__pycache__" ]
+    },
+
+    // ---------- Review: often safe, look first ----------
+    {
+      "id": "python-venv",
+      "name": "Ambientes virtuais Python",
+      "description": "Pacotes instalados para um projeto Python. Podes recriá-los a partir do requirements.txt ou do pyproject.toml.",
+      "risk": "Review",
+      "action": "RecycleFolder",
+      "folderNames": [ ".venv", "venv" ],
+      "requiresAny": [ "requirements.txt", "pyproject.toml", "setup.py", "Pipfile" ]
+    },
+    {
+      "id": "nuget-packages",
+      "name": "Pacotes NuGet globais",
+      "description": "Todos os pacotes NuGet usados pelos teus projetos. O NuGet descarrega-os de novo, mas a próxima compilação de cada projeto fica mais lenta.",
+      "risk": "Review",
+      "action": "Manual",
+      "paths": [ "%USERPROFILE%\\.nuget\\packages" ],
+      "advice": "Corre: dotnet nuget locals global-packages --clear"
+    },
+    {
+      "id": "gradle-caches",
+      "name": "Caches do Gradle",
+      "description": "Dependências e resultados de compilação do Gradle.",
+      "risk": "Review",
+      "action": "RecycleContents",
+      "paths": [ "%USERPROFILE%\\.gradle\\caches" ],
+      "advice": "Fecha o Android Studio e os daemons do Gradle antes de limpar."
+    },
+    {
+      "id": "downloads",
+      "name": "Transferências",
+      "description": "Ficheiros que descarregaste. Muitas vezes há instaladores e arquivos que já não precisas.",
+      "risk": "Review",
+      "action": "Manual",
+      "paths": [ "%USERPROFILE%\\Downloads" ],
+      "advice": "Abre a pasta, ordena por tamanho e apaga o que já não usas."
+    },
+    {
+      "id": "windows-update-cache",
+      "name": "Cache do Windows Update",
+      "description": "Atualizações já descarregadas. O Windows limpa esta pasta com segurança.",
+      "risk": "Review",
+      "action": "Manual",
+      "paths": [
+        "%WINDIR%\\SoftwareDistribution\\Download",
+        "%WINDIR%\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache"
+      ],
+      "advice": "Usa Definições > Sistema > Armazenamento > Ficheiros temporários e escolhe \"Limpeza do Windows Update\" e \"Ficheiros de Otimização da Entrega\"."
+    },
+    {
+      "id": "previous-windows",
+      "name": "Instalações anteriores do Windows",
+      "description": "A versão anterior do Windows, guardada após uma atualização para poderes voltar atrás.",
+      "risk": "Review",
+      "action": "Manual",
+      "paths": [
+        "%SystemDrive%\\Windows.old",
+        "%SystemDrive%\\$WINDOWS.~BT",
+        "%SystemDrive%\\$WINDOWS.~WS",
+        "%SystemDrive%\\ESD"
+      ],
+      "advice": "Usa Definições > Sistema > Armazenamento > Ficheiros temporários > \"Instalações anteriores do Windows\". Depois disso, já não podes voltar à versão anterior."
+    },
+    {
+      "id": "docker-wsl",
+      "name": "Dados do Docker e do WSL",
+      "description": "Imagens, contentores e discos virtuais. Os discos virtuais não encolhem sozinhos.",
+      "risk": "Review",
+      "action": "Manual",
+      "paths": [ "%LOCALAPPDATA%\\Docker\\wsl" ],
+      "advice": "Corre \"docker system prune -a\" para remover imagens que não usas. Nunca apagues os ficheiros .vhdx à mão."
+    },
+
+    // ---------- Protected: never delete by hand ----------
+    {
+      "id": "winsxs",
+      "name": "Repositório de componentes do Windows (WinSxS)",
+      "description": "Componentes do sistema. Grande parte do tamanho são hard links contados mais de uma vez.",
+      "risk": "Protected",
+      "action": "Manual",
+      "paths": [ "%WINDIR%\\WinSxS" ],
+      "advice": "Corre como administrador: DISM /Online /Cleanup-Image /StartComponentCleanup"
+    },
+    {
+      "id": "windows-installer",
+      "name": "Cache de instaladores do Windows",
+      "description": "O Windows precisa destes ficheiros para reparar e desinstalar programas.",
+      "risk": "Protected",
+      "action": "Manual",
+      "paths": [ "%WINDIR%\\Installer", "%ProgramData%\\Package Cache" ],
+      "advice": "Nunca apagues. Para libertar espaço, desinstala em Definições > Aplicações os programas que não usas."
+    },
+    {
+      "id": "programs",
+      "name": "Programas instalados",
+      "description": "As pastas dos programas instalados.",
+      "risk": "Protected",
+      "action": "Manual",
+      "paths": [ "%ProgramFiles%", "%ProgramFiles(x86)%", "%LOCALAPPDATA%\\Programs" ],
+      "advice": "Desinstala em Definições > Aplicações. Apagar a pasta deixa o programa partido."
+    },
+    {
+      "id": "system32",
+      "name": "Sistema do Windows",
+      "description": "Os ficheiros do próprio Windows.",
+      "risk": "Protected",
+      "action": "Manual",
+      "paths": [ "%WINDIR%\\System32", "%WINDIR%\\SysWOW64" ],
+      "advice": "Nunca apagues. Usa Definições > Sistema > Armazenamento > Sensor de Armazenamento."
+    }
+  ]
+}

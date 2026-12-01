@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Clearloft icon: a loft (gable roof) holding usage bars that shrink, with a spark for "cleared". -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2CC9B5" />
+      <stop offset="0.55" stop-color="#2E8FD8" />
+      <stop offset="1" stop-color="#4B3FD6" />
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28" />
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <rect x="16" y="16" width="224" height="224" rx="54" fill="url(#bg)" />
+  <rect x="16" y="16" width="224" height="224" rx="54" fill="url(#shine)" />
+
+  <!-- Roof -->
+  <path d="M54 122 L128 60 L202 122" fill="none" stroke="#FFFFFF" stroke-width="18"
+        stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Usage bars, getting shorter -->
+  <rect x="78" y="134" width="100" height="18" rx="9" fill="#FFFFFF" />
+  <rect x="78" y="162" width="68" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.78" />
+  <rect x="78" y="190" width="36" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.56" />
+
+  <!-- Spark -->
+  <path d="M170 168 Q173 183 188 186 Q173 189 170 204 Q167 189 152 186 Q167 183 170 168 Z" fill="#FFFFFF" />
+</svg>
