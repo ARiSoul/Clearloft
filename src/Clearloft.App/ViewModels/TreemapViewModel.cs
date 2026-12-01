@@ -109,7 +109,7 @@ public sealed partial class TreemapViewModel : ObservableObject
             return;
         }
 
-        string name = item.IsFiles ? $"{item.Node.GetFullPath()} {Loc.Format("Row_Files", item.Node.OwnFileCount)}" : item.Node.GetFullPath();
+        string name = item.IsFiles ? $"{item.Node.GetFullPath()} {Loc.Files(item.Node.OwnFileCount)}" : item.Node.GetFullPath();
         double percent = Focus.TotalAllocatedBytes <= 0 ? 0 : 100.0 * item.AllocatedBytes / Focus.TotalAllocatedBytes;
         HoverText = string.Format(CultureInfo.CurrentCulture, "{0} · {1} · {2:0.0} %", name, ByteSize.Format(item.AllocatedBytes), percent);
     }

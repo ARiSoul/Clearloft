@@ -275,4 +275,7 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Update_Failed" xml:space="preserve">
     <value>Não foi possível atualizar: {0}</value>
   </data>
+  <data name="Row_OneFile" xml:space="preserve">
+    <value>[1 ficheiro]</value>
+  </data>
 </root>

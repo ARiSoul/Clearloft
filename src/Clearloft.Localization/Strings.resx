@@ -275,4 +275,7 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Update_Failed" xml:space="preserve">
     <value>Could not update: {0}</value>
   </data>
+  <data name="Row_OneFile" xml:space="preserve">
+    <value>[1 file]</value>
+  </data>
 </root>

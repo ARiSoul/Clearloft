@@ -17,6 +17,10 @@ public static class Loc
     /// <summary>Formats the text for the key with the current regional format (numbers, dates).</summary>
     public static string Format(string key, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, Get(key), args);
+
+    /// <summary>"[1 file]" or "[N files]": the label of a folder's own files.</summary>
+    public static string Files(long count) =>
+        count == 1 ? Get("Row_OneFile") : Format("Row_Files", count);
 }
 
 public sealed record LanguageOption(string? Code, string DisplayName);

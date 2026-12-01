@@ -75,6 +75,18 @@ python assets/icon/build_icon.py
 
 The script needs Microsoft Edge and Pillow. It writes `Clearloft.ico` and the PNG logos.
 
+## Update the screenshots
+
+The README screenshots come from a made-up demo folder, so no real names or paths are published.
+
+```powershell
+.\tools\screenshots\New-DemoTree.ps1          # creates C:\Clearloft Demo (about 850 MB)
+.\tools\screenshots\Capture-Screenshots.ps1   # writes docs\screenshots\*.png
+.\tools\screenshots\New-DemoTree.ps1 -Remove  # deletes the demo folder
+```
+
+The capture script starts Clearloft with `--language en --culture en-US`, so the images are in English whatever your settings. The window stays on top for about 20 seconds.
+
 ## Report a problem
 
 Open an issue with:
