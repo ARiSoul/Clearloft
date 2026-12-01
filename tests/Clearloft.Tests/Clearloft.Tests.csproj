@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\src\Clearloft.Scanning\Clearloft.Scanning.csproj" />
     <ProjectReference Include="..\..\src\Clearloft.Cleanup\Clearloft.Cleanup.csproj" />
     <ProjectReference Include="..\..\src\Clearloft.Localization\Clearloft.Localization.csproj" />
+    <ProjectReference Include="..\..\src\Clearloft.Memory\Clearloft.Memory.csproj" />
   </ItemGroup>
 
   <ItemGroup>
