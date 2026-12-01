@@ -39,6 +39,20 @@ Add a line to [CHANGELOG.md](CHANGELOG.md), under **Unreleased**, for any change
 
 To try the installer locally first: `.\build-installer.ps1 -Version 0.2.0`. The files go to `artifacts\releases`.
 
+### Test an update before you publish it
+
+Build two versions into the same folder, then let the older one update itself from that folder instead of GitHub:
+
+```powershell
+.\build-installer.ps1 -Version 0.9.0 -SkipTests
+Expand-Archive artifacts\releases\Clearloft-win-Portable.zip -DestinationPath $env:TEMP\clearloft-update-test
+.\build-installer.ps1 -Version 0.9.1 -SkipTests
+$env:CLEARLOFT_UPDATE_SOURCE = (Resolve-Path artifacts\releases).Path
+& $env:TEMP\clearloft-update-test\Clearloft.exe
+```
+
+Clearloft offers 0.9.1: choose **Update and restart**, and it opens again on the new version. `CLEARLOFT_UPDATE_SOURCE` only changes where updates come from; without it, Clearloft uses the GitHub releases.
+
 ## Code style
 
 - Follow `.editorconfig`: file-scoped namespaces, four spaces, CRLF.
