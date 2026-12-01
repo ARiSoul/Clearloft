@@ -57,7 +57,9 @@ public partial class App : Application
 
         services.AddSingleton(settings);
 
-        services.AddSingleton<IDiskScanner, Win32DiskScanner>();
+        services.AddSingleton<Win32DiskScanner>();
+        services.AddSingleton<MftDiskScanner>();
+        services.AddSingleton<IDiskScanner, AutoDiskScanner>();
         services.AddSingleton<IDriveService, DriveService>();
 
         services.AddSingleton<IRuleCatalogSource, DefaultRuleCatalogSource>();

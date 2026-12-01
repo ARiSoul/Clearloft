@@ -38,7 +38,17 @@ public sealed record ScanResult(
     DirectoryNode Root,
     IReadOnlyList<LargestFile> LargestFiles,
     ScanStatistics Statistics,
-    TimeSpan Duration);
+    TimeSpan Duration,
+    ScanMethod Method = ScanMethod.Directory);
+
+public enum ScanMethod
+{
+    /// <summary>Folder by folder, through the Windows directory APIs.</summary>
+    Directory,
+
+    /// <summary>The NTFS Master File Table, read directly (administrator only).</summary>
+    Mft,
+}
 
 public sealed record LargestFile(
     DirectoryNode Directory,

@@ -27,6 +27,10 @@ internal static partial class NativeMethods
     internal const int OffsetAllocationSize = 48;
     internal const int OffsetFileAttributes = 56;
     internal const int OffsetFileNameLength = 60;
+    internal const int OffsetEaSize = 64; // Holds the reparse tag when the entry is a reparse point.
+
+    /// <summary>Reparse tags with this bit point to another name: junctions and symbolic links.</summary>
+    internal const uint IO_REPARSE_TAG_NAME_SURROGATE = 0x2000_0000;
     internal const int OffsetFileName = 68;
 
     [LibraryImport("kernel32.dll", EntryPoint = "CreateFileW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
