@@ -260,4 +260,19 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Treemap_LegendHint" xml:space="preserve">
     <value>Colour shows each rectangle's share of the folder shown: green for the smallest, yellow at about 1%, dark red for the largest.</value>
   </data>
+  <data name="App_Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Update_Available" xml:space="preserve">
+    <value>Clearloft {0} is available.</value>
+  </data>
+  <data name="Update_Install" xml:space="preserve">
+    <value>Update and restart</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>Downloading the update… {0} %</value>
+  </data>
+  <data name="Update_Failed" xml:space="preserve">
+    <value>Could not update: {0}</value>
+  </data>
 </root>

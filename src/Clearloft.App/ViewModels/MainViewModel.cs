@@ -26,7 +26,8 @@ public sealed partial class MainViewModel : ObservableObject
         CleanupViewModel cleanup,
         OperationViewModel operation,
         ItemActionsViewModel itemActions,
-        TreemapViewModel treemap)
+        TreemapViewModel treemap,
+        UpdateViewModel updates)
     {
         _scanner = scanner;
         _driveService = driveService;
@@ -37,6 +38,7 @@ public sealed partial class MainViewModel : ObservableObject
         Operation = operation;
         ItemActions = itemActions;
         Treemap = treemap;
+        Updates = updates;
         Operation.Completed += OnOperationCompleted;
 
         Title = Loc.Get("Main_ChooseDrive");
@@ -55,6 +57,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ItemActionsViewModel ItemActions { get; }
 
     public TreemapViewModel Treemap { get; }
+
+    public UpdateViewModel Updates { get; }
 
     public bool IsElevated => _shell.IsElevated;
 
