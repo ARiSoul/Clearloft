@@ -312,3 +312,19 @@ public void Reads_this_test_process()
 
 - [ ] **Step 1:** Add a line under `## [Unreleased]` → `### Added` in `CHANGELOG.md`: "Memory diagnosis library (`Clearloft.Memory`): system and per-app memory, a 24-hour history and leak detection. Not visible in the app yet." Commit.
 - [ ] **Step 2:** Push the branch and open a PR to `main`; wait for CI. Merge only when the user says so; then delete the branch.
+
+---
+
+## Outcome and items carried to part 2
+
+Built as planned, with these changes from the final review (all in this branch):
+- Process enumeration uses `NtQuerySystemInformation(SystemProcessInformation)`, so a non-elevated caller sees every process (services and Memory Compression included); `OpenProcess` is used only for the image path.
+- Leak detection judges trailing 2, 4, 8 and 24 h windows and returns the longest that qualifies.
+- The history gate has 1 s slack; a clock moved back by more than a minute restarts the history; an empty read never wipes it.
+- The non-paged trend is computed once a minute, not on every sample.
+
+For part 2 (the agent) to pick up:
+- Cache image paths per (process id, create time): today about 170 `OpenProcess` calls fail on every read at normal level.
+- Measure private bytes after a 24 h soak (60 s samples plus 2 s polling) against the 15 MB budget.
+- "Driver leak while no process explains it" and the per-process memory priority are not in the library yet (focus mode needs the priority).
+- `MemoryWarnings.Evaluate(system, null)` is ambiguous between the two overloads.
