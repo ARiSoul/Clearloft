@@ -91,7 +91,7 @@ dotnet test --solution Clearloft.slnx
 
 1. Click a drive on the left, or choose **Scan folder…** to scan one folder.
 2. Open the **Folders** tab to explore the folder tree. Click a chevron, or double-click a row, to expand it.
-3. Open **Map** to see the folder as a treemap. Each top-level folder has its own colour. Point at a rectangle to see its path and size, click a folder to zoom in, and use the path bar or the up arrow to go back.
+3. Open **Map** to see the folder as a treemap. The colour shows each rectangle's share of the folder shown, on a logarithmic scale: light green for the smallest, yellow at about 1%, dark red for the largest. Point at a rectangle to see its path and size, click a folder to zoom in, and use the path bar or the up arrow to go back.
 4. Open **Largest files** to see the largest files.
 5. Right-click any folder or file, in any tab, for its actions.
 6. Open **Cleanup** to see the suggestions. Select folders, or choose **Select safe items**.

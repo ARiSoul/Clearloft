@@ -26,6 +26,10 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new SizeInt32(1280, 820));
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Clearloft.ico"));
 
+        TreemapLegend.Background = TreemapControl.CreateLegendBrush();
+        LegendSmallest.Text = SizeScale.SmallestShare.ToString("P2", System.Globalization.CultureInfo.CurrentCulture);
+        LegendLargest.Text = 1.0.ToString("P0", System.Globalization.CultureInfo.CurrentCulture);
+
         ViewModel.LoadDrives();
     }
 

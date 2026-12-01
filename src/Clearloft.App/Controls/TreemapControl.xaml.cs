@@ -39,25 +39,27 @@ public sealed partial class TreemapControl : UserControl
     private const double MinLabelWidth = 44;
     private const double MinLabelHeight = 14;
 
-    // A soft, light palette: dark text reads well on every colour, in light and dark theme.
-    private static readonly Color[] Palette =
+    private const int ScaleSteps = 40;
+
+    /// <summary>
+    /// The size scale, from the smallest share (light green) through yellow to the largest share
+    /// (dark red). Positions come from <see cref="SizeScale.Position(double)"/>.
+    /// </summary>
+    private static readonly (double Position, Color Color)[] SizeColors =
     [
-        Color.FromArgb(255, 0x7F, 0xB3, 0xE8), // blue
-        Color.FromArgb(255, 0x8F, 0xD1, 0x9E), // green
-        Color.FromArgb(255, 0xF2, 0xB8, 0x6B), // orange
-        Color.FromArgb(255, 0xC9, 0xA3, 0xE6), // purple
-        Color.FromArgb(255, 0xF0, 0x9A, 0x9A), // red
-        Color.FromArgb(255, 0x7F, 0xD4, 0xD0), // teal
-        Color.FromArgb(255, 0xE8, 0xD3, 0x6F), // yellow
-        Color.FromArgb(255, 0xF2, 0xA6, 0xC8), // pink
-        Color.FromArgb(255, 0xA8, 0xC3, 0x7A), // olive
-        Color.FromArgb(255, 0x9F, 0xB0, 0xD9), // slate
+        (0.00, Color.FromArgb(255, 0xD4, 0xEF, 0xC8)), // light green
+        (0.30, Color.FromArgb(255, 0x8C, 0xCB, 0x6E)), // green
+        (0.50, Color.FromArgb(255, 0xF2, 0xD3, 0x5B)), // yellow (about 1%)
+        (0.72, Color.FromArgb(255, 0xEC, 0x8B, 0x3E)), // orange
+        (0.88, Color.FromArgb(255, 0xCF, 0x3B, 0x2E)), // red
+        (1.00, Color.FromArgb(255, 0x7A, 0x12, 0x12)), // dark red
     ];
 
-    private static readonly Color FilesTint = Color.FromArgb(255, 0xC8, 0xC8, 0xC8);
-    private static readonly Color LabelColor = Color.FromArgb(255, 0x1B, 0x1B, 0x1B);
+    private static readonly Color FilesTint = Color.FromArgb(255, 0xB4, 0xB4, 0xB4);
+    private static readonly Color DarkText = Color.FromArgb(255, 0x1B, 0x1B, 0x1B);
+    private static readonly Color LightText = Colors.White;
 
-    private readonly Dictionary<(int Branch, int Depth, bool Files), CompositionBrush> _brushes = [];
+    private readonly Dictionary<(int Step, bool Files), CompositionBrush> _brushes = [];
     private readonly DispatcherQueueTimer _renderTimer;
     private Compositor? _compositor;
     private ContainerVisual? _container;
@@ -165,7 +167,7 @@ public sealed partial class TreemapControl : UserControl
             {
                 Text = item.IsFiles ? Loc.Format("Row_Files", item.Node.OwnFileCount) : item.Node.Name,
                 FontSize = 11,
-                Foreground = new SolidColorBrush(LabelColor),
+                Foreground = new SolidColorBrush(IsDark(ColorFor(item)) ? LightText : DarkText),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 TextWrapping = TextWrapping.NoWrap,
                 Width = Math.Max(0, label.Width - 6),
@@ -183,32 +185,70 @@ public sealed partial class TreemapControl : UserControl
         }
     }
 
+    /// <summary>A XAML brush with the same scale, for a legend next to the map.</summary>
+    public static LinearGradientBrush CreateLegendBrush()
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0) };
+        foreach ((double position, Color color) in SizeColors)
+        {
+            brush.GradientStops.Add(new GradientStop { Offset = position, Color = color });
+        }
+
+        return brush;
+    }
+
+    /// <summary>The scale step of an item: its share of the shown folder, on the logarithmic size scale.</summary>
+    private int StepOf(TreemapItem item)
+    {
+        long total = Root?.TotalAllocatedBytes ?? 0;
+        return (int)Math.Round(SizeScale.Position(item.AllocatedBytes, total) * ScaleSteps);
+    }
+
+    private Color ColorFor(TreemapItem item)
+    {
+        Color color = ColorAt((double)StepOf(item) / ScaleSteps);
+
+        // A folder's own files are greyer, so they stand apart from its subfolders.
+        return item.IsFiles ? Blend(color, FilesTint, 0.45) : color;
+    }
+
     private CompositionBrush BrushFor(TreemapItem item)
     {
-        int branch = Math.Max(0, item.Branch) % Palette.Length;
-        int depth = Math.Min(item.Depth, 6);
-        var key = (branch, depth, item.IsFiles);
+        var key = (StepOf(item), item.IsFiles);
         if (_brushes.TryGetValue(key, out CompositionBrush? cached))
         {
             return cached;
         }
 
-        Color baseColor = Palette[branch];
-        if (item.IsFiles)
-        {
-            baseColor = Blend(baseColor, FilesTint, 0.55);
-        }
-
-        // Deeper levels are lighter, so nesting shows; the gradient gives a soft "cushion" look.
-        Color color = Blend(baseColor, Colors.White, depth * 0.07);
+        // The gradient gives each rectangle a soft "cushion" look.
+        Color color = ColorFor(item);
         CompositionLinearGradientBrush brush = _compositor!.CreateLinearGradientBrush();
         brush.StartPoint = new Vector2(0, 0);
         brush.EndPoint = new Vector2(1, 1);
-        brush.ColorStops.Add(_compositor.CreateColorGradientStop(0, Blend(color, Colors.White, 0.22)));
-        brush.ColorStops.Add(_compositor.CreateColorGradientStop(1, Blend(color, Colors.Black, 0.12)));
+        brush.ColorStops.Add(_compositor.CreateColorGradientStop(0, Blend(color, Colors.White, 0.18)));
+        brush.ColorStops.Add(_compositor.CreateColorGradientStop(1, Blend(color, Colors.Black, 0.10)));
         _brushes[key] = brush;
         return brush;
     }
+
+    private static Color ColorAt(double position)
+    {
+        for (int i = 1; i < SizeColors.Length; i++)
+        {
+            if (position <= SizeColors[i].Position)
+            {
+                (double startPosition, Color start) = SizeColors[i - 1];
+                (double endPosition, Color end) = SizeColors[i];
+                return Blend(start, end, (position - startPosition) / (endPosition - startPosition));
+            }
+        }
+
+        return SizeColors[^1].Color;
+    }
+
+    /// <summary>True when white text reads better than dark text on the colour.</summary>
+    private static bool IsDark(Color color) =>
+        ((0.299 * color.R) + (0.587 * color.G) + (0.114 * color.B)) < 140;
 
     private static Color Blend(Color from, Color to, double amount)
     {

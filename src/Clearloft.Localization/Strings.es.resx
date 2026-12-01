@@ -257,4 +257,7 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Treemap_Empty" xml:space="preserve">
     <value>Analiza una unidad para ver su mapa.</value>
   </data>
+  <data name="Treemap_LegendHint" xml:space="preserve">
+    <value>El color indica la parte de la carpeta mostrada que ocupa cada rectángulo: verde para los más pequeños, amarillo cerca del 1 %, rojo oscuro para los más grandes.</value>
+  </data>
 </root>

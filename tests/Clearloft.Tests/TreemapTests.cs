@@ -60,6 +60,34 @@ public sealed class SquarifyTests
         a.Y < b.Bottom - Tolerance && b.Y < a.Bottom - Tolerance;
 }
 
+public sealed class SizeScaleTests
+{
+    [Theory]
+    [InlineData(1.0, 1.0)]
+    [InlineData(0.01, 0.5)]
+    [InlineData(0.0001, 0.0)]
+    [InlineData(0.00001, 0.0)]
+    [InlineData(0.0, 0.0)]
+    [InlineData(2.0, 1.0)]
+    [InlineData(double.NaN, 0.0)]
+    public void Places_shares_on_a_logarithmic_scale(double share, double expected) =>
+        Assert.Equal(expected, SizeScale.Position(share), 6);
+
+    [Fact]
+    public void Larger_shares_are_always_further_along()
+    {
+        double previous = -1;
+        foreach (double share in new[] { 0.0002, 0.001, 0.005, 0.05, 0.2, 0.6 })
+        {
+            double position = SizeScale.Position(share);
+            Assert.True(position > previous);
+            previous = position;
+        }
+
+        Assert.Equal(0, SizeScale.Position(bytes: 10, totalBytes: 0));
+    }
+}
+
 public sealed class TreemapBuilderTests
 {
     [Fact]

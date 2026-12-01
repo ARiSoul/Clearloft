@@ -257,4 +257,7 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Treemap_Empty" xml:space="preserve">
     <value>Scan a drive to see its map.</value>
   </data>
+  <data name="Treemap_LegendHint" xml:space="preserve">
+    <value>Colour shows each rectangle's share of the folder shown: green for the smallest, yellow at about 1%, dark red for the largest.</value>
+  </data>
 </root>

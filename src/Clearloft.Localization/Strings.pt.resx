@@ -257,4 +257,7 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Treemap_Empty" xml:space="preserve">
     <value>Analisa um disco para ver o mapa.</value>
   </data>
+  <data name="Treemap_LegendHint" xml:space="preserve">
+    <value>A cor mostra a parte da pasta mostrada que cada retângulo ocupa: verde para os mais pequenos, amarelo perto de 1 %, vermelho escuro para os maiores.</value>
+  </data>
 </root>
