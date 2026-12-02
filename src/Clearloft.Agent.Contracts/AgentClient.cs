@@ -53,12 +53,13 @@ public sealed class AgentClient(string pipeName)
 
     /// <summary>
     /// True when the pipe was created by this user (the agent creates it with only this user's access).
-    /// Another user's pipe with the same name is refused.
+    /// The owner is the creator's token owner: the user for a normal agent, BUILTIN\Administrators for an
+    /// elevated creator. Both of this token's identities are accepted; another user's pipe is refused.
     /// </summary>
     internal static bool IsOwnedByCurrentUser(PipeStream pipe)
     {
         using var identity = WindowsIdentity.GetCurrent();
         var owner = pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
-        return identity.User is { } user && user.Equals(owner);
+        return owner is not null && (owner.Equals(identity.User) || owner.Equals(identity.Owner));
     }
 }
