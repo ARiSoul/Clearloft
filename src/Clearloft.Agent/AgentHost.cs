@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security;
 using Clearloft.Agent.Contracts;
+using Clearloft.Core;
 using Clearloft.Localization;
 using Clearloft.Memory;
 using Clearloft.Memory.Windows;
@@ -20,9 +21,17 @@ internal sealed class AgentHost
     /// <summary>The environment variable that overrides the sampling interval, in seconds (positive integers only).</summary>
     public const string SampleSecondsVariable = "CLEARLOFT_AGENT_SAMPLE_SECONDS";
 
+    /// <summary>
+    /// For memory measurements only, like <see cref="AgentDiagnostics.Variable"/>: when this environment variable is
+    /// "1" at start, the first sample is followed by a full day of synthetic history for the apps it found, so a
+    /// measurement sees full rings at once. Off by default.
+    /// </summary>
+    public const string DiagSeedVariable = "CLEARLOFT_AGENT_DIAG_SEED";
+
     private const string WindowClassName = "Clearloft.Agent.Window";
     private const uint TrayCallbackMessage = WM_APP + 1;
     private const uint UpdateDoneMessage = WM_APP + 2;
+    private const uint ViewRequestedMessage = WM_APP + 3;
     private const nuint SampleTimerId = 1;
     private const nuint UpdateTimerId = 2;
     private const nuint CloseTimerId = 3;
@@ -31,8 +40,11 @@ internal sealed class AgentHost
     private const uint UserTimerMaximum = 0x7FFF_FFFF;
 
     private static readonly TimeSpan DefaultSampleInterval = TimeSpan.FromSeconds(60);
+
+    /// <summary>The sampling interval while the Memory view keeps the lease.</summary>
+    private static readonly TimeSpan ViewSampleInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan UpdateTimerInterval = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan CompactTimerInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan CompactTimerInterval = TimeSpan.FromMinutes(10);
 
     /// <summary>How often the agent looks for leaks. The history still records every minute; a leak takes hours.</summary>
     private static readonly TimeSpan LeakAnalysisInterval = TimeSpan.FromMinutes(10);
@@ -53,6 +65,22 @@ internal sealed class AgentHost
     private readonly MemoryMonitor _monitor;
     private readonly CancellationTokenSource _stop = new();
     private readonly PendingNotice _notice = new();
+    private readonly LeakNoticeThrottle _leakThrottle = new(TimeProvider.System);
+
+    /// <summary>The trends of the views, reused until the history records again (once a minute).</summary>
+    private readonly TrendCache _trends = new();
+
+    /// <summary>Decides when a sample is followed by a compaction (about once a minute in the 2-second mode).</summary>
+    private readonly CompactionPolicy _compaction = new();
+
+    /// <summary>True until the first sample when <see cref="DiagSeedVariable"/> is "1".</summary>
+    private bool _seedPending = Environment.GetEnvironmentVariable(DiagSeedVariable) == "1";
+
+    /// <summary>The suspects list of the last sample. The monitor makes a new list only when it analyses again.</summary>
+    private IReadOnlyList<LeakSuspect>? _lastSuspects;
+
+    /// <summary>The last notice shown: decides what a click opens. A timed-out notice stays in the notification centre, so only a click or a newer notice changes it.</summary>
+    private ShownNotice? _lastNotice;
 
     private AgentSettings _settings;
     private nint _hwnd;
@@ -64,6 +92,9 @@ internal sealed class AgentHost
     private bool _sampleFailureLogged;
     private bool _shutDown;
     private int _exitCode;
+
+    /// <summary>True in the 2-second mode. Written on the window thread; the pipe thread reads it to skip needless posts.</summary>
+    private bool _viewMode;
 
     /// <summary>The result of the last update check, handed from the worker to the window thread.</summary>
     private UpdateResult? _updateResult;
@@ -79,7 +110,14 @@ internal sealed class AgentHost
 
         // The status stays empty until this process completes a check: a saved stamp says nothing about the
         // version found then, so the window must not trust it. The saved stamp still drives the schedule.
-        _state = new AgentState(AgentVersion, () => PostMessage(_hwnd, WM_CLOSE, 0, 0));
+        _state = new AgentState(
+            AgentVersion,
+            () => PostMessage(_hwnd, WM_CLOSE, 0, 0),
+            new ViewLease(TimeProvider.System),
+            OnViewRequestedFromPipe);
+
+        // Start state: the 60-second mode, without the PDH query and its memory.
+        _reader.IncludeListCounters = false;
     }
 
     /// <summary>The informational version of the agent, without the "+metadata" part.</summary>
@@ -196,6 +234,10 @@ internal sealed class AgentHost
                 OnUpdateDone();
                 return 0;
 
+            case ViewRequestedMessage:
+                EnterViewMode();
+                return 0;
+
             case WM_POWERBROADCAST:
                 if (wParam == PBT_APMRESUMEAUTOMATIC && _schedule.IsDueAfterResume())
                 {
@@ -227,12 +269,17 @@ internal sealed class AgentHost
         switch (trayEvent)
         {
             case WM_CONTEXTMENU:
-                _tray?.ShowMenu(_state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates), x, y);
+                _tray?.ShowMenu(_state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates, _settings.Notifications), x, y);
                 break;
 
             case WM_LBUTTONDBLCLK:
-            case NIN_BALLOONUSERCLICK:
                 StartApp();
+                break;
+
+            case NIN_BALLOONUSERCLICK:
+                ShownNotice? clicked = _lastNotice;
+                _lastNotice = null;
+                StartApp(clicked?.LeakAppId is { } appId ? LaunchArguments.ForMemory(appId) : null);
                 break;
         }
     }
@@ -255,6 +302,15 @@ internal sealed class AgentHost
                 if (_settings.CheckForUpdates && _schedule.IsDue())
                 {
                     StartUpdateCheck();
+                }
+
+                break;
+
+            case AgentState.MenuNotifications:
+                Save(_settings with { Notifications = !_settings.Notifications });
+                if (_settings.Notifications)
+                {
+                    ShowPendingNotice();
                 }
 
                 break;
@@ -285,11 +341,86 @@ internal sealed class AgentHost
         }
     }
 
+    /// <summary>
+    /// Runs on a pipe thread for each snapshot request: only posts a message, and only when the host is not in the
+    /// 2-second mode already. A request that renews the lease while the host leaves that mode can still see the mode
+    /// on and post nothing; <see cref="LeaveViewMode"/> checks the lease again after it turns the mode off.
+    /// </summary>
+    private void OnViewRequestedFromPipe()
+    {
+        if (!Volatile.Read(ref _viewMode))
+        {
+            PostMessage(_hwnd, ViewRequestedMessage, 0, 0);
+        }
+    }
+
+    /// <summary>Switches to the 2-second mode with the PDH counters open, and takes a sample at once when <paramref name="sampleNow"/>.</summary>
+    private void EnterViewMode(bool sampleNow = true)
+    {
+        if (_viewMode || _shutDown)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _viewMode, true);
+        _reader.IncludeListCounters = true;
+        SetTimer(_hwnd, SampleTimerId, ToTimerMs(ViewSampleInterval), 0);
+        if (sampleNow)
+        {
+            Sample();
+        }
+    }
+
+    /// <summary>
+    /// Switches back to the normal interval, closes the PDH query and stops building views. The last view stays published.
+    /// Runs from <see cref="Sample"/>, which then samples in whatever mode this leaves.
+    /// </summary>
+    private void LeaveViewMode()
+    {
+        // A full fence, then the lease again: a renewal that saw the mode still on did not post, so catch it here.
+        Interlocked.Exchange(ref _viewMode, false);
+        if (_state.Lease.IsActive)
+        {
+            EnterViewMode(sampleNow: false);
+            return;
+        }
+
+        _reader.IncludeListCounters = false;
+        SetTimer(_hwnd, SampleTimerId, ToTimerMs(SampleInterval()), 0);
+
+        // The 2-second mode allocated a view every sample: give that memory back at once, as after an update check.
+        Compact();
+    }
+
     private void Sample()
     {
+        if (_viewMode && !_state.Lease.IsActive)
+        {
+            LeaveViewMode();
+        }
+
         try
         {
-            _monitor.Sample();
+            MemorySnapshot snapshot = _monitor.Sample();
+            if (_seedPending)
+            {
+                _seedPending = false;
+                _monitor.SeedForDiagnostics(snapshot);
+            }
+
+            // A new suspects list means that the monitor analysed again.
+            bool analysed = !ReferenceEquals(snapshot.Suspects, _lastSuspects);
+            NotifyLeaks(snapshot);
+            if (_viewMode)
+            {
+                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends));
+            }
+
+            // Give back the garbage of the per-sample work: the non-concurrent GC keeps it committed otherwise.
+            if (_compaction.AfterSample(_monitor.History, _viewMode, analysed))
+            {
+                CompactNow();
+            }
         }
         catch (Exception e)
         {
@@ -380,16 +511,56 @@ internal sealed class AgentHost
     /// </summary>
     private void ShowPendingNotice()
     {
-        if (_shutDown || _tray is not { } tray)
+        if (_shutDown || !_settings.Notifications || _tray is not { } tray)
         {
             return;
         }
 
         string? shown = _notice.TryShow(version =>
-            tray.ShowNotice(Loc.Format("Notice_UpdateTitle", version), Loc.Get("Notice_UpdateText")));
+        {
+            bool accepted = tray.ShowNotice(Loc.Format("Notice_UpdateTitle", version), Loc.Get("Notice_UpdateText"));
+            if (accepted)
+            {
+                _lastNotice = ShownNotice.Update;
+            }
+
+            return accepted;
+        });
         if (shown is not null)
         {
             Save(_settings with { LastNotifiedVersion = shown });
+        }
+    }
+
+    /// <summary>
+    /// After a sample that analysed again: shows a notice for the suspect with the largest growth that is not throttled.
+    /// One notice at a time: the others wait for the next analysis. Nothing happens while notifications are off.
+    /// </summary>
+    private void NotifyLeaks(MemorySnapshot snapshot)
+    {
+        if (ReferenceEquals(snapshot.Suspects, _lastSuspects))
+        {
+            return;
+        }
+
+        _lastSuspects = snapshot.Suspects;
+        if (!AgentFeatures.LeakNotices || !_settings.Notifications || _shutDown || _tray is not { } tray)
+        {
+            return;
+        }
+
+        LeakSuspect? next = _leakThrottle.Pick(snapshot.Suspects);
+        if (next is null)
+        {
+            return;
+        }
+
+        int hours = LeakNoticeThrottle.WholeHours(next.Trend.SinceUtc, snapshot.AtUtc);
+        string text = Loc.Format("Notice_LeakText", ByteSize.Format(next.Trend.GrowthBytes), hours);
+        if (tray.ShowNotice(Loc.Format("Notice_LeakTitle", next.DisplayName), text))
+        {
+            _leakThrottle.MarkShown(next.AppId);
+            _lastNotice = ShownNotice.ForLeak(next.AppId);
         }
     }
 
@@ -399,8 +570,12 @@ internal sealed class AgentHost
         _store.Save(settings);
     }
 
+    /// <summary>The command line for <paramref name="path"/>: the quoted path, then <paramref name="arguments"/> when given.</summary>
+    internal static string CommandLine(string path, string? arguments) =>
+        "\"" + path + "\"" + (arguments is null ? "" : " " + arguments);
+
     /// <summary>Starts Clearloft.exe from the agent's folder. Does nothing when it is not there.</summary>
-    private static unsafe void StartApp()
+    private static unsafe void StartApp(string? arguments = null)
     {
         string folder = AppContext.BaseDirectory;
         string path = Path.Combine(folder, "Clearloft.exe");
@@ -410,7 +585,7 @@ internal sealed class AgentHost
         }
 
         // CreateProcessW may write to the command line, so it gets its own buffer.
-        char[] commandLine = ("\"" + path + "\"\0").ToCharArray();
+        char[] commandLine = (CommandLine(path, arguments) + "\0").ToCharArray();
         var startup = new STARTUPINFOW { cb = (uint)sizeof(STARTUPINFOW) };
         PROCESS_INFORMATION process;
         fixed (char* application = path)
@@ -470,8 +645,17 @@ internal sealed class AgentHost
         }
     }
 
-    /// <summary>A full, compacting collection that also returns free memory to Windows. Rare: after checks and hourly.</summary>
-    private static void Compact() =>
+    /// <summary>
+    /// A full, compacting collection that also returns free memory to Windows: after update checks, when leaving the
+    /// 2-second mode and every 10 minutes. Samples compact through <see cref="CompactionPolicy"/>.
+    /// </summary>
+    private void Compact()
+    {
+        _compaction.Compacted(_monitor.History);
+        CompactNow();
+    }
+
+    private static void CompactNow() =>
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 
     /// <summary>The update checker, or null when Velopack cannot start: the agent then runs without update checks.</summary>
@@ -498,6 +682,14 @@ internal sealed class AgentHost
 
     private static uint ToTimerMs(TimeSpan interval) =>
         (uint)Math.Min((long)interval.TotalMilliseconds, UserTimerMaximum);
+
+    /// <summary>The kind of notice on screen: an update (no app id) or a leak of one app.</summary>
+    private sealed record ShownNotice(string? LeakAppId)
+    {
+        public static readonly ShownNotice Update = new((string?)null);
+
+        public static ShownNotice ForLeak(string appId) => new(appId);
+    }
 
     private sealed record UpdateResult(bool Succeeded, string? Version);
 }

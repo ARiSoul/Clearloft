@@ -3,6 +3,7 @@ using Clearloft.App.Services;
 using Clearloft.Core.Treemap;
 using Clearloft.Localization;
 using Clearloft.App.ViewModels;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -13,10 +14,15 @@ namespace Clearloft.App;
 
 public sealed partial class MainWindow : Window
 {
-    public MainWindow(MainViewModel viewModel, WindowContext windowContext)
+    private bool _loaded;
+    private bool _closed;
+
+    public MainWindow(MainViewModel viewModel, MemoryViewModel memory, WindowContext windowContext)
     {
         ViewModel = viewModel;
+        Memory = memory;
         InitializeComponent();
+        MemoryContent.ViewModel = memory;
 
         windowContext.Handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         windowContext.WindowId = AppWindow.Id;
@@ -30,10 +36,68 @@ public sealed partial class MainWindow : Window
         LegendSmallest.Text = SizeScale.SmallestShare.ToString("P2", System.Globalization.CultureInfo.CurrentCulture);
         LegendLargest.Text = 1.0.ToString("P0", System.Globalization.CultureInfo.CurrentCulture);
 
+        // The Memory view polls only while it is shown in a window that is not minimised. A minimise does
+        // not swap the presenter, so check its state on every change, and on VisibilityChanged (raised on
+        // minimise and restore). SetVisible ignores repeats.
+        AppWindow.Changed += (_, _) => UpdateMemoryVisibility();
+        VisibilityChanged += (_, _) => UpdateMemoryVisibility();
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            UpdateMemoryVisibility();
+        };
+
+        // The first launch asks for the Memory view before the window has loaded: show it once loaded.
+        ViewModel.MemoryRequested += _ =>
+        {
+            if (_loaded)
+            {
+                ShowMemory(ViewModel.TakePendingMemoryAppId());
+            }
+        };
+        RootGrid.Loaded += (_, _) =>
+        {
+            _loaded = true;
+            ShowMemory(ViewModel.TakePendingMemoryAppId());
+        };
+
         ViewModel.LoadDrives();
     }
 
     public MainViewModel ViewModel { get; }
+
+    public MemoryViewModel Memory { get; }
+
+    /// <summary>Switches to the Memory view and selects the app, if there is a request. An empty id selects nothing.</summary>
+    private void ShowMemory(string? appId)
+    {
+        if (appId is null)
+        {
+            return;
+        }
+
+        ModeSelector.SelectedItem = MemoryMode;
+        if (!string.IsNullOrWhiteSpace(appId))
+        {
+            Memory.Select(appId);
+        }
+    }
+
+    private void ModeSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        bool memory = sender.SelectedItem == MemoryMode;
+        DiskContent.Visibility = Ui.CollapsedIf(memory);
+        MemoryContent.Visibility = Ui.VisibleIf(memory);
+        UpdateMemoryVisibility();
+    }
+
+    private void UpdateMemoryVisibility()
+    {
+        // After Closed the window is not read again: the order of the checks matters.
+        Memory.SetVisible(!_closed
+            && ModeSelector.SelectedItem == MemoryMode
+            && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized });
+    }
 
     private void DrivesList_ItemClick(object sender, ItemClickEventArgs e)
     {

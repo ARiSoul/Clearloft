@@ -33,5 +33,20 @@ public static class Ui
     public static InfoBarSeverity ResultSeverity(bool hasProblems) =>
         hasProblems ? InfoBarSeverity.Warning : InfoBarSeverity.Success;
 
+    /// <summary>
+    /// A copy of the points for one polyline. A PointCollection can belong to one shape only, and a list can
+    /// bind the same item to more than one container.
+    /// </summary>
+    public static PointCollection CopyPoints(PointCollection points)
+    {
+        var copy = new PointCollection();
+        foreach (Windows.Foundation.Point point in points)
+        {
+            copy.Add(point);
+        }
+
+        return copy;
+    }
+
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 }

@@ -49,6 +49,30 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedLanguageIndex = _startupLanguageIndex;
     }
 
+    /// <summary>Raised on the UI thread when a start asks to open the Memory view on an app id.</summary>
+    public event Action<string>? MemoryRequested;
+
+    /// <summary>
+    /// The app id of the last Memory request that the window has not shown yet, or null. The first launch
+    /// asks before the window has loaded, so the window takes it when it is ready.
+    /// </summary>
+    public string? PendingMemoryAppId { get; private set; }
+
+    /// <summary>Asks the window to show the Memory view on this app id.</summary>
+    public void RequestMemory(string appId)
+    {
+        PendingMemoryAppId = appId;
+        MemoryRequested?.Invoke(appId);
+    }
+
+    /// <summary>Returns the pending Memory request and clears it, so the window shows it once.</summary>
+    public string? TakePendingMemoryAppId()
+    {
+        string? appId = PendingMemoryAppId;
+        PendingMemoryAppId = null;
+        return appId;
+    }
+
     public CleanupViewModel Cleanup { get; }
 
     /// <summary>The running file operation (cleanup or item action) and its result.</summary>

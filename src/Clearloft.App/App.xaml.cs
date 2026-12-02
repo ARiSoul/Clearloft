@@ -1,8 +1,10 @@
+using Clearloft.Agent.Contracts;
 using Clearloft.App.Services;
 using Clearloft.App.ViewModels;
 using Clearloft.Cleanup;
 using Clearloft.Core;
 using Clearloft.Localization;
+using Clearloft.Memory.Windows;
 using Clearloft.Scanning;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -55,14 +57,18 @@ public partial class App : Application
     {
         _window = _services.GetRequiredService<MainWindow>();
         _window.Activate();
-        SingleInstance.BringToFrontOnActivation(_window);
-
-        string? path = StartupScanPath(Environment.GetCommandLineArgs());
         MainViewModel main = _services.GetRequiredService<MainViewModel>();
+        SingleInstance.BringToFrontOnActivation(_window, arguments => HandleArguments(main, arguments));
+
+        string[] commandLine = Environment.GetCommandLineArgs();
+        string? path = StartupScanPath(commandLine);
         if (path is not null && main.ScanCommand.CanExecute(path))
         {
             main.ScanCommand.Execute(path);
         }
+
+        // The first launch can carry the same arguments as a redirected one. Skip the program path.
+        HandleArguments(main, commandLine.Skip(1).ToList());
 
         // Installed copies start the tray agent, then look for a newer release, in the background.
         // The agent may still be starting: the check then falls back to its own.
@@ -76,6 +82,15 @@ public partial class App : Application
         }
 
         _ = main.Updates.CheckAsync();
+    }
+
+    /// <summary>Acts on the arguments of a start: --memory opens the Memory view on that app.</summary>
+    private static void HandleArguments(MainViewModel main, IReadOnlyList<string> arguments)
+    {
+        if (LaunchArguments.MemoryAppId(arguments) is { } appId)
+        {
+            main.RequestMemory(appId);
+        }
     }
 
     private static string? StartupScanPath(string[] arguments) =>
@@ -117,6 +132,9 @@ public partial class App : Application
         services.AddSingleton<IAgentLauncher, AgentLauncher>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
         services.AddSingleton<UpdateViewModel>();
+        services.AddSingleton<IMemoryViewSource>(_ => new MemoryViewSource(
+            new AgentClient(AgentProtocol.PipeName()), () => new WindowsMemoryReader(), TimeProvider.System));
+        services.AddSingleton<MemoryViewModel>();
         services.AddSingleton<CleanupViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();

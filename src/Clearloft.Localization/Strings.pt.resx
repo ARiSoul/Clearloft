@@ -305,4 +305,76 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Notice_UpdateText" xml:space="preserve">
     <value>Clica para ver as novidades e atualizar.</value>
   </data>
+  <data name="Tray_Notifications" xml:space="preserve">
+    <value>Notificações</value>
+  </data>
+  <data name="Notice_LeakTitle" xml:space="preserve">
+    <value>O {0} usa cada vez mais memória</value>
+  </data>
+  <data name="Notice_LeakText" xml:space="preserve">
+    <value>+{0} em {1} h. Clica para ver no Clearloft.</value>
+  </data>
+  <data name="Mode_Disk" xml:space="preserve">
+    <value>Disco</value>
+  </data>
+  <data name="Mode_Memory" xml:space="preserve">
+    <value>Memória</value>
+  </data>
+  <data name="Memory_InUse" xml:space="preserve">
+    <value>{0} de {1} em uso</value>
+  </data>
+  <data name="Memory_Commit" xml:space="preserve">
+    <value>Comprometida {0} de {1}</value>
+  </data>
+  <data name="Memory_Pools" xml:space="preserve">
+    <value>Pools do kernel: paginado {0}, não paginado {1}</value>
+  </data>
+  <data name="Memory_Compressed" xml:space="preserve">
+    <value>Comprimida {0}</value>
+  </data>
+  <data name="Memory_Legend_InUse" xml:space="preserve">
+    <value>Em uso</value>
+  </data>
+  <data name="Memory_Legend_Modified" xml:space="preserve">
+    <value>Modificada</value>
+  </data>
+  <data name="Memory_Legend_Standby" xml:space="preserve">
+    <value>Em espera</value>
+  </data>
+  <data name="Memory_Legend_Free" xml:space="preserve">
+    <value>Livre</value>
+  </data>
+  <data name="Memory_Apps" xml:space="preserve">
+    <value>Aplicações</value>
+  </data>
+  <data name="Memory_Col_Private" xml:space="preserve">
+    <value>Privada</value>
+  </data>
+  <data name="Memory_Col_WorkingSet" xml:space="preserve">
+    <value>Conjunto de trabalho</value>
+  </data>
+  <data name="Memory_Col_Trend" xml:space="preserve">
+    <value>Últimas 24 h</value>
+  </data>
+  <data name="Memory_OneProcess" xml:space="preserve">
+    <value>1 processo</value>
+  </data>
+  <data name="Memory_Processes" xml:space="preserve">
+    <value>{0} processos</value>
+  </data>
+  <data name="Memory_Growing" xml:space="preserve">
+    <value>A crescer há {0} h, +{1}</value>
+  </data>
+  <data name="Memory_DriverLeak" xml:space="preserve">
+    <value>O pool não paginado do kernel usa {0}, mais do que o normal. Um controlador pode estar a perder memória: atualiza os controladores e reinicia o Windows.</value>
+  </data>
+  <data name="Memory_CommitNearLimit" xml:space="preserve">
+    <value>A memória comprometida está em {0} do limite de {1}. Fecha algumas aplicações ou deixa o Windows gerir o tamanho do ficheiro de paginação.</value>
+  </data>
+  <data name="Memory_Unreadable" xml:space="preserve">
+    <value>Não foi possível ler {0} processos.</value>
+  </data>
+  <data name="Memory_LiveOnly" xml:space="preserve">
+    <value>O histórico e a deteção de fugas precisam do assistente do Clearloft na área de notificação. Só são mostrados os valores atuais.</value>
+  </data>
 </root>

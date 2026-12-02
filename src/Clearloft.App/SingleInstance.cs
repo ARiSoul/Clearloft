@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Clearloft.Agent.Contracts;
 using Clearloft.App.Services;
 using Microsoft.Windows.AppLifecycle;
 
@@ -55,25 +56,50 @@ internal static partial class SingleInstance
 
     /// <summary>
     /// In the main instance: when another start hands over its activation, bring the window to
-    /// the front (restored if it was minimized). The event arrives on a background thread.
+    /// the front (restored if it was minimized), then pass the arguments of that start to
+    /// <paramref name="onArguments"/>. The event arrives on a background thread; both steps run on the UI thread.
     /// </summary>
-    public static void BringToFrontOnActivation(Microsoft.UI.Xaml.Window window)
+    public static void BringToFrontOnActivation(Microsoft.UI.Xaml.Window window, Action<IReadOnlyList<string>> onArguments)
     {
         try
         {
-            AppInstance.GetCurrent().Activated += (_, _) => window.DispatcherQueue.TryEnqueue(() =>
+            AppInstance.GetCurrent().Activated += (_, e) =>
             {
-                if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
-                    {
-                        State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized,
-                    } presenter)
+                // Read the arguments here: the event object is only valid for this call.
+                IReadOnlyList<string> arguments = [];
+                try
                 {
-                    presenter.Restore();
+                    if (e.Kind == ExtendedActivationKind.Launch
+                        && e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch)
+                    {
+                        // The redirected arguments start with the program path: drop it, like the first launch.
+                        arguments = LaunchArguments.WithoutProgram(
+                            LaunchArguments.Split(launch.Arguments ?? string.Empty), Environment.ProcessPath);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    CrashLog.Write(ex);
                 }
 
-                window.Activate();
-                _ = SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
-            });
+                window.DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
+                        {
+                            State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized,
+                        } presenter)
+                    {
+                        presenter.Restore();
+                    }
+
+                    window.Activate();
+                    _ = SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(window));
+                    if (arguments.Count > 0)
+                    {
+                        onArguments(arguments);
+                    }
+                });
+            };
         }
         catch (Exception ex)
         {

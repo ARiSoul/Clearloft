@@ -36,15 +36,22 @@ internal sealed class PendingNotice
 /// <summary>
 /// The part of the agent that does not touch Win32: the pipe request handling and the tray menu model.
 /// </summary>
-internal sealed class AgentState(string agentVersion, Action requestExit) : IAgentRequestHandler
+/// <param name="agentVersion">The agent version that the responses carry.</param>
+/// <param name="requestExit">Asks the window thread to exit; must not block.</param>
+/// <param name="lease">The view lease that a snapshot request renews; a new one on the system clock when null.</param>
+/// <param name="viewRequested">Tells the window thread that the Memory view asks for snapshots; must not block.</param>
+internal sealed class AgentState(string agentVersion, Action requestExit, ViewLease? lease = null, Action? viewRequested = null)
+    : IAgentRequestHandler
 {
     public const int MenuOpen = 1;
     public const int MenuStartWithWindows = 2;
     public const int MenuCheckForUpdates = 3;
     public const int MenuUpdate = 4;
     public const int MenuExit = 5;
+    public const int MenuNotifications = 6;
 
     private AgentStatus _status = new(null, null);
+    private MemoryView? _memory;
 
     /// <summary>The agent version that the responses carry.</summary>
     public string AgentVersion => agentVersion;
@@ -55,7 +62,16 @@ internal sealed class AgentState(string agentVersion, Action requestExit) : IAge
     /// <summary>Replaces the status. Call it from the window thread.</summary>
     public void Publish(AgentStatus status) => Volatile.Write(ref _status, status);
 
-    /// <summary>Answers a request. Runs on a pipe thread: it only reads the published status and never blocks.</summary>
+    /// <summary>The lease that snapshot requests renew.</summary>
+    public ViewLease Lease { get; } = lease ?? new ViewLease(TimeProvider.System);
+
+    /// <summary>The memory view last published, or null before the first one.</summary>
+    public MemoryView? Memory => Volatile.Read(ref _memory);
+
+    /// <summary>Replaces the memory view. Call it from the window thread.</summary>
+    public void PublishMemory(MemoryView view) => Volatile.Write(ref _memory, view);
+
+    /// <summary>Answers a request. Runs on a pipe thread: it only reads the published state and never blocks.</summary>
     public AgentResponse Handle(AgentRequest request)
     {
         switch (request.Command)
@@ -64,6 +80,13 @@ internal sealed class AgentState(string agentVersion, Action requestExit) : IAge
             case AgentCommands.UpdateStatus:
                 AgentStatus status = Status;
                 return new AgentResponse(true, AgentProtocol.Version, agentVersion, status.AvailableVersion, status.LastUpdateCheckUtc);
+
+            case AgentCommands.MemorySnapshot:
+                Lease.Renew();
+                viewRequested?.Invoke();
+                AgentStatus current = Status;
+                return new AgentResponse(
+                    true, AgentProtocol.Version, agentVersion, current.AvailableVersion, current.LastUpdateCheckUtc, Memory: Memory);
 
             case AgentCommands.Exit:
                 requestExit();
@@ -75,14 +98,15 @@ internal sealed class AgentState(string agentVersion, Action requestExit) : IAge
     }
 
     /// <summary>The tray menu items, in display order, in the current UI language.</summary>
-    public IReadOnlyList<TrayMenuItem> BuildMenu(bool startWithWindows, bool checkForUpdates)
+    public IReadOnlyList<TrayMenuItem> BuildMenu(bool startWithWindows, bool checkForUpdates, bool notifications = true)
     {
-        var items = new List<TrayMenuItem>(7)
+        var items = new List<TrayMenuItem>(8)
         {
             new(MenuOpen, Loc.Get("Tray_Open")),
             new(0, "", Separator: true),
             new(MenuStartWithWindows, Loc.Get("Tray_StartWithWindows"), startWithWindows),
             new(MenuCheckForUpdates, Loc.Get("Tray_CheckForUpdates"), checkForUpdates),
+            new(MenuNotifications, Loc.Get("Tray_Notifications"), notifications),
         };
 
         if (Status.AvailableVersion is { } version)

@@ -21,6 +21,28 @@ public sealed class WindowsMemoryReaderTests
     }
 
     [Fact]
+    public void List_counters_are_null_while_closed()
+    {
+        using var reader = new WindowsMemoryReader { IncludeListCounters = false };
+        SystemMemory closed = reader.ReadSystem();
+        Assert.Null(closed.StandbyBytes);
+        Assert.Null(closed.ModifiedBytes);
+        Assert.Null(closed.FreeBytes);
+        Assert.Null(reader.ReadSystem().HardFaultsPerSecond);
+
+        reader.IncludeListCounters = true;
+        Assert.Null(reader.ReadSystem().HardFaultsPerSecond);     // the first rate after reopening
+        SystemMemory open = reader.ReadSystem();
+        Assert.NotNull(open.StandbyBytes);
+        Assert.NotNull(open.ModifiedBytes);
+        Assert.NotNull(open.FreeBytes);
+        Assert.NotNull(open.HardFaultsPerSecond);
+
+        reader.IncludeListCounters = false;
+        Assert.Null(reader.ReadSystem().StandbyBytes);
+    }
+
+    [Fact]
     public void Reuses_cached_paths_on_the_next_read()
     {
         using var reader = new WindowsMemoryReader();
@@ -33,6 +55,20 @@ public sealed class WindowsMemoryReaderTests
         Assert.True(
             reader.PathLookups < result.Processes.Count / 10.0,
             $"{reader.PathLookups} path lookups for {result.Processes.Count} processes.");
+    }
+
+    [Fact]
+    public void A_second_read_creates_almost_no_name_strings()
+    {
+        using var reader = new WindowsMemoryReader();
+        _ = reader.ReadProcesses();
+        Assert.True(reader.NameAllocations > 0);
+
+        ProcessReadResult result = reader.ReadProcesses();
+
+        Assert.True(
+            reader.NameAllocations < result.Processes.Count / 10.0,
+            $"{reader.NameAllocations} name strings for {result.Processes.Count} processes.");
     }
 
     [Fact]

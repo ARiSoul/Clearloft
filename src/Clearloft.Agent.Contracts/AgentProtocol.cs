@@ -3,6 +3,7 @@ using System.Security.Principal;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Clearloft.Memory;
 
 namespace Clearloft.Agent.Contracts;
 
@@ -34,6 +35,7 @@ public static class AgentCommands
     public const string Hello = "hello";
     public const string UpdateStatus = "updateStatus";
     public const string Exit = "exit";
+    public const string MemorySnapshot = "memorySnapshot";
 }
 
 /// <summary>A request from the window to the agent.</summary>
@@ -46,12 +48,24 @@ public sealed record AgentResponse(
     string AgentVersion,
     string? AvailableVersion = null,
     DateTime? LastUpdateCheckUtc = null,
-    string? Error = null);
+    string? Error = null,
+    MemoryView? Memory = null);
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, Converters = [typeof(CamelCaseEnumConverter<MemoryWarningKind>)])]
 [JsonSerializable(typeof(AgentRequest))]
 [JsonSerializable(typeof(AgentResponse))]
+[JsonSerializable(typeof(MemoryView))]
+[JsonSerializable(typeof(AppMemoryView))]
+[JsonSerializable(typeof(SystemMemory))]
+[JsonSerializable(typeof(MemoryWarning))]
+[JsonSerializable(typeof(MemoryWarningKind))]
+[JsonSerializable(typeof(LeakTrend))]
+[JsonSerializable(typeof(long[]))]
 internal sealed partial class AgentJsonContext : JsonSerializerContext;
+
+/// <summary>Writes an enum as a camelCase string (the built-in string converter keeps the member names as they are).</summary>
+internal sealed class CamelCaseEnumConverter<TEnum>() : JsonStringEnumConverter<TEnum>(JsonNamingPolicy.CamelCase)
+    where TEnum : struct, Enum;
 
 /// <summary>Reads and writes frames: a 4-byte little-endian length, then UTF-8 JSON.</summary>
 public static class AgentFraming
@@ -62,10 +76,11 @@ public static class AgentFraming
         if (body.Length > AgentProtocol.MaxFrameBytes)
             throw new InvalidDataException("The frame is larger than the limit.");
 
-        var frame = new byte[4 + body.Length];
-        BinaryPrimitives.WriteInt32LittleEndian(frame, body.Length);
-        body.CopyTo(frame, 4);
-        await s.WriteAsync(frame, ct).ConfigureAwait(false);
+        // The length prefix, then the body: two writes, so the body is not copied into a frame (the pipe is in byte mode).
+        var prefix = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(prefix, body.Length);
+        await s.WriteAsync(prefix, ct).ConfigureAwait(false);
+        await s.WriteAsync(body, ct).ConfigureAwait(false);
         await s.FlushAsync(ct).ConfigureAwait(false);
     }
 

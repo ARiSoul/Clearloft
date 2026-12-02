@@ -135,7 +135,20 @@ Items you pick by hand may be inside Program Files: Clearloft warns you that the
 
 ### Runs in the notification area
 
-An installed Clearloft starts a small helper, `Clearloft.Agent.exe`, in the notification area. In this version it checks for updates every 6 hours and shows a notice when one is ready. It also records memory history for the coming Memory view. **Start with Windows** is off by default: turn it on from the helper's menu. Choose **Exit** from the same menu to close the helper. Uninstalling Clearloft stops the helper and removes its settings.
+An installed Clearloft starts a small helper, `Clearloft.Agent.exe`, in the notification area. In this version it checks for updates every 6 hours and shows a notice when one is ready. It also records the memory history for the Memory view, and notifies about an app whose memory keeps growing (once a day per app). Turn off its notices with **Notifications** in its menu. **Start with Windows** is off by default: turn it on from the helper's menu. Choose **Exit** from the same menu to close the helper. Uninstalling Clearloft stops the helper and removes its settings.
+
+### Memory
+
+Choose **Memory** in the **Disk | Memory** switch at the top of the window. The Memory view shows:
+
+- Memory in use, committed memory, the kernel pools (paged and non-paged) and compressed memory.
+- The apps that use the most memory, by private bytes, with their working set and the number of processes.
+- For each app, a trend of the last 24 hours, and a flag on apps whose memory keeps growing.
+- A warning when the non-paged kernel pool grows (a driver may be leaking), or when committed memory is near its limit.
+
+The numbers refresh every 2 seconds while the view is open. History, trends and leak detection come from the helper in the notification area. Without the helper, the view shows live numbers only.
+
+The Memory view only shows memory: it does not clean or free anything yet. Restarting or ending an app that leaks comes in a later version.
 
 ### Where Clearloft keeps its files
 

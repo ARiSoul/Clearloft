@@ -123,6 +123,74 @@ public class MemoryHistoryTests
         Assert.Equal(111, history.NonPagedPool[0].Bytes);
         Assert.Equal(222, history.NonPagedPool[1].Bytes);
     }
+
+    /// <summary>A history whose rings have wrapped: 1500 minutes of a ramp for "a", a flat "b" and a ramp for the pool.</summary>
+    private static (MemoryHistory History, DateTime Now) WrappedHistory()
+    {
+        const long Gb = 1L << 30;
+        var history = new MemoryHistory();
+        var now = T0;
+        for (var i = 0; i < 1500; i++)
+        {
+            now = T0.AddMinutes(i);
+            history.Record(now, [App("a", Gb + Gb * i / 300), App("b", Gb)], Gb / 4 + Gb * i / 600, NoKeep);
+        }
+
+        return (history, now);
+    }
+
+    [Fact]
+    public void Downsamples_in_place_like_the_copied_series()
+    {
+        var (history, now) = WrappedHistory();
+
+        foreach (var id in new[] { "a", "b", "missing" })
+        {
+            foreach (var at in new[] { now, now.AddMinutes(-90), now.AddHours(30) })
+                Assert.Equal(TrendSampler.Downsample(history.Series(id), at), history.Downsample(id, at));
+        }
+
+        Assert.Equal(TrendSampler.Downsample(history.Series("a"), now, 12), history.Downsample("a", now, 12));
+    }
+
+    [Fact]
+    public void Analyzes_in_place_like_the_copied_series()
+    {
+        var (history, _) = WrappedHistory();
+
+        var leak = history.Analyze("a", LeakThresholds.Apps);
+        Assert.NotNull(leak);
+        Assert.Equal(LeakDetector.Analyze(history.Series("a"), LeakThresholds.Apps), leak);
+        Assert.Null(history.Analyze("b", LeakThresholds.Apps));
+        Assert.Null(history.Analyze("missing", LeakThresholds.Apps));
+
+        var pool = history.AnalyzeNonPagedPool(LeakThresholds.NonPagedPool);
+        Assert.NotNull(pool);
+        Assert.Equal(LeakDetector.Analyze(history.NonPagedPool, LeakThresholds.NonPagedPool), pool);
+    }
+
+    [Fact]
+    public void Reuses_the_ring_of_an_app_that_left()
+    {
+        var history = new MemoryHistory();
+        history.Record(T0, Apps(50), 0, NoKeep);
+        Assert.Equal(50, history.RingsCreated);
+
+        // app01 leaves the top 50 for "big", then comes back in place of app02.
+        var next = Apps(50).Skip(1).ToList();
+        next.Add(App("big", 1_000_000));
+        history.Record(T0.AddMinutes(1), next, 0, NoKeep);
+        Assert.Equal(50, history.RingsCreated);
+
+        var back = Apps(50).Where(a => a.Id != "app02").ToList();
+        back.Add(App("big", 1_000_000));
+        history.Record(T0.AddMinutes(2), back, 0, NoKeep);
+
+        Assert.Equal(50, history.RingsCreated);
+        var series = history.Series("app01");
+        Assert.Single(series);
+        Assert.Equal(T0.AddMinutes(2), series[0].AtUtc);
+    }
 }
 
 public class LeakDetectorTests
@@ -490,6 +558,30 @@ public class MemoryMonitorTests
 
         Assert.Equal(125, first);
         Assert.Equal(136, history);
+    }
+
+    [Fact]
+    public void A_diagnostic_seed_fills_a_full_day_for_the_apps_of_the_first_sample()
+    {
+        var clock = new FakeTimeProvider();
+        var reader = new FakeMemoryReader { Processes = new([Proc(1, LeakerPath, Gb), Proc(2, @"C:\Apps\other.exe", Gb / 2)], 0) };
+        var monitor = new MemoryMonitor(reader, clock);
+
+        var first = monitor.Sample();
+        monitor.SeedForDiagnostics(first);
+
+        var series = monitor.History.Series(LeakerId);
+        Assert.Equal(MemoryHistory.Capacity, series.Count);
+        Assert.Equal(first.AtUtc, series[^1].AtUtc);
+        Assert.Equal(first.AtUtc.AddMinutes(-(MemoryHistory.Capacity - 1)), series[0].AtUtc);
+        Assert.All(series, s => Assert.InRange(s.Bytes, Gb * 99 / 100, Gb * 101 / 100));
+        Assert.Equal(MemoryHistory.Capacity, monitor.History.Series(@"c:\apps\other.exe").Count);
+        Assert.Equal(MemoryHistory.Capacity, monitor.History.NonPagedPool.Count);
+
+        // The next minute records as usual on top of the seed.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        monitor.Sample();
+        Assert.Equal(first.AtUtc.AddMinutes(1), monitor.History.Series(LeakerId)[^1].AtUtc);
     }
 
     [Fact]
