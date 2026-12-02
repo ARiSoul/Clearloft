@@ -161,6 +161,19 @@ Turn focus mode off to undo it: every app gets back its own memory priority. The
 
 **Restart** is for an app whose memory keeps growing. Select the app and choose **Restart**. Clearloft asks the app to close, as if you closed its windows, so it can ask you to save your work. When the app has closed, Clearloft starts it again. If it does not close within 10 seconds, Clearloft offers **End and restart**: it ends the app and then starts it again. Ending an app loses the work it has not saved, so Clearloft warns you first and asks you to confirm. The new copy starts without the command-line options of the old one. Packaged apps, such as the new Notepad, start again as from the Start menu. Some Microsoft Store apps show their window through a Windows host process (`ApplicationFrameHost`), and Clearloft cannot ask those to close. For them, Clearloft goes straight to **End and restart**. Clearloft does not offer **Restart** for Windows, the shell, Clearloft itself or apps of other users.
 
+The **Start with Windows** tab lists the apps that start when you sign in, with the memory they use now and their publisher. It reads the same places as Task Manager:
+
+- The `Run` values in the registry, for your user and for all users (64-bit and 32-bit).
+- Your Startup folder and the common Startup folder.
+- The scheduled tasks that start at sign-in.
+
+Use the switch in the **Starts** column to turn an app off or on again. Clearloft changes only the setting that Task Manager uses (the `StartupApproved` value of the app), so Task Manager shows the same state, and you can change it in either tool. Clearloft never deletes or edits the entry itself, so you can undo every change with the same switch. The tab needs the helper in the notification area.
+
+- Apps that start for all users show **Needs administrator**. To change them, run Clearloft as administrator.
+- Scheduled tasks are read-only. Change them in Task Scheduler.
+- Windows services are not listed.
+- Clearloft itself is not listed: use **Start with Windows** in the helper's menu.
+
 ### Where Clearloft keeps its files
 
 | What | Where |
