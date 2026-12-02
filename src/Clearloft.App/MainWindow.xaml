@@ -15,6 +15,10 @@
     </Window.SystemBackdrop>
 
     <Grid x:Name="RootGrid">
+        <Grid.Resources>
+            <!-- The "% of parent" column of the Folders header and rows: hidden when the list is narrow. -->
+            <local:ColumnLayout x:Key="FolderColumns" />
+        </Grid.Resources>
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />
@@ -175,6 +179,7 @@
 
                 <!-- Results -->
                 <Grid
+                    x:Name="ResultsCard"
                     Grid.Column="1"
                     Margin="8,4,16,16"
                     Padding="20,16"
@@ -258,29 +263,108 @@
                     <Grid x:Name="FoldersView" Grid.Row="3" RowSpacing="4">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <Grid Padding="12,0,16,4" ColumnSpacing="12">
+                        <!-- Search: a disabled box shows no tooltip, so the tooltip is on the border around it. -->
+                        <Grid Margin="0,0,0,4" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="64" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="Transparent" ToolTipService.ToolTip="{x:Bind ViewModel.FolderSearchToolTip, Mode=OneWay}">
+                                <controls:SearchBox
+                                    x:Name="FolderSearchBox"
+                                    Width="320"
+                                    MinLength="3"
+                                    PlaceholderText="{x:Bind loc:Loc.Get('Search_Folders')}"
+                                    IsEnabled="{x:Bind ViewModel.CanSearchFolders, Mode=OneWay}"
+                                    QueryChanged="FolderSearchBox_QueryChanged" />
+                            </Border>
+                            <ProgressRing
+                                Grid.Column="1"
+                                Width="16"
+                                Height="16"
+                                IsActive="{x:Bind ViewModel.IsFolderSearchRunning, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.IsFolderSearchRunning, Mode=OneWay}" />
+                            <TextBlock
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                Text="{x:Bind ViewModel.FolderSearchSummary, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextTrimming="CharacterEllipsis" />
+                        </Grid>
+
+                        <!-- Header. The Auto columns 1 and 2 take the bar and the percentage; both hide when the list is narrow. -->
+                        <Grid x:Name="FoldersHeader" Grid.Row="1" Padding="12,0,16,4" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="160" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="28" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind loc:Loc.Get('Col_Name')}" Style="{StaticResource ColumnHeaderTextStyle}" />
-                            <TextBlock Grid.Column="1" Grid.ColumnSpan="2" Text="{x:Bind loc:Loc.Get('Col_PercentOfParent')}" Style="{StaticResource ColumnHeaderTextStyle}" />
-                            <TextBlock Grid.Column="3" Text="{x:Bind loc:Loc.Get('Col_OnDisk')}" Style="{StaticResource ColumnHeaderTextStyle}" HorizontalAlignment="Right" />
-                            <TextBlock Grid.Column="4" Text="{x:Bind loc:Loc.Get('Col_Size')}" Style="{StaticResource ColumnHeaderTextStyle}" HorizontalAlignment="Right" />
-                            <TextBlock Grid.Column="5" Text="{x:Bind loc:Loc.Get('Col_Files')}" Style="{StaticResource ColumnHeaderTextStyle}" HorizontalAlignment="Right" />
+                            <controls:SortHeader
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_Name')}"
+                                Column="name"
+                                FirstDirection="Ascending"
+                                Sort="{x:Bind ViewModel.FolderSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Left"
+                                SortRequested="FolderHeader_SortRequested" />
+                            <Border x:Name="BarColumnSpacer" Grid.Column="1" Width="140" Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                            <Border x:Name="PercentColumnSpacer" Grid.Column="2" Width="64" Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                            <controls:SortHeader
+                                Grid.Column="1"
+                                Grid.ColumnSpan="2"
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_PercentOfParent')}"
+                                Column="percent"
+                                FirstDirection="Descending"
+                                Sort="{x:Bind ViewModel.FolderSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Left"
+                                SortRequested="FolderHeader_SortRequested"
+                                Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                            <controls:SortHeader
+                                Grid.Column="3"
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_OnDisk')}"
+                                Column="onDisk"
+                                FirstDirection="Descending"
+                                Sort="{x:Bind ViewModel.FolderSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Right"
+                                SortRequested="FolderHeader_SortRequested" />
+                            <controls:SortHeader
+                                Grid.Column="4"
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_Size')}"
+                                Column="size"
+                                FirstDirection="Descending"
+                                Sort="{x:Bind ViewModel.FolderSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Right"
+                                SortRequested="FolderHeader_SortRequested" />
+                            <controls:SortHeader
+                                Grid.Column="5"
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_Files')}"
+                                Column="files"
+                                FirstDirection="Descending"
+                                Sort="{x:Bind ViewModel.FolderSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Right"
+                                SortRequested="FolderHeader_SortRequested" />
                         </Grid>
 
                         <ListView
-                            Grid.Row="1"
-                            ItemsSource="{x:Bind ViewModel.Rows}"
+                            x:Name="FoldersList"
+                            Grid.Row="2"
+                            ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
+                            Visibility="{x:Bind local:Ui.CollapsedIf(ViewModel.IsFolderSearchActive), Mode=OneWay}"
+                            SelectionChanged="FoldersList_SelectionChanged"
                             SelectionMode="Single">
                             <ListView.ItemContainerTransitions>
                                 <TransitionCollection />
@@ -335,9 +419,9 @@
                                             </MenuFlyout>
                                         </Grid.ContextFlyout>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="140" />
-                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="*" MinWidth="160" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="90" />
                                             <ColumnDefinition Width="90" />
                                             <ColumnDefinition Width="90" />
@@ -372,8 +456,19 @@
                                                 TextTrimming="CharacterEllipsis" />
                                         </Grid>
 
-                                        <ProgressBar Grid.Column="1" Value="{x:Bind PercentOfParent}" Maximum="100" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="2" Text="{x:Bind PercentText}" Style="{StaticResource NumberCellTextStyle}" />
+                                        <ProgressBar
+                                            Grid.Column="1"
+                                            Width="140"
+                                            Value="{x:Bind PercentOfParent}"
+                                            Maximum="100"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Width="64"
+                                            Text="{x:Bind PercentText}"
+                                            Style="{StaticResource NumberCellTextStyle}"
+                                            Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
                                         <TextBlock Grid.Column="3" Text="{x:Bind AllocatedText}" Style="{StaticResource NumberCellTextStyle}" FontWeight="SemiBold" />
                                         <TextBlock Grid.Column="4" Text="{x:Bind SizeText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock Grid.Column="5" Text="{x:Bind FilesText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -393,6 +488,65 @@
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
+
+                        <!-- Search results: replace the tree while a query is active. A click or Enter reveals the folder in the tree. -->
+                        <ListView
+                            x:Name="FolderResultsList"
+                            Grid.Row="2"
+                            ItemsSource="{x:Bind ViewModel.FolderResults}"
+                            Visibility="{x:Bind ViewModel.IsFolderSearchActive, Mode=OneWay}"
+                            SelectionMode="Single"
+                            IsItemClickEnabled="True"
+                            ItemClick="FolderResultsList_ItemClick">
+                            <ListView.ItemContainerTransitions>
+                                <TransitionCollection />
+                            </ListView.ItemContainerTransitions>
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                                    <Setter Property="Padding" Value="12,4,16,4" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FolderResultViewModel">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MinWidth="160" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="90" />
+                                            <ColumnDefinition Width="28" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid ColumnSpacing="6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <FontIcon Glyph="&#xE8B7;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock
+                                                    Text="{x:Bind Name}"
+                                                    controls:Highlight.Query="{x:Bind MatchQuery}"
+                                                    TextTrimming="CharacterEllipsis" />
+                                                <TextBlock
+                                                    Text="{x:Bind ParentPath}"
+                                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    TextTrimming="CharacterEllipsis"
+                                                    ToolTipService.ToolTip="{x:Bind ParentPath}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <Border Grid.Column="1" Width="140" Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                                        <Border Grid.Column="2" Width="64" Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                                        <TextBlock Grid.Column="3" Text="{x:Bind AllocatedText}" Style="{StaticResource NumberCellTextStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="4" Text="{x:Bind SizeText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="5" Text="{x:Bind FilesText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
                     </Grid>
 
                     <!-- Largest files -->
@@ -404,7 +558,7 @@
 
                         <Grid Padding="12,0,16,4" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" MinWidth="160" />
                                 <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="90" />
                                 <ColumnDefinition Width="100" />
@@ -466,7 +620,7 @@
                                             </MenuFlyout>
                                         </Grid.ContextFlyout>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" MinWidth="160" />
                                             <ColumnDefinition Width="90" />
                                             <ColumnDefinition Width="90" />
                                             <ColumnDefinition Width="100" />

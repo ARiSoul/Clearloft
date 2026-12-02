@@ -48,6 +48,9 @@ public sealed partial class SearchBox : UserControl
         set => SetValue(MinLengthProperty, value);
     }
 
+    /// <summary>Empties the field. Raises an empty query, as Esc does.</summary>
+    public void Clear() => Input.Text = string.Empty;
+
     private void Input_TextChanged(object sender, TextChangedEventArgs e)
     {
         _timer.Stop();

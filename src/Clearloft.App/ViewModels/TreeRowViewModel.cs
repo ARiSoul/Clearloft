@@ -34,8 +34,8 @@ public sealed partial class TreeRowViewModel : ObservableObject
         _toggle = toggle;
 
         AllocatedBytes = isFilesRow ? owner.OwnAllocatedBytes : owner.TotalAllocatedBytes;
-        long bytes = isFilesRow ? owner.OwnFileBytes : owner.TotalBytes;
-        long files = isFilesRow ? owner.OwnFileCount : owner.TotalFileCount;
+        Bytes = isFilesRow ? owner.OwnFileBytes : owner.TotalBytes;
+        FileCount = isFilesRow ? owner.OwnFileCount : owner.TotalFileCount;
 
         Name = isFilesRow
             ? Loc.Files(owner.OwnFileCount)
@@ -49,8 +49,8 @@ public sealed partial class TreeRowViewModel : ObservableObject
         PercentOfParent = parentAllocatedBytes <= 0 ? 0 : 100.0 * AllocatedBytes / parentAllocatedBytes;
         PercentText = string.Format(CultureInfo.CurrentCulture, "{0:0.0} %", PercentOfParent);
         AllocatedText = ByteSize.Format(AllocatedBytes);
-        SizeText = ByteSize.Format(bytes);
-        FilesText = files.ToString("N0", CultureInfo.CurrentCulture);
+        SizeText = ByteSize.Format(Bytes);
+        FilesText = FileCount.ToString("N0", CultureInfo.CurrentCulture);
         CanExpand = !isFilesRow && owner.Children.Count > 0;
         IconGlyph = isFilesRow ? FilesGlyph : FolderGlyph;
 
@@ -74,6 +74,12 @@ public sealed partial class TreeRowViewModel : ObservableObject
     public int Depth { get; }
 
     public long AllocatedBytes { get; }
+
+    /// <summary>The logical size of the row, for sorting.</summary>
+    public long Bytes { get; }
+
+    /// <summary>The number of files of the row, for sorting.</summary>
+    public long FileCount { get; }
 
     public string Name { get; }
 
@@ -102,6 +108,12 @@ public sealed partial class TreeRowViewModel : ObservableObject
 
     public static TreeRowViewModel ForFiles(DirectoryNode owner, int depth, Action<TreeRowViewModel> toggle, ItemActionsViewModel actions) =>
         new(owner, isFilesRow: true, depth, owner.TotalAllocatedBytes, toggle, actions);
+
+    /// <summary>The row for a <see cref="FolderRowSpec"/>. The share of a row is of the folder above it.</summary>
+    public static TreeRowViewModel For(FolderRowSpec spec, Action<TreeRowViewModel> toggle, ItemActionsViewModel actions) =>
+        spec.IsFilesRow
+            ? ForFiles(spec.Node, spec.Depth, toggle, actions)
+            : ForFolder(spec.Node, spec.Depth, spec.Node.Parent?.TotalAllocatedBytes ?? 0, toggle, actions);
 
     [RelayCommand]
     private void Toggle() => _toggle(this);

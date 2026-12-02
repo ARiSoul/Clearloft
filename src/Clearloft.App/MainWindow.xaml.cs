@@ -15,6 +15,10 @@ namespace Clearloft.App;
 public sealed partial class MainWindow : Window
 {
     private bool _loaded;
+    /// <summary>The first column of the Folders header after the Name, bar and percentage columns.</summary>
+    private const int FirstFixedFolderColumn = 3;
+
+    private readonly ColumnLayout _folderColumns;
     private bool _closed;
 
     public MainWindow(MainViewModel viewModel, MemoryViewModel memory, WindowContext windowContext)
@@ -61,6 +65,11 @@ public sealed partial class MainWindow : Window
             _loaded = true;
             ShowMemory(ViewModel.TakePendingMemoryAppId());
         };
+
+        ViewModel.FolderSearchClearRequested += FolderSearchBox.Clear;
+        ViewModel.FolderRowRevealRequested += RevealFolderRow;
+        _folderColumns = (ColumnLayout)RootGrid.Resources["FolderColumns"];
+        DiskContent.SizeChanged += (_, _) => UpdateFolderColumns();
 
         ViewModel.LoadDrives();
     }
@@ -192,5 +201,59 @@ public sealed partial class MainWindow : Window
         FilesView.Visibility = Ui.VisibleIf(sender.SelectedItem == FilesTab);
         TreemapView.Visibility = Ui.VisibleIf(sender.SelectedItem == TreemapTab);
         CleanupView.Visibility = Ui.VisibleIf(sender.SelectedItem == CleanupTab);
+    }
+
+    private void FolderSearchBox_QueryChanged(object? sender, string query) => ViewModel.SearchFolders(query);
+
+    private void FolderHeader_SortRequested(object? sender, string column) => ViewModel.SortFoldersCommand.Execute(column);
+
+    private void FoldersList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        ViewModel.SelectedFolderRow = FoldersList.SelectedItem as TreeRowViewModel;
+
+    private void FolderResultsList_ItemClick(object sender, ItemClickEventArgs e)
+    {
+        if (e.ClickedItem is FolderResultViewModel result)
+        {
+            ViewModel.RevealFolder(result.Node);
+        }
+    }
+
+    /// <summary>Selects a row of the tree and scrolls to it (a reveal, or the selection kept across a sort).</summary>
+    private void RevealFolderRow(TreeRowViewModel row)
+    {
+        FoldersList.SelectedItem = row;
+
+        // The list can be shown in this same step (the search just closed): scroll once it has a layout.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ReferenceEquals(FoldersList.SelectedItem, row))
+            {
+                FoldersList.ScrollIntoView(row);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Hides the "% of parent" bar and percentage when the Name column would go under its minimum width.
+    /// The width is the one the rows get: the results column, less the card's margin, border and padding,
+    /// less the padding of a row. The content cannot widen it, so the check does not depend on the bar.
+    /// </summary>
+    private void UpdateFolderColumns()
+    {
+        double width = DiskContent.ColumnDefinitions[1].ActualWidth
+            - ResultsCard.Margin.Left - ResultsCard.Margin.Right
+            - ResultsCard.BorderThickness.Left - ResultsCard.BorderThickness.Right
+            - ResultsCard.Padding.Left - ResultsCard.Padding.Right
+            - FoldersHeader.Padding.Left - FoldersHeader.Padding.Right;
+
+        ColumnDefinitionCollection columns = FoldersHeader.ColumnDefinitions;
+        double needed = columns[0].MinWidth + BarColumnSpacer.Width + PercentColumnSpacer.Width
+            + (FoldersHeader.ColumnSpacing * (columns.Count - 1));
+        for (int i = FirstFixedFolderColumn; i < columns.Count; i++)
+        {
+            needed += columns[i].Width.Value;
+        }
+
+        _folderColumns.BarVisibility = Ui.VisibleIf(width >= needed);
     }
 }
