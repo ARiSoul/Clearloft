@@ -20,6 +20,9 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
     private bool _visible;
     private bool _refreshing;
 
+    /// <summary>True when this visible session already wrote a failed refresh to the crash log.</summary>
+    private bool _failureLogged;
+
     /// <summary>Raised on the UI thread after each new view was applied (the numbers and the apps list).</summary>
     public event EventHandler? Updated;
 
@@ -96,6 +99,7 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
         _visible = visible;
         if (visible)
         {
+            _failureLogged = false;
             _cts = new CancellationTokenSource();
             _timer ??= CreateTimer();
             _timer.Start();
@@ -122,15 +126,21 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
     {
         try
         {
-            await RefreshAsync(retryIfStale: true);
+            await RefreshAsync();
         }
         catch (Exception ex)
         {
-            CrashLog.Write(ex);
+            // A failure repeats every 2 seconds: one log per visible session is enough.
+            if (!_failureLogged)
+            {
+                _failureLogged = true;
+                CrashLog.Write(ex);
+            }
         }
     }
 
-    private async Task RefreshAsync(bool retryIfStale)
+    /// <summary>Gets one view and applies it. The source itself asks a warming-up agent once more.</summary>
+    private async Task RefreshAsync()
     {
         // One refresh at a time: skip this tick when the last one is still running.
         if (_refreshing || _cts is null)
@@ -140,11 +150,10 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
 
         _refreshing = true;
         CancellationToken ct = _cts.Token;
-        MemoryViewResult? result = null;
         try
         {
             // No ConfigureAwait(false): the update below must run on the UI thread.
-            result = await source.GetAsync(ct);
+            MemoryViewResult result = await source.GetAsync(ct);
             if (!ct.IsCancellationRequested)
             {
                 Apply(result);
@@ -162,19 +171,18 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
         {
             _refreshing = false;
         }
-
-        // The view of the agent is old (the agent was busy): ask once more at once, not in a loop.
-        if (result is { IsStale: true } && retryIfStale && _visible)
-        {
-            await RefreshAsync(retryIfStale: false);
-        }
     }
 
     private void Apply(MemoryViewResult result)
     {
-        MemoryView view = result.View;
-        SystemMemory sys = view.System;
         ShowsLiveOnly = !result.FromAgent;
+        if (result.View is not { } view)
+        {
+            // The agent is warming up: keep what is shown (nothing at first) until it has a view.
+            return;
+        }
+
+        SystemMemory sys = view.System;
 
         long used = Math.Max(0, sys.TotalPhysicalBytes - sys.AvailablePhysicalBytes);
         InUseText = Loc.Format("Memory_InUse", ByteSize.Format(used), ByteSize.Format(sys.TotalPhysicalBytes));

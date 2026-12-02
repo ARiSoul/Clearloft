@@ -32,6 +32,32 @@ public sealed class MemoryViewBuilderTests
     }
 
     [Fact]
+    public void Appends_suspects_outside_the_50_largest_apps_largest_growth_first()
+    {
+        var apps = Enumerable.Range(0, 60).Select(i => App("app" + i, 1000 - i)).ToList();
+        var small = new LeakTrend(Now.AddHours(-2), 100, 50);
+        var large = new LeakTrend(Now.AddHours(-2), 900, 450);
+        var inside = new LeakTrend(Now.AddHours(-2), 2000, 1000);
+        var suspects = new List<LeakSuspect>
+        {
+            new("app3", "APP3", inside),
+            new("app58", "APP58", large),
+            new("gone", "GONE", large),
+            new("app52", "APP52", small),
+        };
+
+        var view = MemoryViewBuilder.Build(Snapshot(apps, suspects), new MemoryHistory(), hasHistory: true);
+
+        Assert.Equal(52, view.Apps.Count);
+        Assert.Equal("app49", view.Apps[49].Id);
+        Assert.Equal("app58", view.Apps[50].Id);
+        Assert.Same(large, view.Apps[50].Leak);
+        Assert.Equal("app52", view.Apps[51].Id);
+        Assert.Same(small, view.Apps[51].Leak);
+        Assert.Same(inside, view.Apps[3].Leak);
+    }
+
+    [Fact]
     public void Attaches_the_leak_trend_of_a_suspect()
     {
         var trend = new LeakTrend(Now.AddHours(-2), 500, 250);
