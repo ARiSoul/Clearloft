@@ -305,4 +305,13 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Notice_UpdateText" xml:space="preserve">
     <value>Haz clic para ver las novedades y actualizar.</value>
   </data>
+  <data name="Tray_Notifications" xml:space="preserve">
+    <value>Notificaciones</value>
+  </data>
+  <data name="Notice_LeakTitle" xml:space="preserve">
+    <value>{0} usa cada vez más memoria</value>
+  </data>
+  <data name="Notice_LeakText" xml:space="preserve">
+    <value>+{0} en {1} h. Haz clic para verlo en Clearloft.</value>
+  </data>
 </root>

@@ -305,4 +305,13 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Notice_UpdateText" xml:space="preserve">
     <value>Clica para ver as novidades e atualizar.</value>
   </data>
+  <data name="Tray_Notifications" xml:space="preserve">
+    <value>Notificações</value>
+  </data>
+  <data name="Notice_LeakTitle" xml:space="preserve">
+    <value>O {0} usa cada vez mais memória</value>
+  </data>
+  <data name="Notice_LeakText" xml:space="preserve">
+    <value>+{0} em {1} h. Clica para ver no Clearloft.</value>
+  </data>
 </root>

@@ -158,6 +158,50 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void One_leak_notice_per_app_per_day()
+    {
+        var clock = new FakeTimeProvider();
+        var throttle = new LeakNoticeThrottle(clock);
+        Assert.True(throttle.ShouldNotify("a"));
+
+        throttle.MarkShown("a");
+        clock.Advance(TimeSpan.FromHours(23));
+        Assert.False(throttle.ShouldNotify("a"));
+        Assert.True(throttle.ShouldNotify("b"));
+
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.True(throttle.ShouldNotify("a"));
+        Assert.Equal(TimeSpan.FromHours(24), LeakNoticeThrottle.Quiet);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(59, 1)]
+    [InlineData(150, 2)]
+    [InlineData(-30, 1)]
+    public void The_hours_in_a_leak_notice_are_whole_and_at_least_one(int minutes, int expected)
+    {
+        var now = new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(expected, LeakNoticeThrottle.WholeHours(now.AddMinutes(-minutes), now));
+    }
+
+    [Fact]
+    public void An_old_settings_file_without_notifications_means_on()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "clearloft-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, AgentSettingsStore.FileName), "{\"startWithWindows\":true}");
+            Assert.True(new AgentSettingsStore(folder).Load().Notifications);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    [Fact]
     public void The_menu_shows_update_only_when_one_was_found()
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;
@@ -166,22 +210,25 @@ public sealed class AgentHostTests
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
             var state = new AgentState(AgentVersion, () => { });
 
-            IReadOnlyList<TrayMenuItem> without = state.BuildMenu(startWithWindows: true, checkForUpdates: false);
+            IReadOnlyList<TrayMenuItem> without = state.BuildMenu(startWithWindows: true, checkForUpdates: false, notifications: false);
             Assert.DoesNotContain(without, item => item.Id == AgentState.MenuUpdate);
             Assert.Equal(
-                [AgentState.MenuOpen, 0, AgentState.MenuStartWithWindows, AgentState.MenuCheckForUpdates, 0, AgentState.MenuExit],
+                [AgentState.MenuOpen, 0, AgentState.MenuStartWithWindows, AgentState.MenuCheckForUpdates, AgentState.MenuNotifications, 0, AgentState.MenuExit],
                 without.Select(item => item.Id));
             Assert.True(without.Single(item => item.Id == AgentState.MenuStartWithWindows).Checked);
             Assert.False(without.Single(item => item.Id == AgentState.MenuCheckForUpdates).Checked);
+            Assert.False(without.Single(item => item.Id == AgentState.MenuNotifications).Checked);
 
             state.Publish(new AgentStatus("0.2.0", null));
-            IReadOnlyList<TrayMenuItem> with = state.BuildMenu(startWithWindows: false, checkForUpdates: true);
+            IReadOnlyList<TrayMenuItem> with = state.BuildMenu(startWithWindows: false, checkForUpdates: true, notifications: true);
             Assert.Equal(
-                ["Open Clearloft", "", "Start with Windows", "Check for updates", "Update to 0.2.0", "", "Exit"],
+                ["Open Clearloft", "", "Start with Windows", "Check for updates", "Notifications", "Update to 0.2.0", "", "Exit"],
                 with.Select(item => item.Separator ? "" : item.Text));
-            Assert.Equal(AgentState.MenuUpdate, with[4].Id);
+            Assert.Equal(AgentState.MenuNotifications, with[4].Id);
+            Assert.Equal(AgentState.MenuUpdate, with[5].Id);
             Assert.True(with[1].Separator);
-            Assert.True(with[5].Separator);
+            Assert.True(with[6].Separator);
+            Assert.True(with[4].Checked);
         }
         finally
         {
@@ -211,6 +258,15 @@ public sealed class AgentHostTests
     [InlineData("en", "Notice_UpdateText", "Click to see what's new and update.")]
     [InlineData("es", "Notice_UpdateText", "Haz clic para ver las novedades y actualizar.")]
     [InlineData("pt", "Notice_UpdateText", "Clica para ver as novidades e atualizar.")]
+    [InlineData("en", "Tray_Notifications", "Notifications")]
+    [InlineData("es", "Tray_Notifications", "Notificaciones")]
+    [InlineData("pt", "Tray_Notifications", "Notificações")]
+    [InlineData("en", "Notice_LeakTitle", "{0} keeps using more memory")]
+    [InlineData("es", "Notice_LeakTitle", "{0} usa cada vez más memoria")]
+    [InlineData("pt", "Notice_LeakTitle", "O {0} usa cada vez mais memória")]
+    [InlineData("en", "Notice_LeakText", "+{0} in {1} h. Click to see it in Clearloft.")]
+    [InlineData("es", "Notice_LeakText", "+{0} en {1} h. Haz clic para verlo en Clearloft.")]
+    [InlineData("pt", "Notice_LeakText", "+{0} em {1} h. Clica para ver no Clearloft.")]
     public void The_new_strings_exist_in_every_language(string culture, string key, string expected)
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;

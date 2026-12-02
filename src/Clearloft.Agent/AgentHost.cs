@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security;
 using Clearloft.Agent.Contracts;
+using Clearloft.Core;
 using Clearloft.Localization;
 using Clearloft.Memory;
 using Clearloft.Memory.Windows;
@@ -57,9 +58,16 @@ internal sealed class AgentHost
     private readonly MemoryMonitor _monitor;
     private readonly CancellationTokenSource _stop = new();
     private readonly PendingNotice _notice = new();
+    private readonly LeakNoticeThrottle _leakThrottle = new(TimeProvider.System);
 
     /// <summary>The trends of the views, reused until the history records again (once a minute).</summary>
     private readonly TrendCache _trends = new();
+
+    /// <summary>The suspects list of the last sample. The monitor makes a new list only when it analyses again.</summary>
+    private IReadOnlyList<LeakSuspect>? _lastSuspects;
+
+    /// <summary>The notice on screen (or the last one shown): decides what a click on it opens. Null when none.</summary>
+    private ShownNotice? _lastNotice;
 
     private AgentSettings _settings;
     private nint _hwnd;
@@ -248,12 +256,22 @@ internal sealed class AgentHost
         switch (trayEvent)
         {
             case WM_CONTEXTMENU:
-                _tray?.ShowMenu(_state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates), x, y);
+                _tray?.ShowMenu(_state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates, _settings.Notifications), x, y);
                 break;
 
             case WM_LBUTTONDBLCLK:
-            case NIN_BALLOONUSERCLICK:
                 StartApp();
+                break;
+
+            case NIN_BALLOONUSERCLICK:
+                ShownNotice? clicked = _lastNotice;
+                _lastNotice = null;
+                StartApp(clicked?.LeakAppId is { } appId ? LaunchArguments.ForMemory(appId) : null);
+                break;
+
+            case NIN_BALLOONTIMEOUT:
+            case NIN_BALLOONHIDE:
+                _lastNotice = null;
                 break;
         }
     }
@@ -276,6 +294,15 @@ internal sealed class AgentHost
                 if (_settings.CheckForUpdates && _schedule.IsDue())
                 {
                     StartUpdateCheck();
+                }
+
+                break;
+
+            case AgentState.MenuNotifications:
+                Save(_settings with { Notifications = !_settings.Notifications });
+                if (_settings.Notifications)
+                {
+                    ShowPendingNotice();
                 }
 
                 break;
@@ -367,6 +394,7 @@ internal sealed class AgentHost
         try
         {
             MemorySnapshot snapshot = _monitor.Sample();
+            NotifyLeaks(snapshot);
             if (_viewMode)
             {
                 _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends));
@@ -461,16 +489,64 @@ internal sealed class AgentHost
     /// </summary>
     private void ShowPendingNotice()
     {
-        if (_shutDown || _tray is not { } tray)
+        if (_shutDown || !_settings.Notifications || _tray is not { } tray)
         {
             return;
         }
 
         string? shown = _notice.TryShow(version =>
-            tray.ShowNotice(Loc.Format("Notice_UpdateTitle", version), Loc.Get("Notice_UpdateText")));
+        {
+            bool accepted = tray.ShowNotice(Loc.Format("Notice_UpdateTitle", version), Loc.Get("Notice_UpdateText"));
+            if (accepted)
+            {
+                _lastNotice = ShownNotice.Update;
+            }
+
+            return accepted;
+        });
         if (shown is not null)
         {
             Save(_settings with { LastNotifiedVersion = shown });
+        }
+    }
+
+    /// <summary>
+    /// After a sample that analysed again: shows a notice for the suspect with the largest growth that is not throttled.
+    /// One notice at a time: the others wait for the next analysis. Nothing happens while notifications are off.
+    /// </summary>
+    private void NotifyLeaks(MemorySnapshot snapshot)
+    {
+        if (ReferenceEquals(snapshot.Suspects, _lastSuspects))
+        {
+            return;
+        }
+
+        _lastSuspects = snapshot.Suspects;
+        if (!AgentFeatures.LeakNotices || !_settings.Notifications || _shutDown || _tray is not { } tray)
+        {
+            return;
+        }
+
+        LeakSuspect? next = null;
+        foreach (LeakSuspect suspect in snapshot.Suspects)
+        {
+            if (_leakThrottle.ShouldNotify(suspect.AppId) && (next is null || suspect.Trend.GrowthBytes > next.Trend.GrowthBytes))
+            {
+                next = suspect;
+            }
+        }
+
+        if (next is null)
+        {
+            return;
+        }
+
+        int hours = LeakNoticeThrottle.WholeHours(next.Trend.SinceUtc, snapshot.AtUtc);
+        string text = Loc.Format("Notice_LeakText", ByteSize.Format(next.Trend.GrowthBytes), hours);
+        if (tray.ShowNotice(Loc.Format("Notice_LeakTitle", next.DisplayName), text))
+        {
+            _leakThrottle.MarkShown(next.AppId);
+            _lastNotice = ShownNotice.ForLeak(next.AppId);
         }
     }
 
@@ -481,7 +557,7 @@ internal sealed class AgentHost
     }
 
     /// <summary>Starts Clearloft.exe from the agent's folder. Does nothing when it is not there.</summary>
-    private static unsafe void StartApp()
+    private static unsafe void StartApp(string? arguments = null)
     {
         string folder = AppContext.BaseDirectory;
         string path = Path.Combine(folder, "Clearloft.exe");
@@ -579,6 +655,14 @@ internal sealed class AgentHost
 
     private static uint ToTimerMs(TimeSpan interval) =>
         (uint)Math.Min((long)interval.TotalMilliseconds, UserTimerMaximum);
+
+    /// <summary>The kind of notice on screen: an update (no app id) or a leak of one app.</summary>
+    private sealed record ShownNotice(string? LeakAppId)
+    {
+        public static readonly ShownNotice Update = new((string?)null);
+
+        public static ShownNotice ForLeak(string appId) => new(appId);
+    }
 
     private sealed record UpdateResult(bool Succeeded, string? Version);
 }

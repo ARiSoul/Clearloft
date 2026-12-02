@@ -48,6 +48,7 @@ internal sealed class AgentState(string agentVersion, Action requestExit, ViewLe
     public const int MenuCheckForUpdates = 3;
     public const int MenuUpdate = 4;
     public const int MenuExit = 5;
+    public const int MenuNotifications = 6;
 
     private AgentStatus _status = new(null, null);
     private MemoryView? _memory;
@@ -97,14 +98,15 @@ internal sealed class AgentState(string agentVersion, Action requestExit, ViewLe
     }
 
     /// <summary>The tray menu items, in display order, in the current UI language.</summary>
-    public IReadOnlyList<TrayMenuItem> BuildMenu(bool startWithWindows, bool checkForUpdates)
+    public IReadOnlyList<TrayMenuItem> BuildMenu(bool startWithWindows, bool checkForUpdates, bool notifications = true)
     {
-        var items = new List<TrayMenuItem>(7)
+        var items = new List<TrayMenuItem>(8)
         {
             new(MenuOpen, Loc.Get("Tray_Open")),
             new(0, "", Separator: true),
             new(MenuStartWithWindows, Loc.Get("Tray_StartWithWindows"), startWithWindows),
             new(MenuCheckForUpdates, Loc.Get("Tray_CheckForUpdates"), checkForUpdates),
+            new(MenuNotifications, Loc.Get("Tray_Notifications"), notifications),
         };
 
         if (Status.AvailableVersion is { } version)

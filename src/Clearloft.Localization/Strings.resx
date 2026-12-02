@@ -305,4 +305,13 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Notice_UpdateText" xml:space="preserve">
     <value>Click to see what's new and update.</value>
   </data>
+  <data name="Tray_Notifications" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="Notice_LeakTitle" xml:space="preserve">
+    <value>{0} keeps using more memory</value>
+  </data>
+  <data name="Notice_LeakText" xml:space="preserve">
+    <value>+{0} in {1} h. Click to see it in Clearloft.</value>
+  </data>
 </root>

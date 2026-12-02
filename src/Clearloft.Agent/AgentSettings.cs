@@ -10,6 +10,9 @@ internal sealed record AgentSettings
 
     public bool CheckForUpdates { get; init; } = true;
 
+    /// <summary>False stops update and leak notices. An old agent.json without the field means true.</summary>
+    public bool Notifications { get; init; } = true;
+
     public string? LastNotifiedVersion { get; init; }
 
     public DateTime? LastUpdateCheckUtc { get; init; }
