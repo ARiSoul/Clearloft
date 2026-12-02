@@ -28,10 +28,12 @@ public sealed class WindowsProcessControllerTests
             var controller = new WindowsProcessController();
 
             Assert.True(controller.TryGetMemoryPriority(key, out int before));
-            Assert.Equal(5, before);
-            Assert.True(controller.TrySetMemoryPriority(key, 2));
+            // A child inherits its parent's memory priority: 5 on a desktop, lower on some CI runners.
+            Assert.InRange(before, 1, 5);
+            int target = before == 2 ? 1 : 2;
+            Assert.True(controller.TrySetMemoryPriority(key, target));
             Assert.True(controller.TryGetMemoryPriority(key, out int after));
-            Assert.Equal(2, after);
+            Assert.Equal(target, after);
         }
         finally
         {
