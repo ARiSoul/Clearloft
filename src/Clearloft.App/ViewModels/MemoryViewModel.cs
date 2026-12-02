@@ -20,6 +20,9 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
     private bool _visible;
     private bool _refreshing;
 
+    /// <summary>Raised on the UI thread after each new view was applied (the numbers and the apps list).</summary>
+    public event EventHandler? Updated;
+
     /// <summary>The apps, largest first. Items are updated in place, so the list does not flicker.</summary>
     public ObservableCollection<AppMemoryItemViewModel> Apps { get; } = [];
 
@@ -195,6 +198,7 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
         UnreadableText = HasUnreadable ? Loc.Format("Memory_Unreadable", view.UnreadableProcesses) : string.Empty;
 
         UpdateApps(view);
+        Updated?.Invoke(this, EventArgs.Empty);
     }
 
     private void ApplyComposition(SystemMemory sys)

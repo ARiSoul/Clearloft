@@ -56,6 +56,9 @@ public sealed partial class AppMemoryItemViewModel : ObservableObject
     [ObservableProperty]
     public partial PointCollection TrendPoints { get; private set; }
 
+    /// <summary>The app name: the list item's name for screen readers and UI Automation.</summary>
+    public override string ToString() => Name;
+
     /// <summary>Copies the numbers of a new view into this item.</summary>
     /// <param name="view">The new numbers of the same app.</param>
     /// <param name="nowUtc">The time of the view, for the age of a leak; null uses the clock.</param>

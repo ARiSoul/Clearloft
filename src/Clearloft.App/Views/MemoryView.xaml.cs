@@ -1,0 +1,130 @@
+using System.ComponentModel;
+using Clearloft.App.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace Clearloft.App.Views;
+
+/// <summary>
+/// The Memory view. The list selection is kept by app id here, not bound: an in-place update moves
+/// items, and the list can drop its selection on a move.
+/// </summary>
+public sealed partial class MemoryView : UserControl
+{
+    private MemoryViewModel? _viewModel;
+    private bool _applyingSelection;
+    private bool _userSelecting;
+    private bool _scrollPending;
+
+    public MemoryView()
+    {
+        InitializeComponent();
+    }
+
+    /// <summary>The view model. Set it once, before the view loads.</summary>
+    public MemoryViewModel ViewModel
+    {
+        get => _viewModel ?? throw new InvalidOperationException("The Memory view has no view model.");
+        set
+        {
+            if (_viewModel is not null)
+            {
+                throw new InvalidOperationException("The Memory view model is set once.");
+            }
+
+            _viewModel = value;
+            value.PropertyChanged += ViewModel_PropertyChanged;
+            value.Updated += (_, _) => ApplySelection();
+            UpdateComposition();
+        }
+    }
+
+    private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(MemoryViewModel.SelectedAppId):
+                // A selection from outside the list (a leak notice): show it when the app is in the list.
+                _scrollPending = !_userSelecting;
+                ApplySelection();
+                break;
+            case nameof(MemoryViewModel.InUse):
+            case nameof(MemoryViewModel.Modified):
+            case nameof(MemoryViewModel.Standby):
+            case nameof(MemoryViewModel.Free):
+                UpdateComposition();
+                break;
+        }
+    }
+
+    private void AppsList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // A null selection comes from a move during an update, not from the user: keep the id.
+        if (_applyingSelection || AppsList.SelectedItem is not AppMemoryItemViewModel item)
+        {
+            return;
+        }
+
+        _userSelecting = true;
+        try
+        {
+            ViewModel.SelectedAppId = item.Id;
+        }
+        finally
+        {
+            _userSelecting = false;
+        }
+    }
+
+    /// <summary>Selects the item of the selected app id again, if the list lost it, and scrolls to it once.</summary>
+    private void ApplySelection()
+    {
+        string? id = ViewModel.SelectedAppId;
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return;
+        }
+
+        AppMemoryItemViewModel? item = ViewModel.Apps.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
+        if (item is null)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(AppsList.SelectedItem, item))
+        {
+            _applyingSelection = true;
+            try
+            {
+                AppsList.SelectedItem = item;
+            }
+            finally
+            {
+                _applyingSelection = false;
+            }
+        }
+
+        if (_scrollPending)
+        {
+            _scrollPending = false;
+            AppsList.ScrollIntoView(item);
+        }
+    }
+
+    /// <summary>The bar columns follow the shares; a zero share gives a zero-width column.</summary>
+    private void UpdateComposition()
+    {
+        MemoryViewModel vm = ViewModel;
+        InUseColumn.Width = Star(vm.InUse);
+        ModifiedColumn.Width = Star(vm.Modified);
+        StandbyColumn.Width = Star(vm.Standby);
+        FreeColumn.Width = Star(vm.Free);
+
+        // Without the list counters the bar shows in use and free only.
+        ModifiedLegend.Visibility = Ui.VisibleIf(vm.Modified > 0);
+        StandbyLegend.Visibility = Ui.VisibleIf(vm.Standby > 0);
+    }
+
+    private static GridLength Star(double share) =>
+        share > 0 ? new GridLength(share, GridUnitType.Star) : new GridLength(0);
+}
