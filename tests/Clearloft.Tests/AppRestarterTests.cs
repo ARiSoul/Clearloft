@@ -101,6 +101,67 @@ public sealed class AppRestarterTests
     }
 
     [Fact]
+    public void An_app_that_exited_before_the_close_is_started_without_asking_to_end_it()
+    {
+        AppGroup app = App("g1", Proc(11, AppPath));
+        control.Run(app, windows: 1, exitsAfter: null);
+        control.Exit(app.Processes[0].Key);
+        control.NextPid = 800;
+        AppRestarter restarter = NewRestarter();
+
+        Assert.True(restarter.Restart(app));
+        Assert.Equal(AppActionPhase.Closing, restarter.Status!.Phase);
+
+        TickFor(AppRestarter.PollInterval);
+        Assert.Equal([AppPath], control.DesktopStarts);
+        Assert.Equal(AppActionPhase.Restarted, restarter.Status!.Phase);
+        Assert.Empty(control.Ended);
+    }
+
+    [Fact]
+    public void A_tick_inside_the_start_does_not_start_the_app_twice()
+    {
+        AppGroup app = App("g1", Proc(11, AppPath));
+        control.Run(app, windows: 1, exitsAfter: TimeSpan.Zero);
+        AppRestarter restarter = NewRestarter();
+        control.OnStart = () => restarter.Tick();
+        Assert.True(restarter.Restart(app));
+
+        TickFor(AppRestarter.PollInterval);
+
+        Assert.Single(control.DesktopStarts);
+        Assert.Equal(AppActionPhase.Restarted, restarter.Status!.Phase);
+    }
+
+    [Fact]
+    public void A_failed_start_keeps_the_reason_for_the_log()
+    {
+        AppGroup app = App("g1", Proc(11, AppPath));
+        control.Run(app, windows: 1, exitsAfter: TimeSpan.Zero);
+        control.NextPid = null;
+        control.StartError = "CreateProcess failed: Win32 error 5";
+        AppRestarter restarter = NewRestarter();
+        Assert.True(restarter.Restart(app));
+
+        TickFor(AppRestarter.PollInterval);
+
+        Assert.Equal(AppActionPhase.StartFailed, restarter.Status!.Phase);
+        Assert.Equal("CreateProcess failed: Win32 error 5", restarter.StartError);
+    }
+
+    [Fact]
+    public void CanRestart_follows_the_exclusions()
+    {
+        AppRestarter restarter = NewRestarter();
+
+        Assert.True(restarter.CanRestart(App("g1", Proc(11, AppPath))));
+        Assert.False(restarter.CanRestart(App("g2", Proc(21, @"C:\Windows\explorer.exe"))));
+        Assert.False(restarter.CanRestart(App("g3", Proc(31, @"C:\Apps\Clearloft.exe"))));
+        Assert.False(restarter.CanRestart(App("g4", Proc(41, AppPath, session: 2))));
+        Assert.False(restarter.CanRestart(App("g5", Proc(51, null))));
+    }
+
+    [Fact]
     public void End_and_restart_needs_a_not_closed_status_first()
     {
         AppGroup app = App("g1", Proc(11, AppPath));
@@ -240,6 +301,13 @@ internal sealed class FakeAppControl(TimeProvider time) : IAppControl
 
     public int? NextPid { get; set; } = 100;
 
+    public string? StartError { get; set; }
+
+    /// <summary>Runs inside every start, to test a re-entrant call.</summary>
+    public Action? OnStart { get; set; }
+
+    public string? LastStartError => StartError;
+
     /// <summary>Runs the processes of <paramref name="app"/>; each exits <paramref name="exitsAfter"/> after its windows close (never when null).</summary>
     public void Run(AppGroup app, int windows, TimeSpan? exitsAfter)
     {
@@ -290,12 +358,14 @@ internal sealed class FakeAppControl(TimeProvider time) : IAppControl
     public int? StartDesktop(string path)
     {
         DesktopStarts.Add(path);
+        OnStart?.Invoke();
         return NextPid;
     }
 
     public int? StartPackaged(string appUserModelId)
     {
         PackagedStarts.Add(appUserModelId);
+        OnStart?.Invoke();
         return NextPid;
     }
 }

@@ -480,7 +480,7 @@ internal sealed partial class AgentHost
             NotifyLeaks(snapshot);
             if (_viewMode)
             {
-                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends, _focus.Status, _restarter.Status));
+                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends, _focus.Status, _restarter.Status, _restarter.CanRestart));
             }
 
             // Give back the garbage of the per-sample work: the non-concurrent GC keeps it committed otherwise.

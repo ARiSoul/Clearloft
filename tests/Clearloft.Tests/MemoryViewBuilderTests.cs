@@ -45,6 +45,21 @@ public sealed class MemoryViewBuilderTests
     }
 
     [Fact]
+    public void Each_app_carries_what_the_restart_predicate_says()
+    {
+        var apps = new[] { App("app0", 20), App("app1", 10) };
+
+        var view = MemoryViewBuilder.Build(
+            Snapshot(apps), new MemoryHistory(), false, null, canRestart: app => app.Id == "app1");
+
+        Assert.False(view.Apps[0].CanRestart);
+        Assert.True(view.Apps[1].CanRestart);
+        Assert.All(
+            MemoryViewBuilder.Build(Snapshot(apps), new MemoryHistory(), hasHistory: false).Apps,
+            a => Assert.True(a.CanRestart));
+    }
+
+    [Fact]
     public void Appends_suspects_outside_the_50_largest_apps_largest_growth_first()
     {
         var apps = Enumerable.Range(0, 60).Select(i => App("app" + i, 1000 - i)).ToList();

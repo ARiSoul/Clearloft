@@ -22,20 +22,29 @@ internal static partial class ApplicationActivation
     private static readonly Guid ClassId = new("45BA127D-10A8-46EA-8AB7-56EA9078943C");
     private static readonly Guid InterfaceId = new("2E941141-7F97-4756-BA1D-9DECDE894A3D");
 
+    private static int _lastComResult;
+
     /// <summary>True on a thread that called CoInitializeEx (or found COM ready in another mode).</summary>
     [ThreadStatic]
     private static bool t_comReady;
 
-    /// <summary>Starts the app; the new process id, or null when Windows could not start it.</summary>
+    /// <summary>The step and HRESULT of the last failed <see cref="Activate"/>, or null.</summary>
+    public static string? LastError { get; private set; }
+
+    /// <summary>Starts the app; the new process id, or null when Windows could not start it (see <see cref="LastError"/>).</summary>
     public static int? Activate(string appUserModelId)
     {
+        LastError = null;
         if (!EnsureCom())
         {
+            LastError = $"CoInitializeEx failed: 0x{_lastComResult:X8}";
             return null;
         }
 
-        if (CoCreateInstance(ClassId, 0, CLSCTX_LOCAL_SERVER, InterfaceId, out nint pointer) < 0 || pointer == 0)
+        int created = CoCreateInstance(ClassId, 0, CLSCTX_LOCAL_SERVER, InterfaceId, out nint pointer);
+        if (created < 0 || pointer == 0)
         {
+            LastError = $"CoCreateInstance failed: 0x{created:X8}";
             return null;
         }
 
@@ -44,12 +53,18 @@ internal static partial class ApplicationActivation
         {
             wrapper = new StrategyBasedComWrappers().GetOrCreateObjectForComInstance(pointer, CreateObjectFlags.UniqueInstance);
             var manager = (IApplicationActivationManager)wrapper;
-            return manager.ActivateApplication(appUserModelId, null, AO_NONE, out uint processId) >= 0 && processId != 0
-                ? (int)processId
-                : null;
+            int result = manager.ActivateApplication(appUserModelId, null, AO_NONE, out uint processId);
+            if (result >= 0 && processId != 0)
+            {
+                return (int)processId;
+            }
+
+            LastError = $"ActivateApplication failed: 0x{result:X8}, process id {processId}";
+            return null;
         }
-        catch (COMException)
+        catch (COMException e)
         {
+            LastError = $"ActivateApplication threw: 0x{e.HResult:X8}";
             return null;
         }
         finally
@@ -69,6 +84,7 @@ internal static partial class ApplicationActivation
         }
 
         int result = CoInitializeEx(0, COINIT_APARTMENTTHREADED);
+        _lastComResult = result;
         t_comReady = result is S_OK or S_FALSE or RPC_E_CHANGED_MODE;
         return t_comReady;
     }

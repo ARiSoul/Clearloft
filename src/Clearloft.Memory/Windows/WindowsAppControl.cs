@@ -16,12 +16,11 @@ public sealed unsafe class WindowsAppControl : IAppControl
     /// <inheritdoc />
     public int CloseWindows(ProcessKey key)
     {
-        using (SafeKernelHandle? handle = Open(key, PROCESS_QUERY_LIMITED_INFORMATION))
+        // Keep the handle open to the end: while it is open, Windows cannot give this process id to another process.
+        using SafeKernelHandle? handle = Open(key, PROCESS_QUERY_LIMITED_INFORMATION);
+        if (handle is null)
         {
-            if (handle is null)
-            {
-                return 0;
-            }
+            return 0;
         }
 
         var search = new WindowSearch((uint)key.Id);
@@ -99,10 +98,15 @@ public sealed unsafe class WindowsAppControl : IAppControl
     }
 
     /// <inheritdoc />
+    public string? LastStartError { get; private set; }
+
+    /// <inheritdoc />
     public int? StartDesktop(string path)
     {
+        LastStartError = null;
         if (!Path.IsPathFullyQualified(path) || !File.Exists(path))
         {
+            LastStartError = "The path is not a full path to an existing file: " + path;
             return null;
         }
 
@@ -118,6 +122,7 @@ public sealed unsafe class WindowsAppControl : IAppControl
         {
             if (!CreateProcess(application, command, 0, 0, false, NORMAL_PRIORITY_CLASS, 0, directory, &startup, &process))
             {
+                LastStartError = $"CreateProcess failed: Win32 error {Marshal.GetLastPInvokeError()}, path {path}";
                 return null;
             }
         }
@@ -128,7 +133,12 @@ public sealed unsafe class WindowsAppControl : IAppControl
     }
 
     /// <inheritdoc />
-    public int? StartPackaged(string appUserModelId) => ApplicationActivation.Activate(appUserModelId);
+    public int? StartPackaged(string appUserModelId)
+    {
+        int? pid = ApplicationActivation.Activate(appUserModelId);
+        LastStartError = pid is null ? $"{ApplicationActivation.LastError}, app id {appUserModelId}" : null;
+        return pid;
+    }
 
     /// <summary>Opens the process and checks its create time; null when it cannot be opened, has exited or is another process.</summary>
     private static SafeKernelHandle? Open(ProcessKey key, uint access)

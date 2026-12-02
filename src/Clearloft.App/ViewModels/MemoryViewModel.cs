@@ -394,13 +394,13 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
 
         AppActionStatus? action = _action;
         bool running = action is { Phase: AppActionPhase.Closing or AppActionPhase.Ending };
-        CanRestart = CanUseActions && app is not null && !running && !_actionSending;
+        CanRestart = CanUseActions && app is { CanRestart: true } && !running && !_actionSending;
 
         AppActionStatus? mine = action is not null && app is not null
                                 && string.Equals(action.AppId, app.Id, StringComparison.Ordinal)
             ? action
             : null;
-        ActionText = mine is null ? string.Empty : Loc.Format(ActionKey(mine.Phase), mine.AppName);
+        ActionText = mine is null ? string.Empty : Loc.Format(ActionKey(mine.Phase), string.IsNullOrEmpty(mine.AppName) ? app!.Name : mine.AppName);
         HasActionText = mine is not null;
         CanEndAndRestart = CanUseActions && mine is { Phase: AppActionPhase.NotClosed } && !_actionSending;
     }
@@ -503,7 +503,10 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
         }
     }
 
-    /// <summary>Sends one app request. A refused request shows as Failed in the next poll, which runs at once.</summary>
+    /// <summary>
+    /// Sends one app request. The result is not used: when the agent refuses a request that it got, the next poll shows
+    /// Failed. When the request does not reach the agent, nothing shows for the action (the poll falls back to live-only).
+    /// </summary>
     private async Task SendActionAsync(Func<Task<bool>> send)
     {
         _actionSending = true;

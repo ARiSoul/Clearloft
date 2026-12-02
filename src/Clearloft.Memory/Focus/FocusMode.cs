@@ -17,6 +17,12 @@ public sealed class FocusMode(IProcessController processes, IFocusJournalStore j
     /// <summary>Idleness is checked at most this often.</summary>
     public static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(1);
 
+    /// <summary>
+    /// A check may come this much early. In the 60-second mode the samples can come a few milliseconds early, and a strict
+    /// minute would then skip every second sample.
+    /// </summary>
+    public static readonly TimeSpan CheckTolerance = TimeSpan.FromSeconds(5);
+
     /// <summary>CPU growth, in seconds, that makes a process active again.</summary>
     public const double IdleCpuSeconds = 1.0;
 
@@ -94,7 +100,7 @@ public sealed class FocusMode(IProcessController processes, IFocusJournalStore j
     public void Tick(IReadOnlyList<AppGroup> apps)
     {
         DateTimeOffset now = time.GetUtcNow();
-        if (!IsOn || now - lastCheck < CheckInterval)
+        if (!IsOn || now - lastCheck < CheckInterval - CheckTolerance)
         {
             return;
         }

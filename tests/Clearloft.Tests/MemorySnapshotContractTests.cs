@@ -163,6 +163,18 @@ public sealed class MemorySnapshotContractTests
     }
 
     [Fact]
+    public void An_app_without_canRestart_in_the_json_can_be_restarted_and_the_flag_is_camel_case()
+    {
+        const string json = """{"id":"a","name":"A","path":null,"processCount":1,"privateBytes":1,"workingSetBytes":1,"leak":null,"trend":[]}""";
+
+        var app = JsonSerializer.Deserialize(json, AgentJsonContext.Default.AppMemoryView);
+
+        Assert.NotNull(app);
+        Assert.True(app.CanRestart);
+        Assert.Contains("\"canRestart\":false", JsonSerializer.Serialize(app with { CanRestart = false }, AgentJsonContext.Default.AppMemoryView));
+    }
+
+    [Fact]
     public void Warning_kinds_are_written_as_strings()
     {
         var system = new SystemMemory(1, 1, 1, 1, 1, 1, null, null, null, null, null);

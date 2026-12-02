@@ -243,6 +243,28 @@ public sealed class FocusModeTests
     }
 
     [Fact]
+    public void A_sample_a_few_milliseconds_early_does_not_skip_the_check()
+    {
+        ProcessMemory a = Proc(1, @"C:\Apps.exe");
+        ProcessMemory b = Proc(2, @"C:\Apps.exe");
+        FocusMode focus = NewFocus();
+        focus.Enable(Groups(a, b), a.Id);
+
+        // The 60-second mode: samples come about every 59.98 s, and the checks must not slip to every second sample.
+        for (int sample = 1; sample <= 5; sample++)
+        {
+            time.Advance(TimeSpan.FromSeconds(59.98));
+            focus.Tick(Groups(a, b));
+        }
+
+        Assert.Empty(controller.Trims);
+
+        time.Advance(TimeSpan.FromSeconds(59.98));
+        focus.Tick(Groups(a, b));
+        Assert.Equal([b.Key], controller.Trims);
+    }
+
+    [Fact]
     public void Tick_checks_at_most_once_a_minute()
     {
         ProcessMemory a = Proc(1, @"C:\Apps\a.exe");

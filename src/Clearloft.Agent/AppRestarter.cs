@@ -23,12 +23,22 @@ internal sealed class AppRestarter(IAppControl control, TimeProvider time, Focus
     private string? _packagedAppId;
     private string? _path;
     private DateTimeOffset _since;
+    private bool _starting;
 
     /// <summary>The state of the last restart, or null before the first one.</summary>
     public AppActionStatus? Status { get; private set; }
 
+    /// <summary>Why the last start failed (an HRESULT or a Win32 error, with the target), or null. For the log.</summary>
+    public string? StartError { get; private set; }
+
     /// <summary>True while the restarter waits for the processes to exit.</summary>
     public bool IsBusy => Status?.Phase is AppActionPhase.Closing or AppActionPhase.Ending;
+
+    /// <summary>True when <see cref="Restart"/> can accept the app: same exclusions, and a path to start it from.</summary>
+    public bool CanRestart(AppGroup app) =>
+        app.Processes.Count > 0
+        && !app.Processes.Any(p => FocusExclusions.IsExcluded(p, context))
+        && !string.IsNullOrEmpty(app.ExecutablePath ?? app.Processes[0].ExecutablePath);
 
     /// <summary>
     /// Starts the restart of <paramref name="app"/>. Refused while busy, for an empty group, and when any process of the
@@ -68,15 +78,17 @@ internal sealed class AppRestarter(IAppControl control, TimeProvider time, Focus
             windows += control.CloseWindows(key);
         }
 
-        // Without a window to close, the app cannot be asked to exit: the user decides whether to end it.
-        Status = new AppActionStatus(app.Id, app.DisplayName, windows > 0 ? AppActionPhase.Closing : AppActionPhase.NotClosed, null);
+        // Without a window to close, the app cannot be asked to exit: the user decides whether to end it. When no
+        // process runs any more, there is nothing to end: the next Tick starts the app.
+        bool exited = !_keys.Any(control.IsRunning);
+        Status = new AppActionStatus(app.Id, app.DisplayName, windows > 0 || exited ? AppActionPhase.Closing : AppActionPhase.NotClosed, null);
         return true;
     }
 
     /// <summary>While busy: starts the app once no captured process runs, or gives up after <see cref="CloseWait"/>.</summary>
     public void Tick()
     {
-        if (!IsBusy || Status is not { } status)
+        if (!IsBusy || _starting || Status is not { } status)
         {
             return;
         }
@@ -128,10 +140,32 @@ internal sealed class AppRestarter(IAppControl control, TimeProvider time, Focus
 
     private void Start(AppActionStatus status)
     {
-        int? started = _packagedAppId is { } id ? control.StartPackaged(id) : control.StartDesktop(_path!);
-        Status = started is { } pid
-            ? status with { Phase = AppActionPhase.Restarted, StartedProcessId = pid }
-            : status with { Phase = AppActionPhase.StartFailed };
+        // Starting a packaged app can pump messages, so a timer tick can re-enter Tick. The flag stops a second start.
+        if (_starting)
+        {
+            return;
+        }
+
+        _starting = true;
         _keys = [];
+        int? started;
+        try
+        {
+            started = _packagedAppId is { } id ? control.StartPackaged(id) : control.StartDesktop(_path!);
+        }
+        finally
+        {
+            _starting = false;
+        }
+
+        if (started is { } pid)
+        {
+            Status = status with { Phase = AppActionPhase.Restarted, StartedProcessId = pid };
+        }
+        else
+        {
+            Status = status with { Phase = AppActionPhase.StartFailed };
+            StartError = control.LastStartError;
+        }
     }
 }

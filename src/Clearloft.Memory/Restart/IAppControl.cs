@@ -26,4 +26,7 @@ public interface IAppControl
     /// <summary>Starts a packaged app through its app user model id.</summary>
     /// <returns>The new process id, or null when it could not start.</returns>
     int? StartPackaged(string appUserModelId);
+
+    /// <summary>The reason the last start failed (an HRESULT or a Win32 error, with the target), or null. For the log.</summary>
+    string? LastStartError { get; }
 }

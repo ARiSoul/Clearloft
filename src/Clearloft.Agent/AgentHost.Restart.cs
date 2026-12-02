@@ -15,6 +15,7 @@ internal sealed partial class AgentHost
 
     private bool _actionTimerOn;
     private bool _actionFailureLogged;
+    private AppActionStatus? _startFailureLogged;
 
     /// <summary>
     /// Restarts an app group of the last snapshot. The id must name a group the agent found itself: the restarter
@@ -36,7 +37,8 @@ internal sealed partial class AgentHost
 
             if (app is null)
             {
-                _restarter.Fail(appId, appId);
+                // An empty name: the window shows the name of the selected app, never the raw id.
+                _restarter.Fail(appId, string.Empty);
             }
             else if (!_restarter.Restart(app))
             {
@@ -74,6 +76,12 @@ internal sealed partial class AgentHost
 
         // The last status stays in the view until the next restart request.
         AppActionStatus? status = _restarter.Status;
+        if (status is { Phase: AppActionPhase.StartFailed } && !ReferenceEquals(status, _startFailureLogged))
+        {
+            _startFailureLogged = status;
+            AgentCrashLog.WriteNote($"An app did not start again: {_restarter.StartError ?? "no error code"}");
+        }
+
         if (_viewMode && status is not null && _state.Memory is { } view && !ReferenceEquals(view.Action, status))
         {
             _state.PublishMemory(view with { Action = status });
