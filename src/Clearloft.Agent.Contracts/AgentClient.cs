@@ -13,7 +13,11 @@ public sealed class AgentClient(string pipeName)
     /// Sends the command and returns the answer. Returns null when no agent answers in time
     /// or the pipe breaks. Throws only when <paramref name="ct"/> is cancelled.
     /// </summary>
-    public async Task<AgentResponse?> SendAsync(string command, CancellationToken ct = default)
+    public Task<AgentResponse?> SendAsync(string command, CancellationToken ct = default) =>
+        SendAsync(new AgentRequest(command), ct);
+
+    /// <summary>Sends the request. The answer and the failures are as for the command overload.</summary>
+    public async Task<AgentResponse?> SendAsync(AgentRequest request, CancellationToken ct = default)
     {
         try
         {
@@ -24,7 +28,7 @@ public sealed class AgentClient(string pipeName)
             using var reply = CancellationTokenSource.CreateLinkedTokenSource(ct);
             reply.CancelAfter(ReplyTimeout);
 
-            await AgentFraming.WriteAsync(pipe, new AgentRequest(command), AgentProtocol.RequestInfo, reply.Token)
+            await AgentFraming.WriteAsync(pipe, request, AgentProtocol.RequestInfo, reply.Token)
                 .ConfigureAwait(false);
             return await AgentFraming.ReadAsync(pipe, AgentProtocol.ResponseInfo, reply.Token).ConfigureAwait(false);
         }

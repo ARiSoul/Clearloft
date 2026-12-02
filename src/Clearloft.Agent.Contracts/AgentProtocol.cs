@@ -36,10 +36,19 @@ public static class AgentCommands
     public const string UpdateStatus = "updateStatus";
     public const string Exit = "exit";
     public const string MemorySnapshot = "memorySnapshot";
+    public const string SetFocus = "setFocus";
+    public const string RestartApp = "restartApp";
+    public const string EndAndRestartApp = "endAndRestartApp";
 }
 
 /// <summary>A request from the window to the agent.</summary>
-public sealed record AgentRequest(string Command, int ProtocolVersion = AgentProtocol.Version);
+/// <param name="AppId">The app group id from the last snapshot, for the app commands.</param>
+/// <param name="Enable">True or false for <see cref="AgentCommands.SetFocus"/>.</param>
+public sealed record AgentRequest(
+    string Command,
+    int ProtocolVersion = AgentProtocol.Version,
+    string? AppId = null,
+    bool? Enable = null);
 
 /// <summary>The answer of the agent to a request.</summary>
 public sealed record AgentResponse(
@@ -49,9 +58,16 @@ public sealed record AgentResponse(
     string? AvailableVersion = null,
     DateTime? LastUpdateCheckUtc = null,
     string? Error = null,
-    MemoryView? Memory = null);
+    MemoryView? Memory = null,
+    FocusStatus? Focus = null);
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true, Converters = [typeof(CamelCaseEnumConverter<MemoryWarningKind>)])]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true,
+    Converters = [typeof(CamelCaseEnumConverter<MemoryWarningKind>), typeof(CamelCaseEnumConverter<FocusPhase>), typeof(CamelCaseEnumConverter<AppActionPhase>)])]
+[JsonSerializable(typeof(FocusStatus))]
+[JsonSerializable(typeof(FocusEffect))]
+[JsonSerializable(typeof(AppActionStatus))]
+[JsonSerializable(typeof(FocusPhase))]
+[JsonSerializable(typeof(AppActionPhase))]
 [JsonSerializable(typeof(AgentRequest))]
 [JsonSerializable(typeof(AgentResponse))]
 [JsonSerializable(typeof(MemoryView))]

@@ -17,6 +17,19 @@ public sealed class AgentProtocolTests
     }
 
     [Fact]
+    public async Task A_request_with_an_app_id_round_trips()
+    {
+        var stream = new MemoryStream();
+        var request = new AgentRequest(AgentCommands.RestartApp, AppId: "c:\\x\\é.exe");
+        await AgentFraming.WriteAsync(stream, request, AgentProtocol.RequestInfo, CancellationToken.None);
+        stream.Position = 0;
+        var read = await AgentFraming.ReadAsync(stream, AgentProtocol.RequestInfo, CancellationToken.None);
+        Assert.Equal(request, read);
+        Assert.Equal("restartApp", read!.Command);
+        Assert.Equal("c:\\x\\é.exe", read.AppId);
+    }
+
+    [Fact]
     public async Task A_response_round_trips_with_nulls()
     {
         var stream = new MemoryStream();

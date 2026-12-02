@@ -10,7 +10,9 @@ public sealed record MemoryView(
     IReadOnlyList<AppMemoryView> Apps,
     int UnreadableProcesses,
     IReadOnlyList<MemoryWarning> Warnings,
-    bool HasHistory);
+    bool HasHistory,
+    FocusStatus? Focus = null,
+    AppActionStatus? Action = null);
 
 /// <summary>The memory use of one app (a group of processes).</summary>
 /// <param name="Trend">The private bytes over 24 hours, oldest first; -1 marks a bucket without a sample.</param>
