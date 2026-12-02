@@ -6,6 +6,7 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Apps that start with Windows.** The Memory view lists the apps that start when you sign in, with the memory they use now and their publisher, and turns them off or on again with the same setting as Task Manager.
 - **Focus mode.** Lowers the memory priority of background apps and trims the idle ones, follows the app you switch to, and undoes everything when turned off, at exit and after a crash. The Memory view shows the available memory, the committed memory and the pages read from disk before and a minute after.
 - **Restart a leaking app.** The Memory view asks the app to close and starts it again; if it does not close, it offers to end it, with a warning.
 - **Memory view.** A Disk | Memory switch. The Memory view shows memory in use, committed memory, kernel pools and the apps that use the most memory, with a 24-hour trend; it flags apps whose memory keeps growing and warns about a growing kernel pool or committed memory near its limit. The helper in the notification area notifies about a leak once a day per app.

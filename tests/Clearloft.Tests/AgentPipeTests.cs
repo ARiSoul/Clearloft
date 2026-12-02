@@ -29,6 +29,21 @@ public sealed class AgentPipeTests
     }
 
     [Fact]
+    public async Task The_agents_pipe_is_owned_by_this_user()
+    {
+        // The client checks the owner against the token's user, so an elevated window (whose token owner is
+        // BUILTIN\Administrators) still reaches the agent of the same user.
+        var name = NewPipeName();
+        await using var server = new AgentServer(name, "9.9.9", new FakeHandler(_ => Answer));
+        server.Start();
+
+        await using var pipe = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous);
+        await pipe.ConnectAsync(2000, TestContext.Current.CancellationToken);
+
+        Assert.True(AgentClient.IsOwnedByCurrentUser(pipe));
+    }
+
+    [Fact]
     public async Task The_client_reports_an_older_protocol_version()
     {
         var pipe = NewPipeName();

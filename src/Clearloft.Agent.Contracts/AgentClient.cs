@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Security.Principal;
 using System.Text.Json;
 
 namespace Clearloft.Agent.Contracts;
@@ -21,9 +22,15 @@ public sealed class AgentClient(string pipeName)
     {
         try
         {
-            await using var pipe = new NamedPipeClientStream(
-                ".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            // Not PipeOptions.CurrentUserOnly: it compares the pipe's owner with the token's owner, which is
+            // BUILTIN\Administrators in an elevated window, so an elevated window could never reach the agent.
+            // The check below compares the owner with the token's user instead.
+            await using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
             await pipe.ConnectAsync((int)ConnectTimeout.TotalMilliseconds, ct).ConfigureAwait(false);
+            if (!IsOwnedByCurrentUser(pipe))
+            {
+                return null;
+            }
 
             using var reply = CancellationTokenSource.CreateLinkedTokenSource(ct);
             reply.CancelAfter(ReplyTimeout);
@@ -42,5 +49,17 @@ public sealed class AgentClient(string pipeName)
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// True when the pipe was created by this user (the agent creates it with only this user's access).
+    /// The owner is the creator's token owner: the user for a normal agent, BUILTIN\Administrators for an
+    /// elevated creator. Both of this token's identities are accepted; another user's pipe is refused.
+    /// </summary>
+    internal static bool IsOwnedByCurrentUser(PipeStream pipe)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var owner = pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
+        return owner is not null && (owner.Equals(identity.User) || owner.Equals(identity.Owner));
     }
 }

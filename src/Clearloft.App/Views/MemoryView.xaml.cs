@@ -1,5 +1,7 @@
 using System.ComponentModel;
+using System.Windows.Input;
 using Clearloft.App.ViewModels;
+using Clearloft.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -38,6 +40,9 @@ public sealed partial class MemoryView : UserControl
             UpdateComposition();
         }
     }
+
+    /// <summary>The window's Restart as administrator command, for the button on the admin hint. Set it before the view loads.</summary>
+    public ICommand? RestartAsAdministratorCommand { get; set; }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -95,6 +100,38 @@ public sealed partial class MemoryView : UserControl
         else
         {
             FocusSwitch.IsOn = ViewModel.FocusOn;
+        }
+    }
+
+    /// <summary>The bar can raise this during <c>InitializeComponent</c>, before the view model is set.</summary>
+    private void TabsBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_viewModel is { } viewModel)
+        {
+            viewModel.ShowsStartupTab = ReferenceEquals(sender.SelectedItem, StartupTabItem);
+        }
+    }
+
+    /// <summary>
+    /// The switch also raises Toggled when the binding sets it from a poll or after a failed change: then IsOn equals
+    /// the item's value and nothing is sent. Only a change by the user differs from it.
+    /// </summary>
+    private async void StartupSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleSwitch { DataContext: StartupAppItemViewModel item } toggle || toggle.IsOn == item.IsOn)
+        {
+            return;
+        }
+
+        bool on = toggle.IsOn;
+        try
+        {
+            await ViewModel.ChangeStartupAsync(item, on);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex);
+            item.EndChange(sent: false);
         }
     }
 

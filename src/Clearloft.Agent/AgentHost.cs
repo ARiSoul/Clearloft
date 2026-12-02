@@ -427,6 +427,7 @@ internal sealed partial class AgentHost
 
         Volatile.Write(ref _viewMode, true);
         _reader.IncludeListCounters = true;
+        CreateStartup();
         SetTimer(_hwnd, SampleTimerId, ToTimerMs(ViewSampleInterval), 0);
         if (sampleNow)
         {
@@ -435,7 +436,8 @@ internal sealed partial class AgentHost
     }
 
     /// <summary>
-    /// Switches back to the normal interval, closes the PDH query and stops building views. The last view stays published.
+    /// Switches back to the normal interval, closes the PDH query and stops building views. The last view stays published,
+    /// without its startup list.
     /// Runs from <see cref="Sample"/>, which then samples in whatever mode this leaves.
     /// </summary>
     private void LeaveViewMode()
@@ -450,6 +452,7 @@ internal sealed partial class AgentHost
 
         _reader.IncludeListCounters = false;
         SetTimer(_hwnd, SampleTimerId, ToTimerMs(SampleInterval()), 0);
+        DropStartup();
 
         // The 2-second mode allocated a view every sample: give that memory back at once, as after an update check.
         Compact();
@@ -480,7 +483,8 @@ internal sealed partial class AgentHost
             NotifyLeaks(snapshot);
             if (_viewMode)
             {
-                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends, _focus.Status, _restarter.Status, _restarter.CanRestart));
+                MemoryView view = MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends, _focus.Status, _restarter.Status, _restarter.CanRestart);
+                _state.PublishMemory(view with { Startup = StartupViews(snapshot.Apps) });
             }
 
             // Give back the garbage of the per-sample work: the non-concurrent GC keeps it committed otherwise.

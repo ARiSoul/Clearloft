@@ -28,6 +28,16 @@ internal static partial class NativeMethods
     internal const uint PDH_CSTATUS_VALID_DATA = 0;
     internal const uint PDH_CSTATUS_NEW_DATA = 1;
 
+    internal const uint COINIT_MULTITHREADED = 0x0;
+    internal const uint CLSCTX_INPROC_SERVER = 0x1;
+    internal const int S_OK = 0;
+    internal const int S_FALSE = 1;
+    internal const int RPC_E_CHANGED_MODE = unchecked((int)0x8001_0106);
+
+    /// <summary>True on a thread where <see cref="EnsureCom"/> found COM ready.</summary>
+    [ThreadStatic]
+    private static bool t_comReady;
+
     /// <summary>A kernel handle that is closed with <c>CloseHandle</c>.</summary>
     internal sealed class SafeKernelHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
@@ -307,4 +317,21 @@ internal static partial class NativeMethods
 
     [LibraryImport("ole32.dll")]
     internal static partial int CoCreateInstance(in Guid classId, nint outer, uint context, in Guid interfaceId, out nint instance);
+
+    /// <summary>
+    /// Joins the multithreaded apartment on this thread once. A thread that is already in an STA (the UI thread)
+    /// works too. <paramref name="result"/> is the HRESULT of <c>CoInitializeEx</c>, or <c>S_OK</c> when already ready.
+    /// </summary>
+    internal static bool EnsureCom(out int result)
+    {
+        result = S_OK;
+        if (t_comReady)
+        {
+            return true;
+        }
+
+        result = CoInitializeEx(0, COINIT_MULTITHREADED);
+        t_comReady = result is S_OK or S_FALSE or RPC_E_CHANGED_MODE;
+        return t_comReady;
+    }
 }
