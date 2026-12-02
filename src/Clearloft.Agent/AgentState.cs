@@ -114,6 +114,18 @@ internal sealed class AgentState(
                 workQueued?.Invoke();
                 return Answer(true);
 
+            case AgentCommands.RestartApp:
+            case AgentCommands.EndAndRestartApp:
+                if (string.IsNullOrWhiteSpace(request.AppId))
+                {
+                    return Answer(false, error: $"The {request.Command} command needs the id of an app group from the last snapshot.");
+                }
+
+                // The window thread looks the id up in its own snapshot; the view carries the outcome.
+                Work.Enqueue(request);
+                workQueued?.Invoke();
+                return Answer(true);
+
             case AgentCommands.Exit:
                 requestExit();
                 return Answer(true);

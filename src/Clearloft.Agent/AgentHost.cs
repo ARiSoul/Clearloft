@@ -38,6 +38,8 @@ internal sealed partial class AgentHost
     private const nuint UpdateTimerId = 2;
     private const nuint CloseTimerId = 3;
     private const nuint CompactTimerId = 4;
+
+    // ActionTimerId = 5 is in AgentHost.Restart.cs.
     private const nuint FocusTimerId = 6;
     private const uint WS_EX_TOOLWINDOW = 0x0000_0080;
     private const uint UserTimerMaximum = 0x7FFF_FFFF;
@@ -83,8 +85,9 @@ internal sealed partial class AgentHost
     private readonly FocusJournalFile _focusJournal;
     private readonly HardFaultFocusMeter _focusMeter = new();
     private readonly FocusSession _focus;
+    private readonly AppRestarter _restarter;
 
-    /// <summary>The full app list of the last sample, kept only while focus mode is not off.</summary>
+    /// <summary>The full app list of the last sample, kept only while focus mode is not off or the Memory view is open.</summary>
     private IReadOnlyList<AppGroup> _lastApps = [];
 
     /// <summary>The foreground hook, from start until <see cref="Shutdown"/>; 0 when it could not be set.</summary>
@@ -145,6 +148,7 @@ internal sealed partial class AgentHost
             new FocusMode(_processes, _focusJournal, TimeProvider.System, FocusContext(_settings)),
             _focusMeter,
             TimeProvider.System);
+        _restarter = new AppRestarter(new WindowsAppControl(), TimeProvider.System, RestartContext(_settings));
 
         // Start state: the 60-second mode, without the PDH query and its memory.
         _reader.IncludeListCounters = false;
@@ -382,6 +386,10 @@ internal sealed partial class AgentHost
         {
             FocusTick();
         }
+        else if (id == ActionTimerId)
+        {
+            RunAction(_restarter.Tick);
+        }
         else if (id == UpdateTimerId && _schedule.IsDue())
         {
             StartUpdateCheck();
@@ -458,8 +466,9 @@ internal sealed partial class AgentHost
         {
             MemorySnapshot snapshot = _monitor.Sample();
 
-            // Focus mode needs the full list (it forgets processes missing from it); off, the list is not kept.
-            _lastApps = _focus.Phase == FocusPhase.Off ? [] : snapshot.Apps;
+            // Focus mode needs the full list (it forgets processes missing from it), and a restart from the Memory
+            // view looks its app id up in it; otherwise the list is not kept.
+            _lastApps = _focus.Phase == FocusPhase.Off && !_viewMode ? [] : snapshot.Apps;
             if (_seedPending)
             {
                 _seedPending = false;
@@ -471,7 +480,7 @@ internal sealed partial class AgentHost
             NotifyLeaks(snapshot);
             if (_viewMode)
             {
-                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends, _focus.Status));
+                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends, _focus.Status, _restarter.Status));
             }
 
             // Give back the garbage of the per-sample work: the non-concurrent GC keeps it committed otherwise.
@@ -688,6 +697,7 @@ internal sealed partial class AgentHost
         KillTimer(_hwnd, CloseTimerId);
         KillTimer(_hwnd, CompactTimerId);
         KillTimer(_hwnd, FocusTimerId);
+        KillTimer(_hwnd, ActionTimerId);
         if (_powerNotification != 0)
         {
             UnregisterSuspendResumeNotification(_powerNotification);

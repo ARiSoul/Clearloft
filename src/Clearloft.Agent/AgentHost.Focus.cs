@@ -18,9 +18,22 @@ internal sealed partial class AgentHost
     {
         while (_state.Work.TryDequeue(out AgentRequest? request))
         {
-            if (!_shutDown && request.Command == AgentCommands.SetFocus && request.Enable is bool enable)
+            if (_shutDown)
+            {
+                continue;
+            }
+
+            if (request.Command == AgentCommands.SetFocus && request.Enable is bool enable)
             {
                 SetFocus(enable);
+            }
+            else if (request.Command == AgentCommands.RestartApp && request.AppId is { } restartId)
+            {
+                RestartApp(restartId);
+            }
+            else if (request.Command == AgentCommands.EndAndRestartApp && request.AppId is { } endId)
+            {
+                EndAndRestartApp(endId);
             }
         }
     }
@@ -117,7 +130,8 @@ internal sealed partial class AgentHost
             }
         }
 
-        if (_focus.Phase == FocusPhase.Off)
+        // The Memory view keeps the list too: a restart looks its app id up there.
+        if (_focus.Phase == FocusPhase.Off && !_viewMode)
         {
             _lastApps = [];
         }

@@ -16,6 +16,12 @@ internal static partial class NativeMethods
     internal const uint PROCESS_SET_INFORMATION = 0x0200;
     internal const int ProcessMemoryPriority = 0;
     internal const uint GW_OWNER = 4;
+    internal const uint PROCESS_TERMINATE = 0x0001;
+    internal const int ERROR_INVALID_PARAMETER = 87;
+    internal const int ERROR_SUCCESS = 0;
+    internal const int APPMODEL_ERROR_NO_APPLICATION = 15703;
+    internal const uint WM_CLOSE = 0x0010;
+    internal const uint NORMAL_PRIORITY_CLASS = 0x0000_0020;
 
     internal const uint PDH_FMT_DOUBLE = 0x0000_0200;
     internal const uint PDH_FMT_LARGE = 0x0000_0400;
@@ -237,4 +243,68 @@ internal static partial class NativeMethods
 
     [LibraryImport("pdh.dll")]
     internal static partial uint PdhCloseQuery(nint query);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal unsafe struct STARTUPINFOW
+    {
+        public uint cb;
+        public char* lpReserved;
+        public char* lpDesktop;
+        public char* lpTitle;
+        public uint dwX;
+        public uint dwY;
+        public uint dwXSize;
+        public uint dwYSize;
+        public uint dwXCountChars;
+        public uint dwYCountChars;
+        public uint dwFillAttribute;
+        public uint dwFlags;
+        public ushort wShowWindow;
+        public ushort cbReserved2;
+        public nint lpReserved2;
+        public nint hStdInput;
+        public nint hStdOutput;
+        public nint hStdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct PROCESS_INFORMATION
+    {
+        public nint hProcess;
+        public nint hThread;
+        public uint dwProcessId;
+        public uint dwThreadId;
+    }
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateProcessW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool CreateProcess(
+        char* applicationName,
+        char* commandLine,
+        nint processAttributes,
+        nint threadAttributes,
+        [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
+        uint creationFlags,
+        nint environment,
+        char* currentDirectory,
+        STARTUPINFOW* startupInfo,
+        PROCESS_INFORMATION* processInformation);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool TerminateProcess(SafeKernelHandle process, uint exitCode);
+
+    /// <summary>Returns a Win32 error code: 0 for a packaged process, APPMODEL_ERROR_NO_APPLICATION for a desktop app.</summary>
+    [LibraryImport("kernel32.dll")]
+    internal static unsafe partial int GetApplicationUserModelId(SafeKernelHandle process, ref uint length, char* applicationUserModelId);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoInitializeEx(nint reserved, uint coInit);
+
+    [LibraryImport("ole32.dll")]
+    internal static partial int CoCreateInstance(in Guid classId, nint outer, uint context, in Guid interfaceId, out nint instance);
 }

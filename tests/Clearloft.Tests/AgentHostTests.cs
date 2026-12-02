@@ -191,6 +191,30 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void A_restart_request_without_an_app_id_is_refused()
+    {
+        int queued = 0;
+        var state = new AgentState(AgentVersion, () => { }, new ViewLease(new FakeTimeProvider()), () => { }, () => queued++);
+
+        AgentResponse restart = state.Handle(new AgentRequest(AgentCommands.RestartApp));
+        AgentResponse end = state.Handle(new AgentRequest(AgentCommands.EndAndRestartApp, AppId: " "));
+
+        Assert.False(restart.Ok);
+        Assert.NotNull(restart.Error);
+        Assert.False(end.Ok);
+        Assert.Equal(0, queued);
+        Assert.True(state.Work.IsEmpty);
+
+        // With an id, both are queued for the window thread like setFocus.
+        var request = new AgentRequest(AgentCommands.RestartApp, AppId: "g1");
+        Assert.True(state.Handle(request).Ok);
+        Assert.True(state.Handle(new AgentRequest(AgentCommands.EndAndRestartApp, AppId: "g1")).Ok);
+        Assert.Equal(2, queued);
+        Assert.True(state.Work.TryDequeue(out AgentRequest? work));
+        Assert.Same(request, work);
+    }
+
+    [Fact]
     public void The_tray_menu_shows_focus_mode()
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;
