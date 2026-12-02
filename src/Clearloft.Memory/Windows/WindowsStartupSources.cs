@@ -25,6 +25,7 @@ public sealed class WindowsStartupSources(
     private const string ApprovedStartupFolder = "StartupFolder";
     private const string DesktopIni = "desktop.ini";
     private const string ShortcutExtension = ".lnk";
+    private const string ProgramExtension = ".exe";
 
     private readonly RegistryKey _userRoot = userRoot ?? Registry.CurrentUser;
     private readonly RegistryKey _machineRoot = machineRoot ?? Registry.LocalMachine;
@@ -89,10 +90,7 @@ public sealed class WindowsStartupSources(
                 continue;
             }
 
-            var target = Path.GetExtension(fileName).Equals(ShortcutExtension, StringComparison.OrdinalIgnoreCase)
-                ? ShellLink.Target(path)
-                : null;
-            files.Add((fileName, target));
+            files.Add((fileName, Target(path)));
         }
 
         return files;
@@ -129,6 +127,19 @@ public sealed class WindowsStartupSources(
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// The program a Startup-folder file starts: a shortcut's target, or an .exe file itself. A target that does not
+    /// exist (a dangling shortcut) is null, so the entry is listed without a path.
+    /// </summary>
+    private static string? Target(string path)
+    {
+        var extension = Path.GetExtension(path);
+        var target = extension.Equals(ShortcutExtension, StringComparison.OrdinalIgnoreCase) ? ShellLink.Target(path)
+            : extension.Equals(ProgramExtension, StringComparison.OrdinalIgnoreCase) ? path
+            : null;
+        return target is not null && File.Exists(target) ? target : null;
     }
 
     private RegistryKey Root(StartupScope scope) => scope == StartupScope.User ? _userRoot : _machineRoot;

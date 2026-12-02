@@ -92,6 +92,43 @@ public sealed class WindowsStartupSourcesTests : IDisposable
     }
 
     [Fact]
+    public void A_shortcut_whose_target_is_gone_has_no_target()
+    {
+        var target = _userFolder.File(@"bin\gone.exe", 16);
+        Assert.True(ShellLink.TryCreate(Path.Combine(_userFolder.Root, "Gone.lnk"), target));
+        File.Delete(target);
+
+        var files = _sources.StartupFolder(StartupScope.User);
+
+        Assert.Equal([("Gone.lnk", (string?)null)], files);
+    }
+
+    [Fact]
+    public void A_program_in_the_folder_is_its_own_target()
+    {
+        var program = _commonFolder.File("tool.exe", 16);
+
+        var files = _sources.StartupFolder(StartupScope.Machine);
+
+        var (fileName, targetPath) = Assert.Single(files);
+        Assert.Equal("tool.exe", fileName);
+        Assert.Equal(program, targetPath, ignoreCase: true);
+    }
+
+    [Theory]
+    [InlineData(@"\PowerToys\Autorun for me", @"C:\Apps\PowerToys.exe", true)]
+    [InlineData(@"\OneDrive Startup Task", @"C:\Apps\OneDrive.exe", true)]
+    [InlineData(@"\Microsoft\Windows\TextServicesFramework\MsCtfMonitor", @"C:\Windows\ctfmon.exe", false)]
+    [InlineData(@"\microsoft\Office\Office Actions Server", @"C:\Apps\ActionsServer.exe", false)]
+    [InlineData(@"\MicrosoftEdgeUpdateTaskMachineUA", @"C:\Apps\MicrosoftEdgeUpdate.exe", true)]
+    [InlineData(@"\Vendor\Handler only", null, false)]
+    [InlineData(@"\Vendor\Blank", "  ", false)]
+    public void Only_logon_tasks_outside_Microsoft_with_a_program_are_listed(string path, string? executable, bool listed)
+    {
+        Assert.Equal(listed, LogonTasks.IsListed(path, executable));
+    }
+
+    [Fact]
     public void A_file_that_is_not_a_shortcut_has_no_target()
     {
         _commonFolder.File("a.txt", 4);
