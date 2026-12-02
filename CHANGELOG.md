@@ -7,8 +7,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 ### Added
 
 - **Memory view.** A Disk | Memory switch. The Memory view shows memory in use, committed memory, kernel pools and the apps that use the most memory, with a 24-hour trend; it flags apps whose memory keeps growing and warns about a growing kernel pool or committed memory near its limit. The helper in the notification area notifies about a leak once a day per app.
-- Memory diagnosis library (`Clearloft.Memory`): system and per-app memory, a 24-hour history and leak detection. Not visible in the app yet.
-- Clearloft keeps a small helper in the notification area (`Clearloft.Agent.exe`, about 15–20 MB). It checks for updates every 6 hours and shows a notice. Start with Windows can be turned on from its menu.
+- Memory diagnosis library (`Clearloft.Memory`): system and per-app memory, a 24-hour history and leak detection.
+- Clearloft keeps a small helper in the notification area (`Clearloft.Agent.exe`, about 18–20 MB). It checks for updates every 6 hours and shows a notice. Start with Windows can be turned on from its menu.
 
 ### Changed
 

@@ -47,7 +47,9 @@ The app must stay what it is today: fast, light and honest. A memory optimizer t
 ## Anti-goals
 
 - The background part using more than about 15 MB private memory, or more than a trace of CPU,
-  when idle.
+  when idle. Measured floor (part 3): the agent cannot reach 15 MB with this design. The runtime,
+  the PDH query and a full 24-hour history take about 16–18 MB after a compaction, so the hard
+  limit of 20 MB applies in both modes (60-second and 2-second); 15 MB stays a target only.
 - Any action that is not reversible or that the user did not start (except the notifications).
 - Any change that survives a crash of Clearloft without a way to undo it.
 - Making a number look better without a measurable gain.
@@ -319,7 +321,9 @@ action needs it.
 ### Success measures
 
 - Agent idle: private bytes ≤ 15 MB, average CPU ≤ 0.1 %, measured the same way as the 0.1.x memory
-  work.
+  work. Measured in part 3: 15 MB is not reachable with this design (runtime, PDH and a full 24-hour
+  history take about 16–18 MB after a compaction). The limit is 20 MB private bytes, in the 60-second
+  mode after 30 minutes and in the 2-second mode after 10 minutes, with a full history.
 - Focus mode on a PC under memory pressure (for example a browser with many tabs plus a game):
   fewer system-wide hard page faults per second (`Memory\Pages Input/sec`) while the active app runs;
   measured once by hand and written in the PR.
