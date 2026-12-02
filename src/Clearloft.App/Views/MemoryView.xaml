@@ -360,7 +360,7 @@
                     </Grid.ColumnDefinitions>
                     <controls:SearchBox
                         x:Name="StartupSearchBox"
-                        Width="280"
+                        Width="400"
                         PlaceholderText="{x:Bind loc:Loc.Get('Search_Startup')}"
                         QueryChanged="StartupSearchBox_QueryChanged" />
                     <ToggleButton
