@@ -380,4 +380,67 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Memory_LiveOnly" xml:space="preserve">
     <value>El historial y la detección de fugas necesitan el asistente de Clearloft en el área de notificación. Solo se muestran los valores actuales.</value>
   </data>
+  <data name="Memory_Focus" xml:space="preserve">
+    <value>Modo concentración</value>
+  </data>
+  <data name="Memory_FocusHint" xml:space="preserve">
+    <value>Baja la prioridad de memoria de las aplicaciones en segundo plano y recorta las inactivas. Desactívalo para deshacerlo.</value>
+  </data>
+  <data name="Memory_FocusNeedsAgent" xml:space="preserve">
+    <value>El modo concentración y Reiniciar necesitan el asistente de Clearloft en el área de notificación.</value>
+  </data>
+  <data name="Memory_FocusMeasuring" xml:space="preserve">
+    <value>Midiendo durante 10 segundos antes del cambio…</value>
+  </data>
+  <data name="Memory_FocusOn" xml:space="preserve">
+    <value>{0} procesos cambiados, {1} sin cambiar.</value>
+  </data>
+  <data name="Memory_FocusNotChanged" xml:space="preserve">
+    <value>Sin cambiar (administrador o protegidos): {0}</value>
+  </data>
+  <data name="Memory_FocusBefore" xml:space="preserve">
+    <value>Antes: {0} disponible, {1} comprometida, {2} páginas leídas del disco por segundo</value>
+  </data>
+  <data name="Memory_FocusAfter" xml:space="preserve">
+    <value>Después de 1 minuto: {0} disponible, {1} comprometida, {2} páginas leídas del disco por segundo</value>
+  </data>
+  <data name="Memory_FocusAfterPending" xml:space="preserve">
+    <value>Después: midiendo durante 1 minuto…</value>
+  </data>
+  <data name="Memory_Restart" xml:space="preserve">
+    <value>Reiniciar</value>
+  </data>
+  <data name="Memory_RestartTitle" xml:space="preserve">
+    <value>¿Reiniciar {0}?</value>
+  </data>
+  <data name="Memory_RestartText" xml:space="preserve">
+    <value>Clearloft pide a {0} que se cierre y luego lo vuelve a abrir. La aplicación puede pedirte que guardes tu trabajo. Las opciones de la línea de comandos no se mantienen.</value>
+  </data>
+  <data name="Memory_RestartClosing" xml:space="preserve">
+    <value>Esperando a que {0} se cierre…</value>
+  </data>
+  <data name="Memory_RestartDone" xml:space="preserve">
+    <value>{0} se ha vuelto a abrir.</value>
+  </data>
+  <data name="Memory_RestartNotClosed" xml:space="preserve">
+    <value>{0} no se ha cerrado. Puede que esté esperándote o que no tenga ventana.</value>
+  </data>
+  <data name="Memory_EndAndRestart" xml:space="preserve">
+    <value>Finalizar y reiniciar</value>
+  </data>
+  <data name="Memory_EndTitle" xml:space="preserve">
+    <value>¿Finalizar {0}?</value>
+  </data>
+  <data name="Memory_EndText" xml:space="preserve">
+    <value>Al finalizar una aplicación se pierde el trabajo que no haya guardado. Después, Clearloft la vuelve a abrir.</value>
+  </data>
+  <data name="Memory_EndAck" xml:space="preserve">
+    <value>He guardado mi trabajo o acepto perderlo.</value>
+  </data>
+  <data name="Memory_RestartFailed" xml:space="preserve">
+    <value>Clearloft no ha podido reiniciar {0}. Puede que se ejecute como administrador.</value>
+  </data>
+  <data name="Memory_RestartStartFailed" xml:space="preserve">
+    <value>{0} se ha cerrado, pero Clearloft no ha podido volver a abrirlo.</value>
+  </data>
 </root>

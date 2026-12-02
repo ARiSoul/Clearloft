@@ -380,4 +380,67 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Memory_LiveOnly" xml:space="preserve">
     <value>History and leak detection need the Clearloft helper in the notification area. Showing live numbers only.</value>
   </data>
+  <data name="Memory_Focus" xml:space="preserve">
+    <value>Focus mode</value>
+  </data>
+  <data name="Memory_FocusHint" xml:space="preserve">
+    <value>Lowers the memory priority of background apps and trims the idle ones. Turn it off to undo it.</value>
+  </data>
+  <data name="Memory_FocusNeedsAgent" xml:space="preserve">
+    <value>Focus mode and Restart need the Clearloft helper in the notification area.</value>
+  </data>
+  <data name="Memory_FocusMeasuring" xml:space="preserve">
+    <value>Measuring for 10 seconds before the change…</value>
+  </data>
+  <data name="Memory_FocusOn" xml:space="preserve">
+    <value>{0} processes changed, {1} not changed.</value>
+  </data>
+  <data name="Memory_FocusNotChanged" xml:space="preserve">
+    <value>Not changed (administrator or protected): {0}</value>
+  </data>
+  <data name="Memory_FocusBefore" xml:space="preserve">
+    <value>Before: {0} available, {1} committed, {2} pages read from disk per second</value>
+  </data>
+  <data name="Memory_FocusAfter" xml:space="preserve">
+    <value>After 1 minute: {0} available, {1} committed, {2} pages read from disk per second</value>
+  </data>
+  <data name="Memory_FocusAfterPending" xml:space="preserve">
+    <value>After: measuring for 1 minute…</value>
+  </data>
+  <data name="Memory_Restart" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Memory_RestartTitle" xml:space="preserve">
+    <value>Restart {0}?</value>
+  </data>
+  <data name="Memory_RestartText" xml:space="preserve">
+    <value>Clearloft asks {0} to close, then starts it again. The app may ask you to save your work. Command-line options are not kept.</value>
+  </data>
+  <data name="Memory_RestartClosing" xml:space="preserve">
+    <value>Waiting for {0} to close…</value>
+  </data>
+  <data name="Memory_RestartDone" xml:space="preserve">
+    <value>{0} started again.</value>
+  </data>
+  <data name="Memory_RestartNotClosed" xml:space="preserve">
+    <value>{0} did not close. It may be waiting for you, or it has no window.</value>
+  </data>
+  <data name="Memory_EndAndRestart" xml:space="preserve">
+    <value>End and restart</value>
+  </data>
+  <data name="Memory_EndTitle" xml:space="preserve">
+    <value>End {0}?</value>
+  </data>
+  <data name="Memory_EndText" xml:space="preserve">
+    <value>Ending an app loses the work it has not saved. Clearloft then starts it again.</value>
+  </data>
+  <data name="Memory_EndAck" xml:space="preserve">
+    <value>I saved my work, or I accept losing it.</value>
+  </data>
+  <data name="Memory_RestartFailed" xml:space="preserve">
+    <value>Clearloft could not restart {0}. It may run as administrator.</value>
+  </data>
+  <data name="Memory_RestartStartFailed" xml:space="preserve">
+    <value>{0} closed, but Clearloft could not start it again.</value>
+  </data>
 </root>

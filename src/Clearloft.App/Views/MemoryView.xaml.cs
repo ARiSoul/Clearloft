@@ -76,6 +76,28 @@ public sealed partial class MemoryView : UserControl
         }
     }
 
+    /// <summary>
+    /// The switch also raises Toggled when the binding sets it from a poll: then IsOn equals the view model's value
+    /// and nothing is sent. Only a change by the user differs from it.
+    /// </summary>
+    private void FocusSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        bool on = FocusSwitch.IsOn;
+        if (on == ViewModel.FocusOn)
+        {
+            return;
+        }
+
+        if (ViewModel.ToggleFocusCommand.CanExecute(on))
+        {
+            ViewModel.ToggleFocusCommand.Execute(on);
+        }
+        else
+        {
+            FocusSwitch.IsOn = ViewModel.FocusOn;
+        }
+    }
+
     /// <summary>Selects the item of the selected app id again, if the list lost it, and scrolls to it once.</summary>
     private void ApplySelection()
     {

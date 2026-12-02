@@ -1,24 +1,50 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using Clearloft.Agent.Contracts;
 using Clearloft.App.Services;
 using Clearloft.Core;
 using Clearloft.Localization;
 using Clearloft.Memory;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Dispatching;
 
 namespace Clearloft.App.ViewModels;
 
-/// <summary>The Memory view: polls the memory source every 2 seconds while it is visible.</summary>
-public sealed partial class MemoryViewModel(IMemoryViewSource source) : ObservableObject
+/// <summary>
+/// The Memory view: polls the memory source every 2 seconds while it is visible. Focus mode and Restart go to the
+/// agent through <see cref="IMemoryActions"/>; the state shown always comes from the polled view.
+/// </summary>
+public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryActions actions, IDialogService dialogs)
+    : ObservableObject
 {
     /// <summary>The time between two polls.</summary>
     public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
+
+    /// <summary>How long the switch keeps the requested value while the polled view still shows the old one.</summary>
+    private static readonly TimeSpan FocusRequestHold = TimeSpan.FromSeconds(5);
 
     private DispatcherQueueTimer? _timer;
     private CancellationTokenSource? _cts;
     private bool _visible;
     private bool _refreshing;
+    private bool _refreshAgain;
+
+    /// <summary>The focus state of the last polled view (on for every phase but Off).</summary>
+    private bool _polledFocusOn;
+
+    /// <summary>The value the user asked for, until the polled view shows it or the hold time ends.</summary>
+    private bool? _focusRequest;
+    private long _focusRequestUntil;
+
+    /// <summary>True while a focus request is on its way to the agent.</summary>
+    private bool _focusSending;
+
+    /// <summary>True while a restart or end request is on its way to the agent.</summary>
+    private bool _actionSending;
+
+    /// <summary>The restart or end status of the last polled view.</summary>
+    private AppActionStatus? _action;
 
     /// <summary>True when this visible session already wrote a failed refresh to the crash log.</summary>
     private bool _failureLogged;
@@ -85,6 +111,67 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
     [ObservableProperty]
     public partial double Free { get; private set; }
 
+    /// <summary>True when the last result came from the agent: focus mode and Restart need it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FocusDescriptionText))]
+    public partial bool CanUseActions { get; private set; }
+
+    /// <summary>The state of the focus switch. Only <see cref="ToggleFocusCommand"/> sends a change to the agent.</summary>
+    [ObservableProperty]
+    public partial bool FocusOn { get; private set; }
+
+    /// <summary>True when the agent answers and no focus request is on its way.</summary>
+    [ObservableProperty]
+    public partial bool CanToggleFocus { get; private set; }
+
+    /// <summary>The text under the switch: what focus mode does, or that it needs the agent.</summary>
+    public string FocusDescriptionText => Loc.Get(CanUseActions ? "Memory_FocusHint" : "Memory_FocusNeedsAgent");
+
+    /// <summary>True while the agent reports a focus phase other than Off.</summary>
+    [ObservableProperty]
+    public partial bool HasFocusCard { get; private set; }
+
+    [ObservableProperty]
+    public partial string FocusStatusText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string NotChangedText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool HasNotChanged { get; private set; }
+
+    [ObservableProperty]
+    public partial string FocusBeforeText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string FocusAfterText { get; private set; } = string.Empty;
+
+    /// <summary>True when the agent has measured the memory before the change.</summary>
+    [ObservableProperty]
+    public partial bool HasFocusEffect { get; private set; }
+
+    /// <summary>True when the selected app is in the list: the view shows its actions.</summary>
+    [ObservableProperty]
+    public partial bool HasSelectedApp { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RestartCommand))]
+    public partial bool CanRestart { get; private set; }
+
+    /// <summary>The progress of the last restart or end, when it is for the selected app.</summary>
+    [ObservableProperty]
+    public partial string ActionText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool HasActionText { get; private set; }
+
+    /// <summary>True when the selected app did not close after Restart: End and restart is offered.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(EndAndRestartCommand))]
+    public partial bool CanEndAndRestart { get; private set; }
+
+    partial void OnSelectedAppIdChanged(string? value) => UpdateAppActions();
+
     /// <summary>Selects an app, for example from a leak notice.</summary>
     public void Select(string appId) => SelectedAppId = appId;
 
@@ -142,44 +229,76 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
     /// <summary>Gets one view and applies it. The source itself asks a warming-up agent once more.</summary>
     private async Task RefreshAsync()
     {
-        // One refresh at a time: skip this tick when the last one is still running.
-        if (_refreshing || _cts is null)
+        // One refresh at a time. A tick skips while the last one runs; a refresh asked after a command runs once
+        // more after it, so the view shows the agent's answer at once.
+        if (_refreshing)
         {
+            _refreshAgain = true;
             return;
         }
 
         _refreshing = true;
-        CancellationToken ct = _cts.Token;
         try
         {
-            // No ConfigureAwait(false): the update below must run on the UI thread.
-            MemoryViewResult result = await source.GetAsync(ct);
-            if (!ct.IsCancellationRequested)
+            do
             {
-                Apply(result);
+                _refreshAgain = false;
+                if (_cts is null)
+                {
+                    return;
+                }
+
+                CancellationToken ct = _cts.Token;
+                try
+                {
+                    // No ConfigureAwait(false): the update below must run on the UI thread.
+                    MemoryViewResult result = await source.GetAsync(ct);
+                    if (!ct.IsCancellationRequested)
+                    {
+                        Apply(result);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // The view was hidden.
+                }
+                catch (InvalidOperationException)
+                {
+                    // The local reader failed: keep the last numbers and try again at the next tick.
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // The view was hidden.
-        }
-        catch (InvalidOperationException)
-        {
-            // The local reader failed: keep the last numbers and try again at the next tick.
+            while (_refreshAgain);
         }
         finally
         {
             _refreshing = false;
+            _refreshAgain = false;
         }
     }
 
     private void Apply(MemoryViewResult result)
     {
         ShowsLiveOnly = !result.FromAgent;
+        CanUseActions = result.FromAgent;
+        CanToggleFocus = result.FromAgent && !_focusSending;
+        if (!result.FromAgent)
+        {
+            // The local numbers have no focus mode and no restarts.
+            ApplyFocus(null);
+            _action = null;
+        }
+
         if (result.View is not { } view)
         {
             // The agent is warming up: keep what is shown (nothing at first) until it has a view.
+            UpdateAppActions();
             return;
+        }
+
+        if (result.FromAgent)
+        {
+            ApplyFocus(view.Focus);
+            _action = view.Action;
         }
 
         SystemMemory sys = view.System;
@@ -206,7 +325,200 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source) : Observab
         UnreadableText = HasUnreadable ? Loc.Format("Memory_Unreadable", view.UnreadableProcesses) : string.Empty;
 
         UpdateApps(view);
+        UpdateAppActions();
         Updated?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Shows the polled focus status: the switch, and the card while the phase is not Off.</summary>
+    private void ApplyFocus(FocusStatus? status)
+    {
+        FocusPhase phase = status?.Phase ?? FocusPhase.Off;
+        _polledFocusOn = phase != FocusPhase.Off;
+
+        // Keep the user's value while the agent has not yet carried the request out.
+        if (_focusRequest is bool requested
+            && !_focusSending
+            && (requested == _polledFocusOn || Environment.TickCount64 > _focusRequestUntil))
+        {
+            _focusRequest = null;
+        }
+
+        FocusOn = _focusRequest ?? _polledFocusOn;
+
+        if (status is null || phase == FocusPhase.Off)
+        {
+            HasFocusCard = false;
+            FocusStatusText = string.Empty;
+            HasNotChanged = false;
+            NotChangedText = string.Empty;
+            HasFocusEffect = false;
+            FocusBeforeText = string.Empty;
+            FocusAfterText = string.Empty;
+            return;
+        }
+
+        HasFocusCard = true;
+        FocusStatusText = phase == FocusPhase.MeasuringBefore
+            ? Loc.Get("Memory_FocusMeasuring")
+            : Loc.Format("Memory_FocusOn", status.Changed, status.NotChanged);
+
+        HasNotChanged = status.NotChangedApps.Count > 0;
+        NotChangedText = HasNotChanged ? Loc.Format("Memory_FocusNotChanged", string.Join(", ", status.NotChangedApps)) : string.Empty;
+
+        FocusEffect? effect = status.Effect;
+        HasFocusEffect = effect is not null;
+        if (effect is null)
+        {
+            FocusBeforeText = string.Empty;
+            FocusAfterText = string.Empty;
+            return;
+        }
+
+        FocusBeforeText = Loc.Format("Memory_FocusBefore", ByteSize.Format(effect.BeforeAvailableBytes),
+            ByteSize.Format(effect.BeforeCommitBytes), FormatFaults(effect.BeforeHardFaultsPerSecond));
+        FocusAfterText = effect.AfterAvailableBytes is long available && effect.AfterCommitBytes is long commit
+            ? Loc.Format("Memory_FocusAfter", ByteSize.Format(available), ByteSize.Format(commit),
+                FormatFaults(effect.AfterHardFaultsPerSecond))
+            : Loc.Get("Memory_FocusAfterPending");
+    }
+
+    /// <summary>Pages read from disk per second, with one decimal; a dash when the counter could not be read.</summary>
+    private static string FormatFaults(double? perSecond) =>
+        perSecond is double value ? value.ToString("0.0", CultureInfo.CurrentCulture) : "—";
+
+    /// <summary>The Restart and End and restart state of the selected app, from the last polled action.</summary>
+    private void UpdateAppActions()
+    {
+        AppMemoryItemViewModel? app = SelectedApp();
+        HasSelectedApp = app is not null;
+
+        AppActionStatus? action = _action;
+        bool running = action is { Phase: AppActionPhase.Closing or AppActionPhase.Ending };
+        CanRestart = CanUseActions && app is not null && !running && !_actionSending;
+
+        AppActionStatus? mine = action is not null && app is not null
+                                && string.Equals(action.AppId, app.Id, StringComparison.Ordinal)
+            ? action
+            : null;
+        ActionText = mine is null ? string.Empty : Loc.Format(ActionKey(mine.Phase), mine.AppName);
+        HasActionText = mine is not null;
+        CanEndAndRestart = CanUseActions && mine is { Phase: AppActionPhase.NotClosed } && !_actionSending;
+    }
+
+    private static string ActionKey(AppActionPhase phase) => phase switch
+    {
+        AppActionPhase.Closing or AppActionPhase.Ending => "Memory_RestartClosing",
+        AppActionPhase.Restarted => "Memory_RestartDone",
+        AppActionPhase.NotClosed => "Memory_RestartNotClosed",
+        AppActionPhase.StartFailed => "Memory_RestartStartFailed",
+        _ => "Memory_RestartFailed",
+    };
+
+    private AppMemoryItemViewModel? SelectedApp()
+    {
+        string? id = SelectedAppId;
+        return string.IsNullOrWhiteSpace(id)
+            ? null
+            : Apps.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Sends the user's change of the focus switch. The view calls it from the switch's Toggled event only when the
+    /// new value differs from <see cref="FocusOn"/>, so a change from a poll never sends a request.
+    /// </summary>
+    [RelayCommand]
+    private async Task ToggleFocusAsync(bool on)
+    {
+        if (!CanUseActions || _focusSending)
+        {
+            // No agent, or a request is still on its way: put the switch back. FocusOn has not changed, so raise
+            // the change by hand for the switch to read it again.
+            FocusOn = _focusRequest ?? _polledFocusOn;
+            OnPropertyChanged(nameof(FocusOn));
+            return;
+        }
+
+        _focusSending = true;
+        CanToggleFocus = false;
+        _focusRequest = on;
+        FocusOn = on;
+        try
+        {
+            FocusStatus? answer = await actions.SetFocusAsync(on, CancellationToken.None);
+            if (answer is null)
+            {
+                // No agent answered: show the polled state again.
+                _focusRequest = null;
+                FocusOn = _polledFocusOn;
+            }
+            else
+            {
+                // The agent queued the change; the polls show it. Keep the new value for a short time meanwhile.
+                _focusRequestUntil = Environment.TickCount64 + (long)FocusRequestHold.TotalMilliseconds;
+            }
+        }
+        finally
+        {
+            _focusSending = false;
+            CanToggleFocus = CanUseActions;
+        }
+
+        await TickAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRestart))]
+    private async Task RestartAsync()
+    {
+        if (SelectedApp() is not { } app)
+        {
+            return;
+        }
+
+        bool confirmed = await dialogs.ConfirmAsync(
+            Loc.Format("Memory_RestartTitle", app.Name),
+            Loc.Format("Memory_RestartText", app.Name),
+            Loc.Get("Memory_Restart"));
+        if (confirmed)
+        {
+            await SendActionAsync(() => actions.RestartAsync(app.Id, CancellationToken.None));
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEndAndRestart))]
+    private async Task EndAndRestartAsync()
+    {
+        if (SelectedApp() is not { } app)
+        {
+            return;
+        }
+
+        bool confirmed = await dialogs.ConfirmAsync(
+            Loc.Format("Memory_EndTitle", app.Name),
+            Loc.Get("Memory_EndText"),
+            Loc.Get("Memory_EndAndRestart"),
+            Loc.Get("Memory_EndAck"));
+        if (confirmed)
+        {
+            await SendActionAsync(() => actions.EndAndRestartAsync(app.Id, CancellationToken.None));
+        }
+    }
+
+    /// <summary>Sends one app request. A refused request shows as Failed in the next poll, which runs at once.</summary>
+    private async Task SendActionAsync(Func<Task<bool>> send)
+    {
+        _actionSending = true;
+        UpdateAppActions();
+        try
+        {
+            await send();
+        }
+        finally
+        {
+            _actionSending = false;
+            UpdateAppActions();
+        }
+
+        await TickAsync();
     }
 
     private void ApplyComposition(SystemMemory sys)

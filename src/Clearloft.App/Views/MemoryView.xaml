@@ -18,7 +18,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Header: physical memory, its composition, commit and kernel pools -->
@@ -29,7 +31,29 @@
             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1">
-            <TextBlock Text="{x:Bind ViewModel.InUseText, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+            <!-- The focus switch sends a request only from the user's Toggled event, never from a poll. -->
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind ViewModel.InUseText, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" />
+                <StackPanel Grid.Column="1" MaxWidth="280" Spacing="2">
+                    <ToggleSwitch
+                        x:Name="FocusSwitch"
+                        Header="{x:Bind loc:Loc.Get('Memory_Focus')}"
+                        IsOn="{x:Bind ViewModel.FocusOn, Mode=OneWay}"
+                        IsEnabled="{x:Bind ViewModel.CanToggleFocus, Mode=OneWay}"
+                        AutomationProperties.HelpText="{x:Bind ViewModel.FocusDescriptionText, Mode=OneWay}"
+                        Toggled="FocusSwitch_Toggled" />
+                    <TextBlock
+                        x:Name="FocusDescription"
+                        Text="{x:Bind ViewModel.FocusDescriptionText, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
 
             <Grid x:Name="CompositionBar" Height="12" CornerRadius="4" Background="{ThemeResource ControlStrongFillColorDisabledBrush}">
                 <Grid.ColumnDefinitions>
@@ -75,8 +99,43 @@
             </StackPanel>
         </StackPanel>
 
+        <!-- Focus mode: what the agent changed and the memory before and after -->
+        <StackPanel
+            x:Name="FocusCard"
+            Grid.Row="1"
+            Padding="16,12"
+            Spacing="4"
+            CornerRadius="8"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            Visibility="{x:Bind ViewModel.HasFocusCard, Mode=OneWay}">
+            <TextBlock x:Name="FocusStatus" Text="{x:Bind ViewModel.FocusStatusText, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+            <TextBlock
+                x:Name="FocusNotChanged"
+                Text="{x:Bind ViewModel.NotChangedText, Mode=OneWay}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.HasNotChanged, Mode=OneWay}" />
+            <TextBlock
+                x:Name="FocusBefore"
+                Text="{x:Bind ViewModel.FocusBeforeText, Mode=OneWay}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.HasFocusEffect, Mode=OneWay}" />
+            <TextBlock
+                x:Name="FocusAfter"
+                Text="{x:Bind ViewModel.FocusAfterText, Mode=OneWay}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.HasFocusEffect, Mode=OneWay}" />
+        </StackPanel>
+
         <!-- Warnings and notes -->
-        <StackPanel Grid.Row="1" Spacing="8">
+        <StackPanel Grid.Row="2" Spacing="8">
             <InfoBar
                 x:Name="DriverLeakBar"
                 IsOpen="{x:Bind ViewModel.HasDriverLeak, Mode=OneWay}"
@@ -104,7 +163,7 @@
         </StackPanel>
 
         <!-- Column headers -->
-        <Grid Grid.Row="2" Padding="12,0,16,0" ColumnSpacing="12">
+        <Grid Grid.Row="3" Padding="12,0,16,0" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="90" />
@@ -120,7 +179,7 @@
         <!-- Apps, largest first. The selection is kept by id in the code-behind, not bound. -->
         <ListView
             x:Name="AppsList"
-            Grid.Row="3"
+            Grid.Row="4"
             ItemsSource="{x:Bind ViewModel.Apps}"
             SelectionMode="Single"
             SelectionChanged="AppsList_SelectionChanged">
@@ -171,5 +230,36 @@
                 </DataTemplate>
             </ListView.ItemTemplate>
         </ListView>
+
+        <!-- The selected app: Restart, its progress, and End and restart when it did not close -->
+        <Grid
+            Grid.Row="5"
+            ColumnSpacing="12"
+            Visibility="{x:Bind ViewModel.HasSelectedApp, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                x:Name="RestartButton"
+                Content="{x:Bind loc:Loc.Get('Memory_Restart')}"
+                Command="{x:Bind ViewModel.RestartCommand}" />
+            <TextBlock
+                x:Name="ActionText"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Text="{x:Bind ViewModel.ActionText, Mode=OneWay}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.HasActionText, Mode=OneWay}" />
+            <Button
+                x:Name="EndAndRestartButton"
+                Grid.Column="2"
+                Content="{x:Bind loc:Loc.Get('Memory_EndAndRestart')}"
+                Command="{x:Bind ViewModel.EndAndRestartCommand}"
+                Visibility="{x:Bind ViewModel.CanEndAndRestart, Mode=OneWay}" />
+        </Grid>
     </Grid>
 </UserControl>
