@@ -19,6 +19,13 @@ public sealed class FolderResultViewModel(FolderMatch match, string query)
     /// <summary>The query, for the highlight of the name.</summary>
     public string MatchQuery => query;
 
+    /// <summary>Share of the parent folder's space on disk, as in the tree.</summary>
+    public double PercentOfParent { get; } = match.Node.Parent is { TotalAllocatedBytes: > 0 } parent
+        ? 100.0 * match.Node.TotalAllocatedBytes / parent.TotalAllocatedBytes
+        : 0;
+
+    public string PercentText => string.Format(CultureInfo.CurrentCulture, "{0:0.0} %", PercentOfParent);
+
     public string AllocatedText { get; } = ByteSize.Format(match.Node.TotalAllocatedBytes);
 
     public string SizeText { get; } = ByteSize.Format(match.Node.TotalBytes);

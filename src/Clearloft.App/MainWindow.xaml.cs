@@ -14,7 +14,15 @@ namespace Clearloft.App;
 
 public sealed partial class MainWindow : Window
 {
+    /// <summary>The smallest window, in device-independent pixels, where every list column fits.</summary>
+    private const double MinimumWidth = 960;
+
+    private const double MinimumHeight = 600;
+
     private bool _loaded;
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial uint GetDpiForWindow(nint hwnd);
     /// <summary>The first column of the Folders header after the Name, bar and percentage columns.</summary>
     private const int FirstFixedFolderColumn = 3;
 
@@ -35,6 +43,15 @@ public sealed partial class MainWindow : Window
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
         AppWindow.Resize(new SizeInt32(1280, 820));
+
+        // Narrower than this, the number columns of the folder and file lists are cut at the right edge
+        // (the drives pane, a 160 px name and the number columns no longer fit).
+        if (AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter overlapped)
+        {
+            double scale = GetDpiForWindow(windowContext.Handle) / 96.0;
+            overlapped.PreferredMinimumWidth = (int)Math.Round(MinimumWidth * scale);
+            overlapped.PreferredMinimumHeight = (int)Math.Round(MinimumHeight * scale);
+        }
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "Clearloft.ico"));
 
         TreemapLegend.Background = TreemapControl.CreateLegendBrush();

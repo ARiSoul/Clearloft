@@ -539,8 +539,19 @@
                                                     ToolTipService.ToolTip="{x:Bind ParentPath}" />
                                             </StackPanel>
                                         </Grid>
-                                        <Border Grid.Column="1" Width="140" Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
-                                        <Border Grid.Column="2" Width="64" Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                                        <ProgressBar
+                                            Grid.Column="1"
+                                            Width="140"
+                                            Value="{x:Bind PercentOfParent}"
+                                            Maximum="100"
+                                            VerticalAlignment="Center"
+                                            Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Width="64"
+                                            Text="{x:Bind PercentText}"
+                                            Style="{StaticResource NumberCellTextStyle}"
+                                            Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
                                         <TextBlock Grid.Column="3" Text="{x:Bind AllocatedText}" Style="{StaticResource NumberCellTextStyle}" FontWeight="SemiBold" />
                                         <TextBlock Grid.Column="4" Text="{x:Bind SizeText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock Grid.Column="5" Text="{x:Bind FilesText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
