@@ -36,14 +36,11 @@ public sealed partial class MainWindow : Window
         LegendSmallest.Text = SizeScale.SmallestShare.ToString("P2", System.Globalization.CultureInfo.CurrentCulture);
         LegendLargest.Text = 1.0.ToString("P0", System.Globalization.CultureInfo.CurrentCulture);
 
-        // The Memory view polls only while it is shown in a window that is not minimised.
-        AppWindow.Changed += (_, e) =>
-        {
-            if (e.DidPresenterChange || e.DidSizeChange || e.DidVisibilityChange)
-            {
-                UpdateMemoryVisibility();
-            }
-        };
+        // The Memory view polls only while it is shown in a window that is not minimised. A minimise does
+        // not swap the presenter, so check its state on every change, and on VisibilityChanged (raised on
+        // minimise and restore). SetVisible ignores repeats.
+        AppWindow.Changed += (_, _) => UpdateMemoryVisibility();
+        VisibilityChanged += (_, _) => UpdateMemoryVisibility();
         Closed += (_, _) =>
         {
             _closed = true;

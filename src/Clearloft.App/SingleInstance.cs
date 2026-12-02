@@ -72,7 +72,9 @@ internal static partial class SingleInstance
                     if (e.Kind == ExtendedActivationKind.Launch
                         && e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch)
                     {
-                        arguments = LaunchArguments.Split(launch.Arguments ?? string.Empty);
+                        // The redirected arguments start with the program path: drop it, like the first launch.
+                        arguments = LaunchArguments.WithoutProgram(
+                            LaunchArguments.Split(launch.Arguments ?? string.Empty), Environment.ProcessPath);
                     }
                 }
                 catch (Exception ex)

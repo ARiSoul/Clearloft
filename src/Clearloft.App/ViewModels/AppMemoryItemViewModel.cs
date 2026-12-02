@@ -84,8 +84,9 @@ public sealed partial class AppMemoryItemViewModel : ObservableObject
             HasLeak = false;
         }
 
-        // The agent reuses a trend array until the history records again: build the points only for a new one.
-        if (!ReferenceEquals(view.Trend, _trend))
+        // Each poll brings new arrays (from the pipe or the local reader), but the values change only when the
+        // history records: build the points only when the values differ.
+        if (_trend is null || !view.Trend.AsSpan().SequenceEqual(_trend))
         {
             _trend = view.Trend;
             TrendPoints = BuildPoints(view.Trend);

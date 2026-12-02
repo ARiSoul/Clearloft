@@ -36,4 +36,17 @@ public sealed class LaunchArgumentsTests
         Assert.Null(LaunchArguments.MemoryAppId(["--scan", "C:\\"]));
         Assert.Null(LaunchArguments.MemoryAppId(["--memory"]));
     }
+
+    [Fact]
+    public void Drops_the_program_path_when_it_comes_first()
+    {
+        const string program = @"C:\Apps\Clearloft\Clearloft.exe";
+        IReadOnlyList<string> redirected = LaunchArguments.Split(@"""c:\apps\clearloft\CLEARLOFT.exe"" --memory ""c:\a b.exe""");
+
+        Assert.Equal(["--memory", @"c:\a b.exe"], LaunchArguments.WithoutProgram(redirected, program));
+        Assert.Equal(["--memory", "x"], LaunchArguments.WithoutProgram(["--memory", "x"], program));
+        Assert.Equal(["--memory", program], LaunchArguments.WithoutProgram(["--memory", program], program));
+        Assert.Empty(LaunchArguments.WithoutProgram([], program));
+        Assert.Equal([program], LaunchArguments.WithoutProgram([program], null));
+    }
 }

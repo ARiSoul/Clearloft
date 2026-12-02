@@ -55,6 +55,16 @@ public static class LaunchArguments
         return null;
     }
 
+    /// <summary>
+    /// The arguments without a first token that is the program path. A redirected activation carries the
+    /// program path first; the first launch does not (its caller skips it), so both get the same shape.
+    /// </summary>
+    public static IReadOnlyList<string> WithoutProgram(IReadOnlyList<string> arguments, string? programPath) =>
+        arguments.Count > 0 && programPath is not null
+            && string.Equals(arguments[0], programPath, StringComparison.OrdinalIgnoreCase)
+            ? arguments.Skip(1).ToList()
+            : arguments;
+
     /// <summary>Splits an arguments string (without the program name) like CommandLineToArgvW.</summary>
     public static IReadOnlyList<string> Split(string commandLine)
     {
