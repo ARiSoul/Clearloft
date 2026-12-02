@@ -49,6 +49,12 @@ public sealed partial class MainViewModel : ObservableObject
         SelectedLanguageIndex = _startupLanguageIndex;
     }
 
+    /// <summary>Raised on the UI thread when a start asks to open the Memory view on an app id.</summary>
+    public event Action<string>? MemoryRequested;
+
+    /// <summary>Asks the window to show the Memory view on this app id.</summary>
+    public void RequestMemory(string appId) => MemoryRequested?.Invoke(appId);
+
     public CleanupViewModel Cleanup { get; }
 
     /// <summary>The running file operation (cleanup or item action) and its result.</summary>
