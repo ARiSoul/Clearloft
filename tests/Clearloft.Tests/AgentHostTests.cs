@@ -247,6 +247,13 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void A_startup_id_in_a_crash_note_has_no_control_characters_and_at_most_100_characters()
+    {
+        Assert.Equal("run:user:ab", AgentHost.NoteId("run:user:a\r\nb\u0000"));
+        Assert.Equal(100, AgentHost.NoteId(new string('x', 500)).Length);
+    }
+
+    [Fact]
     public void Refresh_startup_is_queued()
     {
         int queued = 0;

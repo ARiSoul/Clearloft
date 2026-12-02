@@ -100,10 +100,10 @@ public sealed class StartupListTests
     {
         _sources.MachineRun.Add(("X", @"C:\x.exe"));
         var list = List();
+        Assert.Equal(StartupScope.Machine, list.Views([])![0].Scope);
 
         Assert.False(list.TrySetEnabled("run:machine:x", false));
         Assert.Empty(_sources.Approved);
-        Assert.Equal(StartupScope.Machine, list.Views([])![0].Scope);
     }
 
     [Fact]
@@ -117,6 +117,38 @@ public sealed class StartupListTests
         var views = List().Views([Group(@"c:\s.exe", 10), Group(@"c:\b.exe", 500)]);
 
         Assert.Equal(["Big", "Small", "alpha", "Zed"], views!.Select(v => v.Name));
+    }
+
+    [Fact]
+    public void An_entry_that_vanished_before_the_click_is_refused_and_dropped()
+    {
+        _sources.UserRun.Add(("A", @"C:\A\a.exe"));
+        _sources.UserRun.Add(("B", @"C:\B\b.exe"));
+        var list = List();
+        Assert.Equal(2, list.Views([])!.Count);
+
+        _sources.UserRun.RemoveAll(item => item.Name == "A");
+
+        Assert.False(list.TrySetEnabled("run:user:a", false));
+        Assert.Empty(_sources.Approved);
+        Assert.Equal(["run:user:b"], list.Views([])!.Select(v => v.Id));
+    }
+
+    [Fact]
+    public void An_id_that_was_never_listed_is_refused()
+    {
+        _sources.UserRun.Add(("A", @"C:\A\a.exe"));
+        var list = List();
+
+        // No list yet (the view is closed): every id is refused, even one that Windows has.
+        Assert.False(list.TrySetEnabled("run:user:a", false));
+        Assert.Equal(0, list.ReadCount);
+
+        list.Views([]);
+        _sources.UserRun.Add(("New", @"C:\N\n.exe"));
+
+        Assert.False(list.TrySetEnabled("run:user:new", false));
+        Assert.Empty(_sources.Approved);
     }
 
     private sealed class FakeSources : IStartupSources

@@ -14,6 +14,9 @@ internal sealed partial class AgentHost
     private readonly StartupList _startupList =
         new(new StartupCatalog(new WindowsStartupSources(), TimeProvider.System), TimeProvider.System);
 
+    /// <summary>The most characters of a pipe-supplied id that a crash note keeps.</summary>
+    private const int MaxNoteIdLength = 100;
+
     private bool _startupFailureLogged;
 
     /// <summary>
@@ -41,7 +44,7 @@ internal sealed partial class AgentHost
 
         if (!changed)
         {
-            AgentCrashLog.WriteNote($"A startup app was not changed: {id}, enable {enable}: {error ?? "refused or not found"}.");
+            AgentCrashLog.WriteNote($"A startup app was not changed: {NoteId(id)}, enable {enable}: {error ?? "refused, not listed or not found"}.");
         }
 
         PublishStartup();
@@ -95,5 +98,12 @@ internal sealed partial class AgentHost
         {
             _state.PublishMemory(view with { Startup = null });
         }
+    }
+
+    /// <summary>A pipe-supplied id as a crash note shows it: without control characters, at most <see cref="MaxNoteIdLength"/> characters.</summary>
+    internal static string NoteId(string id)
+    {
+        var clean = new string(id.Where(c => !char.IsControl(c)).ToArray());
+        return clean.Length <= MaxNoteIdLength ? clean : clean[..MaxNoteIdLength];
     }
 }

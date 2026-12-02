@@ -70,11 +70,17 @@ public sealed class StartupList(StartupCatalog catalog, TimeProvider time)
     public void Invalidate() => _entries = null;
 
     /// <summary>
-    /// Turns a user entry on or off; machine entries are refused. False when it changes nothing. A write error escapes.
-    /// The next <see cref="Views"/> reads the catalog again in every case.
+    /// Turns a user entry on or off. Only an id of the last list counts: an id that was never listed, or any id while
+    /// the list holds no entries, is refused without a catalog call. Machine entries are refused. False when it changes
+    /// nothing. A write error escapes. The next <see cref="Views"/> reads the catalog again in every case.
     /// </summary>
     public bool TrySetEnabled(string id, bool enabled)
     {
+        if (!IsListed(id))
+        {
+            return false;
+        }
+
         try
         {
             return catalog.TrySetEnabled(id, enabled, canChangeMachine: false);
@@ -83,5 +89,23 @@ public sealed class StartupList(StartupCatalog catalog, TimeProvider time)
         {
             Invalidate();
         }
+    }
+
+    private bool IsListed(string id)
+    {
+        if (_entries is null)
+        {
+            return false;
+        }
+
+        foreach (var entry in _entries)
+        {
+            if (string.Equals(entry.Id, id, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
