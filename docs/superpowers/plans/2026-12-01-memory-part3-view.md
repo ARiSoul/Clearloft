@@ -273,3 +273,27 @@
 - [ ] **Step 2: Docs** — `README.md`: a "Memory" section (what the view shows, that it needs the helper for history and leak detection, that nothing is cleaned yet). `CHANGELOG.md` under Unreleased → Added: "**Memory view.** A Disk | Memory switch. The Memory view shows memory in use, committed memory, kernel pools and the apps that use the most memory, with a 24-hour trend; it flags apps whose memory keeps growing and warns about a growing kernel pool or committed memory near its limit. The helper in the notification area notifies about a leak once a day per app."
 - [ ] **Step 3: Screenshots** — extend `tools/screenshots/Capture-Screenshots.ps1` only if it can capture the Memory view without clicks (for example a `--memory` start); otherwise leave a note in the PR that the README screenshot is still to do.
 - [ ] **Step 4: Commit**, push the branch, open the PR.
+
+## Outcome and items carried to part 4
+
+Built as planned, with these changes from the reviews (all in this branch):
+- The agent builds the view from the history in place: trends and leak analysis read the rings without copying them, and a cache keyed by the history version keeps the 48-point trends between 2-second polls.
+- The agent compacts its memory once a minute while a view is open (after each history record) and every 10 minutes otherwise. It reuses its history rings and its pipe instances, and writes each reply frame from one buffer.
+- The server waits for the client to close its end before it disconnects a reused pipe instance, so a reply is never cut off.
+- A window that polls an agent that has no sample yet waits for it (a short retry) instead of showing the live-only banner. A stale reply also gets one retry.
+- Apps flagged as leaking appear in the view even when they are outside the top 50.
+- A repeated poll failure is logged once per visible session, not every 2 seconds.
+- Redirected activations drop the program path, so `--memory <id>` from the tray reaches the running window.
+- Minimise is detected through `Window.VisibilityChanged`, so the 2-second mode stops when the window is minimised.
+- The spec records the measured memory floor (about 16–18 MB: runtime, PDH and 24 hours of history). The 15 MB target is out of reach with this design; the limit stays 20 MB.
+
+Measured on a portable copy with the real GitHub source and a seeded 24-hour history (`CLEARLOFT_AGENT_DIAG_SEED=1`): no view 18.86 MB at 10 minutes and 18.09 MB at 30 minutes; 2-second mode 19.40 MB at 10 minutes (18.85 MB without the seed). In the first 2 minutes after a start the 2-second mode can reach about 20.5 MB (update check and first PDH reads).
+
+For part 4 to pick up:
+- The **Restart** and **End** buttons for a leaking app, and focus mode (both moved out of this part).
+- Startup apps.
+- The README Memory screenshot: the capture script cannot show the view without real process names.
+- Not verified on this machine: a real uninstall with the agent running, and Velopack's handling of processes in the app folder during an update. Check them before the release that ships the agent.
+- Memory: private bytes climb about 0.15 MB a minute between the 10-minute compactions with no view; the update check keeps about 2.2 MB of native memory.
+- An agent that answers but never publishes a view keeps the view empty with no banner; `IsStale` is no longer read by the window.
+- Smaller items deferred from the reviews: a "Loading" state (the view is empty until the first reply); Ctrl+click deselect in the app list; tests for the grouper cache, host timer switching, `PendingMemoryAppId`, `UpdateApps`/`BuildPoints` and the `StartApp`-to-`CommandLine` link; `--memory ""` requests an empty id; a dispose race at exit in the view model.
