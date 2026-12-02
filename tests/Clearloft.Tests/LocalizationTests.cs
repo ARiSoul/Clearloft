@@ -28,6 +28,22 @@ public sealed partial class LocalizationTests
         }
     }
 
+    [Fact]
+    public void Every_memory_help_topic_has_its_texts()
+    {
+        // The topics of Clearloft.App.Controls.MemoryHelp: a title and the rest of the section each, and a short
+        // text (the ⓘ) for all but NoButton, which only the page shows.
+        string[] topics = ["Bar", "Committed", "Pools", "Compressed", "Focus", "NoButton", "Apps", "Restart", "Startup"];
+        Dictionary<string, string> english = Read(CultureInfo.InvariantCulture);
+
+        foreach (string topic in topics)
+        {
+            Assert.Contains($"Help_{topic}_Title", english.Keys);
+            Assert.Contains($"Help_{topic}_Rest", english.Keys);
+            Assert.Equal(topic != "NoButton", english.ContainsKey($"Help_{topic}_Short"));
+        }
+    }
+
     [Theory]
     [InlineData("en", "Cleanup")]
     [InlineData("es", "Limpieza")]

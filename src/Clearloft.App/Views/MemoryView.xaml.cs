@@ -108,6 +108,10 @@ public sealed partial class MemoryView : UserControl
         }
     }
 
+    /// <summary>Opens the page "How memory works" at its start.</summary>
+    private async void HowMemoryWorksLink_Click(object sender, RoutedEventArgs e) =>
+        await Controls.MemoryHelp.ShowSafelyAsync(XamlRoot);
+
     /// <summary>The bar can raise this during <c>InitializeComponent</c>, before the view model is set.</summary>
     private void TabsBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {

@@ -17,7 +17,7 @@ public sealed partial class MainWindow : Window
     /// <summary>The smallest window, in device-independent pixels, where every list column fits.</summary>
     private const double MinimumWidth = 960;
 
-    private const double MinimumHeight = 600;
+    private const double MinimumHeight = 720;
 
     private bool _loaded;
 

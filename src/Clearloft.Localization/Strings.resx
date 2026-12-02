@@ -533,4 +533,97 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Col_Path" xml:space="preserve">
     <value>Folder</value>
   </data>
+  <data name="Help_Title" xml:space="preserve">
+    <value>How memory works</value>
+  </data>
+  <data name="Help_Intro" xml:space="preserve">
+    <value>What the numbers in this view mean, what Clearloft does with memory, and what it does not do.</value>
+  </data>
+  <data name="Help_LearnMore" xml:space="preserve">
+    <value>Learn more</value>
+  </data>
+  <data name="Help_About" xml:space="preserve">
+    <value>About {0}</value>
+  </data>
+  <data name="Help_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Help_Bar_Title" xml:space="preserve">
+    <value>In use, modified, standby and free</value>
+  </data>
+  <data name="Help_Bar_Short" xml:space="preserve">
+    <value>In use is memory that apps and Windows are using now. Standby is Windows' cache: pages that may be needed again, which Windows gives at once to any app that needs memory.</value>
+  </data>
+  <data name="Help_Bar_Rest" xml:space="preserve">
+    <value>Modified holds changed pages that must be written to disk before the memory can be reused. Free is memory with nothing in it. Available is standby plus free. A large standby list and little free memory is normal and good: free memory is unused memory.</value>
+  </data>
+  <data name="Help_Committed_Title" xml:space="preserve">
+    <value>Committed memory</value>
+  </data>
+  <data name="Help_Committed_Short" xml:space="preserve">
+    <value>The memory that apps and Windows have committed: Windows guarantees it a place in RAM or in the page file. It is the real limit.</value>
+  </data>
+  <data name="Help_Committed_Rest" xml:space="preserve">
+    <value>When it reaches the commit limit and the page file cannot grow, new allocations fail and apps can crash. Cleaning or trimming does not lower it: an app gives it back only when it frees memory itself, closes or restarts. If it stays near the limit, a larger page file or more RAM helps.</value>
+  </data>
+  <data name="Help_Pools_Title" xml:space="preserve">
+    <value>Kernel pools</value>
+  </data>
+  <data name="Help_Pools_Short" xml:space="preserve">
+    <value>Memory used by Windows itself and by drivers. When the non-paged pool grows over days without stopping, a driver usually has a memory leak.</value>
+  </data>
+  <data name="Help_Pools_Rest" xml:space="preserve">
+    <value>The non-paged pool can never go to disk. Update your drivers and restart Windows; no app can free it.</value>
+  </data>
+  <data name="Help_Compressed_Title" xml:space="preserve">
+    <value>Compressed memory</value>
+  </data>
+  <data name="Help_Compressed_Short" xml:space="preserve">
+    <value>Windows compresses pages that are not in use and keeps them in RAM in less space, so that fewer pages go to disk, because that is faster.</value>
+  </data>
+  <data name="Help_Compressed_Rest" xml:space="preserve">
+    <value>It is part of normal memory management.</value>
+  </data>
+  <data name="Help_Focus_Title" xml:space="preserve">
+    <value>Focus mode</value>
+  </data>
+  <data name="Help_Focus_Short" xml:space="preserve">
+    <value>Gives the apps in the background a low memory priority, so when memory is short Windows reuses their cached pages first and the app you use keeps its own.</value>
+  </data>
+  <data name="Help_Focus_Rest" xml:space="preserve">
+    <value>It also empties, once, the apps that stay idle for five minutes; they take their memory back as they use it again. When you turn it off, when the helper exits, and after a crash, every app gets its own memory priority back.</value>
+  </data>
+  <data name="Help_NoButton_Title" xml:space="preserve">
+    <value>Why there is no "free memory" button</value>
+  </data>
+  <data name="Help_NoButton_Rest" xml:space="preserve">
+    <value>Such buttons do two things. Emptying the apps' working sets moves their pages to the standby list (unchanged pages) or the modified list (changed pages, which must be written to disk first); each app takes back what it uses, at a cost: a short pause, and a read from disk if its pages were reused meanwhile. Windows already does this by itself when memory is needed, so doing it in advance rarely helps. Emptying the standby list throws away Windows' cache, so apps and files are read from disk again and the PC is slower for a while; the "free" number goes up for a short time only. Neither lowers committed memory, which is the real limit. What helps is in the other sections: restarting an app that leaks, focus mode, and fewer apps that start with Windows.</value>
+  </data>
+  <data name="Help_Apps_Title" xml:space="preserve">
+    <value>Apps, private memory and leaks</value>
+  </data>
+  <data name="Help_Apps_Short" xml:space="preserve">
+    <value>Private is the memory an app has committed for itself. Working set is the app's memory in RAM now, including memory it shares with other apps, such as program files.</value>
+  </data>
+  <data name="Help_Apps_Rest" xml:space="preserve">
+    <value>Private memory counts in committed memory. Clearloft keeps 24 hours of history and marks an app whose memory keeps growing; restarting such an app gives its memory back.</value>
+  </data>
+  <data name="Help_Restart_Title" xml:space="preserve">
+    <value>Restart</value>
+  </data>
+  <data name="Help_Restart_Short" xml:space="preserve">
+    <value>Asks the app to close as if you closed its windows, so it can ask you to save, then opens it again.</value>
+  </data>
+  <data name="Help_Restart_Rest" xml:space="preserve">
+    <value>If it does not close, Clearloft offers to end it, with a warning: ending an app loses the work it has not saved.</value>
+  </data>
+  <data name="Help_Startup_Title" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="Help_Startup_Short" xml:space="preserve">
+    <value>Apps that start when you sign in use memory from the start. Turning one off uses the same setting as Task Manager.</value>
+  </data>
+  <data name="Help_Startup_Rest" xml:space="preserve">
+    <value>You can undo it with the same switch, in Clearloft or in Task Manager.</value>
+  </data>
 </root>
