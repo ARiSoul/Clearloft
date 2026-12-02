@@ -33,6 +33,9 @@ public sealed class WindowsStartupSources(
     private readonly string _userFolder = userFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.Startup);
     private readonly string _commonFolder = commonFolder ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
 
+    /// <summary>The publisher by path, with the file's last write time: read again only when the file changed.</summary>
+    private readonly Dictionary<string, (DateTime WrittenUtc, string? Publisher)> _publishers = new(StringComparer.OrdinalIgnoreCase);
+
     public IReadOnlyList<(string Name, string Command)> RunValues(StartupScope scope, StartupSource source)
     {
         if (source is not (StartupSource.Run or StartupSource.Run32)
@@ -116,12 +119,24 @@ public sealed class WindowsStartupSources(
         key.SetValue(location.ValueName, value, RegistryValueKind.Binary);
     }
 
+    /// <summary>
+    /// The company name of the file's version resource. Kept for the life of these sources (one view session in the
+    /// agent) while the file's last write time stays the same. Not thread-safe.
+    /// </summary>
     public string? Publisher(string executablePath)
     {
         try
         {
+            var written = File.GetLastWriteTimeUtc(executablePath);
+            if (_publishers.TryGetValue(executablePath, out var known) && known.WrittenUtc == written)
+            {
+                return known.Publisher;
+            }
+
             var company = FileVersionInfo.GetVersionInfo(executablePath).CompanyName?.Trim();
-            return string.IsNullOrEmpty(company) ? null : company;
+            var publisher = string.IsNullOrEmpty(company) ? null : company;
+            _publishers[executablePath] = (written, publisher);
+            return publisher;
         }
         catch (Exception)
         {

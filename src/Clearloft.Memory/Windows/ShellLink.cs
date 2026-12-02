@@ -13,11 +13,17 @@ internal static unsafe partial class ShellLink
     /// <summary>The longest path that <c>GetPath</c> can give, in characters.</summary>
     private const int PathCapacity = 32_768;
 
+    /// <summary>The first buffer, on the stack: enough for almost every target (MAX_PATH is 260).</summary>
+    private const int ShortPathCapacity = 520;
+
     /// <summary>STGM_READ.</summary>
     private const uint STGM_READ = 0x0;
 
     private static readonly Guid ClassId = new("00021401-0000-0000-C000-000000000046");
     private static readonly Guid ShellLinkId = new("000214F9-0000-0000-C000-000000000046");
+
+    /// <summary>One set of COM wrappers for every shortcut: each wrapper is a unique instance, released at once.</summary>
+    private static readonly StrategyBasedComWrappers Wrappers = new();
 
     /// <summary>The expanded target path of the shortcut, or null when it has none or cannot be read.</summary>
     public static string? Target(string linkPath)
@@ -32,16 +38,10 @@ internal static unsafe partial class ShellLink
                         return null;
                     }
 
-                    var buffer = new char[PathCapacity];
-                    string path;
-                    fixed (char* text = buffer)
+                    var path = ReadPath(link);
+                    if (path is null)
                     {
-                        if (link.GetPath(text, buffer.Length, 0, 0) != S_OK)
-                        {
-                            return null;
-                        }
-
-                        path = new string(text);
+                        return null;
                     }
 
                     path = Environment.ExpandEnvironmentVariables(path).Trim();
@@ -53,6 +53,31 @@ internal static unsafe partial class ShellLink
         {
             // Any failure (COM, a broken file) means no target.
             return null;
+        }
+    }
+
+    /// <summary>
+    /// The target as stored, from a stack buffer; a target that fills it (it may be cut) is read again into a buffer
+    /// of <see cref="PathCapacity"/>. Null when the shortcut has no path.
+    /// </summary>
+    private static string? ReadPath(IShellLinkW link)
+    {
+        char* small = stackalloc char[ShortPathCapacity];
+        if (link.GetPath(small, ShortPathCapacity, 0, 0) != S_OK)
+        {
+            return null;
+        }
+
+        var path = new string(small);
+        if (path.Length < ShortPathCapacity - 1)
+        {
+            return path;
+        }
+
+        var buffer = new char[PathCapacity];
+        fixed (char* text = buffer)
+        {
+            return link.GetPath(text, buffer.Length, 0, 0) == S_OK ? new string(text) : null;
         }
     }
 
@@ -78,7 +103,7 @@ internal static unsafe partial class ShellLink
         object? wrapper = null;
         try
         {
-            wrapper = new StrategyBasedComWrappers().GetOrCreateObjectForComInstance(pointer, CreateObjectFlags.UniqueInstance);
+            wrapper = Wrappers.GetOrCreateObjectForComInstance(pointer, CreateObjectFlags.UniqueInstance);
             return use((IShellLinkW)wrapper);
         }
         finally

@@ -30,6 +30,7 @@ internal static partial class LogonTasks
     /// <summary>Windows and Office keep their own tasks under this folder.</summary>
     private const string MicrosoftFolder = @"\Microsoft\";
     private const char Quote = '"';
+    private const char FolderSeparator = '\\';
 
     private static readonly Guid ClassId = new("0F87369F-A4E5-4CFC-BD3E-73E6154572DD");
     private static readonly Guid TaskServiceId = new("2FABA4C7-4DA9-4013-9697-20CC3FD40F85");
@@ -84,6 +85,13 @@ internal static partial class LogonTasks
     /// <summary>True for a task outside the <c>\Microsoft\</c> folder whose exec action has a program.</summary>
     internal static bool IsListed(string path, string? executablePath) =>
         !IsUnderMicrosoft(path) && !string.IsNullOrWhiteSpace(executablePath);
+
+    /// <summary>
+    /// True for a folder that the walk skips without reading it: <c>\Microsoft</c> and every folder under it. Its
+    /// tasks would not be listed anyway, and it holds most of the tasks of a Windows PC.
+    /// </summary>
+    internal static bool IsSkippedFolder(string? folderPath) =>
+        !string.IsNullOrEmpty(folderPath) && IsUnderMicrosoft(folderPath.TrimEnd(FolderSeparator) + FolderSeparator);
 
     private static bool IsUnderMicrosoft(string path) => path.StartsWith(MicrosoftFolder, StringComparison.OrdinalIgnoreCase);
 
@@ -188,7 +196,12 @@ internal static partial class LogonTasks
                     Skip(() =>
                     {
                         Check(folders.GetItem(Index(index), out nint child), "Folders.Item");
-                        ReadFolder(Wrap<ITaskFolder>(child));
+                        var childFolder = Wrap<ITaskFolder>(child);
+                        Check(childFolder.GetPath(out var path), "Folder.Path");
+                        if (!IsSkippedFolder(path))
+                        {
+                            ReadFolder(childFolder);
+                        }
                     });
                 }
             });
@@ -338,7 +351,7 @@ internal static partial class LogonTasks
         int Connect(Variant serverName, Variant user, Variant domain, Variant password);
     }
 
-    /// <summary>ITaskFolder, in vtable order up to GetTasks.</summary>
+    /// <summary>ITaskFolder, in vtable order up to GetTasks. Only Path, GetFolders and GetTasks are called.</summary>
     [GeneratedComInterface]
     [Guid("8CFAC062-A080-4C15-9A88-AA7C2AF80DFC")]
     internal partial interface ITaskFolder : IDispatch
@@ -347,7 +360,7 @@ internal static partial class LogonTasks
         int UnusedGetName();
 
         [PreserveSig]
-        int UnusedGetPath();
+        int GetPath([MarshalAs(UnmanagedType.BStr)] out string? path);
 
         [PreserveSig]
         int UnusedGetFolder();

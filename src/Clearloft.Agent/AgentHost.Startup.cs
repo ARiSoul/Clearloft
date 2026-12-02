@@ -11,8 +11,8 @@ namespace Clearloft.Agent;
 /// </summary>
 internal sealed partial class AgentHost
 {
-    private readonly StartupList _startupList =
-        new(new StartupCatalog(new WindowsStartupSources(), TimeProvider.System), TimeProvider.System);
+    /// <summary>The list and its sources exist only in the 2-second mode: <see cref="CreateStartup"/> and <see cref="DropStartup"/>.</summary>
+    private StartupList? _startupList;
 
     /// <summary>The most characters of a pipe-supplied id that a crash note keeps.</summary>
     private const int MaxNoteIdLength = 100;
@@ -34,7 +34,7 @@ internal sealed partial class AgentHost
         string? error = null;
         try
         {
-            changed = _startupList.TrySetEnabled(id, enable);
+            changed = _startupList?.TrySetEnabled(id, enable) ?? false;
         }
         catch (Exception e)
         {
@@ -58,7 +58,7 @@ internal sealed partial class AgentHost
             return;
         }
 
-        _startupList.Invalidate();
+        _startupList?.Invalidate();
         PublishStartup();
     }
 
@@ -74,9 +74,20 @@ internal sealed partial class AgentHost
     /// <summary>The startup list for a view; null when it cannot be read (logged once, the agent keeps running).</summary>
     private IReadOnlyList<StartupAppView>? StartupViews(IReadOnlyList<AppGroup> apps)
     {
+        if (_startupList is not { } list)
+        {
+            return null;
+        }
+
         try
         {
-            return _startupList.Views(apps);
+            var views = list.Views(apps);
+            if (list.LastViewsRead)
+            {
+                CompactAfterStartupRead();
+            }
+
+            return views;
         }
         catch (Exception e)
         {
@@ -90,10 +101,25 @@ internal sealed partial class AgentHost
         }
     }
 
+    /// <summary>
+    /// A catalog read leaves garbage and finalizable COM wrappers (released already, but still queued for their
+    /// finalizers): collect, run the finalizers, then compact, so the memory goes back to Windows at once.
+    /// </summary>
+    private void CompactAfterStartupRead()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        Compact();
+    }
+
+    /// <summary>When the view opens: a new list with new sources, so nothing of a former view session is kept.</summary>
+    private void CreateStartup() =>
+        _startupList ??= new StartupList(new StartupCatalog(new WindowsStartupSources(), TimeProvider.System), TimeProvider.System);
+
     /// <summary>When the view closes: the agent holds no startup list until it opens again.</summary>
     private void DropStartup()
     {
-        _startupList.Invalidate();
+        _startupList = null;
         if (_state.Memory is { Startup: not null } view)
         {
             _state.PublishMemory(view with { Startup = null });

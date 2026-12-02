@@ -128,6 +128,19 @@ public sealed class WindowsStartupSourcesTests : IDisposable
         Assert.Equal(listed, LogonTasks.IsListed(path, executable));
     }
 
+    [Theory]
+    [InlineData(@"\Microsoft", true)]
+    [InlineData(@"\microsoft\", true)]
+    [InlineData(@"\Microsoft\Windows\Defrag", true)]
+    [InlineData(@"\MicrosoftEdge", false)]
+    [InlineData(@"\PowerToys", false)]
+    [InlineData(@"\", false)]
+    [InlineData(null, false)]
+    public void The_walk_skips_the_Microsoft_folder_and_its_subfolders(string? folderPath, bool skipped)
+    {
+        Assert.Equal(skipped, LogonTasks.IsSkippedFolder(folderPath));
+    }
+
     [Fact]
     public void A_file_that_is_not_a_shortcut_has_no_target()
     {
@@ -146,6 +159,21 @@ public sealed class WindowsStartupSourcesTests : IDisposable
 
         Assert.Equal("Microsoft Corporation", _sources.Publisher(notepad));
         Assert.Null(_sources.Publisher(Path.Combine(_userFolder.Root, "missing.exe")));
+    }
+
+    [Fact]
+    public void The_publisher_is_read_again_when_the_file_changes()
+    {
+        var notepad = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "System32", "notepad.exe");
+        var copy = Path.Combine(_userFolder.Root, "tool.exe");
+        File.Copy(notepad, copy);
+        Assert.Equal("Microsoft Corporation", _sources.Publisher(copy));
+
+        // The same file again comes from the cache; a new write time reads the file again.
+        File.WriteAllBytes(copy, [0x4D, 0x5A]);
+        File.SetLastWriteTimeUtc(copy, DateTime.UtcNow.AddMinutes(1));
+
+        Assert.Null(_sources.Publisher(copy));
     }
 
     [Fact]

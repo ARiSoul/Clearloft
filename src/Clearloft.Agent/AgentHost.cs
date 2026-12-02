@@ -427,6 +427,7 @@ internal sealed partial class AgentHost
 
         Volatile.Write(ref _viewMode, true);
         _reader.IncludeListCounters = true;
+        CreateStartup();
         SetTimer(_hwnd, SampleTimerId, ToTimerMs(ViewSampleInterval), 0);
         if (sampleNow)
         {
