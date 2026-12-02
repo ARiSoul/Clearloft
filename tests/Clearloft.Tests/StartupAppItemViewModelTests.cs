@@ -1,6 +1,8 @@
 using Clearloft.Agent.Contracts;
 using Clearloft.App.ViewModels;
+using System.Globalization;
 using Clearloft.Core;
+using Clearloft.Core.Lists;
 using Clearloft.Localization;
 using Clearloft.Memory.Startup;
 
@@ -24,6 +26,76 @@ public sealed class StartupAppItemViewModelTests
 
         Assert.Equal(ByteSize.Format(FourHundredTwentyMegabytes), item.MemoryText);
         Assert.Equal("Publisher", item.PublisherText);
+    }
+
+    [Fact]
+    public void Raw_values_follow_the_view()
+    {
+        var item = new StartupAppItemViewModel(View(bytes: null), isElevated: false);
+        Assert.Null(item.PrivateBytes);
+        Assert.Equal("Publisher", item.Publisher);
+
+        item.Update(new StartupAppView("run:user:app", "App", StartupScope.User, StartupSource.Run, null, true, FourHundredTwentyMegabytes));
+
+        Assert.Equal(FourHundredTwentyMegabytes, item.PrivateBytes);
+        Assert.Null(item.Publisher);
+        Assert.Equal(string.Empty, item.PublisherText);
+    }
+
+    private static StartupAppItemViewModel Entry(string name, long? bytes, string? publisher = "Publisher", bool enabled = true) =>
+        new(new StartupAppView("run:user:" + name, name, StartupScope.User, StartupSource.Run, publisher, enabled, bytes), isElevated: false);
+
+    private static string[] Sorted(SortState sort, params StartupAppItemViewModel[] items) =>
+        [.. items.Order(StartupColumn.For(sort, CultureInfo.InvariantCulture)).Select(i => i.Name)];
+
+    [Theory]
+    [InlineData(SortDirection.Descending, new[] { "Big", "Small", "Off" })]
+    [InlineData(SortDirection.Ascending, new[] { "Small", "Big", "Off" })]
+    public void An_app_that_does_not_run_sorts_last_by_memory_in_both_directions(SortDirection direction, string[] expected)
+    {
+        string[] names = Sorted(
+            new SortState(StartupColumn.MemoryNow, direction),
+            Entry("Off", bytes: null),
+            Entry("Small", bytes: 10),
+            Entry("Big", bytes: FourHundredTwentyMegabytes));
+
+        Assert.Equal(expected, names);
+    }
+
+    [Theory]
+    [InlineData(SortDirection.Ascending, new[] { "B", "C", "A" })]
+    [InlineData(SortDirection.Descending, new[] { "C", "B", "A" })]
+    public void An_entry_without_publisher_sorts_last_by_publisher(SortDirection direction, string[] expected)
+    {
+        string[] names = Sorted(
+            new SortState(StartupColumn.Publisher, direction),
+            Entry("A", null, publisher: null),
+            Entry("B", null, publisher: "adobe"),
+            Entry("C", null, publisher: "Microsoft"));
+
+        Assert.Equal(expected, names);
+    }
+
+    [Fact]
+    public void Starts_descending_puts_the_entries_that_are_on_first_and_equal_values_sort_by_name()
+    {
+        string[] names = Sorted(
+            new SortState(StartupColumn.Starts, StartupColumn.FirstDirection(StartupColumn.Starts)),
+            Entry("b", null, enabled: false),
+            Entry("Z", null, enabled: true),
+            Entry("a", null, enabled: false),
+            Entry("M", null, enabled: true));
+
+        Assert.Equal(["M", "Z", "a", "b"], names);
+    }
+
+    [Fact]
+    public void Text_columns_start_ascending_and_the_rest_descending()
+    {
+        Assert.Equal(SortDirection.Ascending, StartupColumn.FirstDirection(StartupColumn.Name));
+        Assert.Equal(SortDirection.Ascending, StartupColumn.FirstDirection(StartupColumn.Publisher));
+        Assert.Equal(SortDirection.Descending, StartupColumn.FirstDirection(StartupColumn.MemoryNow));
+        Assert.Equal(SortDirection.Descending, StartupColumn.FirstDirection(StartupColumn.Starts));
     }
 
     [Fact]

@@ -3,6 +3,7 @@ using System.Globalization;
 using Clearloft.Agent.Contracts;
 using Clearloft.App.Services;
 using Clearloft.Core;
+using Clearloft.Core.Lists;
 using Clearloft.Localization;
 using Clearloft.Memory;
 using Clearloft.Memory.Startup;
@@ -58,14 +59,53 @@ public sealed partial class MemoryViewModel(
     /// <summary>True when this visible session already wrote a failed refresh to the crash log.</summary>
     private bool _failureLogged;
 
+    private readonly FilteredList<AppMemoryItemViewModel> _visibleApps = new();
+    private readonly FilteredList<StartupAppItemViewModel> _visibleStartup = new();
+    private string _appQuery = string.Empty;
+    private bool _growingOnly;
+    private string _startupQuery = string.Empty;
+    private bool _runningOnly;
+    private bool _onOnly;
+
     /// <summary>Raised on the UI thread after each new view was applied (the numbers and the apps list).</summary>
     public event EventHandler? Updated;
 
-    /// <summary>The apps, largest first. Items are updated in place, so the list does not flicker.</summary>
+    /// <summary>Raised when the apps search and filter must be emptied (a selection from outside that they hide).</summary>
+    public event Action? AppFilterClearRequested;
+
+    /// <summary>
+    /// The apps, in the agent's order (largest first). Items are updated in place, so the list does not flicker.
+    /// The list shows <see cref="VisibleApps"/>.
+    /// </summary>
     public ObservableCollection<AppMemoryItemViewModel> Apps { get; } = [];
 
-    /// <summary>The apps that start with Windows. Items are updated in place, so the switches do not jump.</summary>
+    /// <summary>The apps that match the search and the filter, in <see cref="AppSort"/>.</summary>
+    public ObservableCollection<AppMemoryItemViewModel> VisibleApps => _visibleApps.Items;
+
+    /// <summary>
+    /// The apps that start with Windows, in the agent's order. Items are updated in place, so the switches do not jump.
+    /// The list shows <see cref="VisibleStartupApps"/>.
+    /// </summary>
     public ObservableCollection<StartupAppItemViewModel> StartupApps { get; } = [];
+
+    /// <summary>The startup apps that match the search and the filters, in <see cref="StartupSort"/>.</summary>
+    public ObservableCollection<StartupAppItemViewModel> VisibleStartupApps => _visibleStartup.Items;
+
+    /// <summary>The sort of the apps list. Null (the default) follows the agent's order at every sample. Kept for the session.</summary>
+    [ObservableProperty]
+    public partial SortState? AppSort { get; private set; }
+
+    /// <summary>The sort of the Start with Windows list. Null (the default) keeps the agent's order. Kept for the session.</summary>
+    [ObservableProperty]
+    public partial SortState? StartupSort { get; private set; }
+
+    /// <summary>The no-match text of the apps list, or empty.</summary>
+    [ObservableProperty]
+    public partial string AppSearchSummary { get; private set; } = string.Empty;
+
+    /// <summary>The no-match text of the Start with Windows list, or empty.</summary>
+    [ObservableProperty]
+    public partial string StartupSearchSummary { get; private set; } = string.Empty;
 
     [ObservableProperty]
     public partial string? SelectedAppId { get; set; }
@@ -81,7 +121,10 @@ public sealed partial class MemoryViewModel(
     /// <summary>True when the selected-app bar is shown: the apps tab, and an app is selected.</summary>
     public bool ShowsAppBar => ShowsAppsTab && HasSelectedApp;
 
-    /// <summary>True while the Start with Windows tab shows its apps.</summary>
+    /// <summary>
+    /// True while the Start with Windows tab shows its apps: the search, the headers and the list. It stays true when a
+    /// filter hides every app (the list then says that nothing matches).
+    /// </summary>
     public bool ShowsStartupList => ShowsStartupTab && CanUseActions && StartupApps.Count > 0;
 
     /// <summary>True when the agent answers and lists no app.</summary>
@@ -90,8 +133,8 @@ public sealed partial class MemoryViewModel(
     /// <summary>True when the list needs the agent and none answers.</summary>
     public bool ShowsStartupNeedsAgent => ShowsStartupTab && !CanUseActions;
 
-    /// <summary>True when an all-users entry is listed and this window cannot change it.</summary>
-    public bool ShowsStartupAdminHint => ShowsStartupList && !shell.IsElevated && StartupApps.Any(a => a.IsAllUsers);
+    /// <summary>True when an all-users entry is shown and this window cannot change it.</summary>
+    public bool ShowsStartupAdminHint => ShowsStartupList && !shell.IsElevated && VisibleStartupApps.Any(a => a.IsAllUsers);
 
     /// <summary>The text of the last failed change of a startup entry.</summary>
     [ObservableProperty]
@@ -216,8 +259,137 @@ public sealed partial class MemoryViewModel(
 
     partial void OnSelectedAppIdChanged(string? value) => UpdateAppActions();
 
-    /// <summary>Selects an app, for example from a leak notice.</summary>
-    public void Select(string appId) => SelectedAppId = appId;
+    /// <summary>Selects an app, for example from a leak notice. A search or filter that hides the app is emptied.</summary>
+    public void Select(string appId)
+    {
+        if (IsAppFilterActive && !VisibleApps.Any(a => string.Equals(a.Id, appId, StringComparison.Ordinal)))
+        {
+            _appQuery = string.Empty;
+            _growingOnly = false;
+            AppFilterClearRequested?.Invoke();
+            ApplyAppView(resort: true);
+        }
+
+        SelectedAppId = appId;
+    }
+
+    private bool IsAppFilterActive => _appQuery.Length > 0 || _growingOnly;
+
+    private bool IsStartupFilterActive => _startupQuery.Length > 0 || _runningOnly || _onOnly;
+
+    /// <summary>The query of the apps search box changed. It matches the name and the path.</summary>
+    public void SearchApps(string? query)
+    {
+        _appQuery = query?.Trim() ?? string.Empty;
+        ApplyAppView(resort: true);
+        UpdateAppActions();
+    }
+
+    /// <summary>The Growing only filter changed: only the apps with a growth notice show.</summary>
+    public void SetGrowingOnly(bool on)
+    {
+        _growingOnly = on;
+        ApplyAppView(resort: true);
+        UpdateAppActions();
+    }
+
+    /// <summary>A click on a header of the apps list. From the default order, the column starts in its first direction.</summary>
+    [RelayCommand]
+    private void SortApps(string? column)
+    {
+        if (string.IsNullOrEmpty(column))
+        {
+            return;
+        }
+
+        SortDirection first = AppColumn.FirstDirection(column);
+        AppSort = AppSort is null ? new SortState(column, first) : AppSort.Toggle(column, first);
+        ApplyAppView(resort: true);
+    }
+
+    /// <summary>The query of the Start with Windows search box changed. It matches the name and the publisher.</summary>
+    public void SearchStartup(string? query)
+    {
+        _startupQuery = query?.Trim() ?? string.Empty;
+        ApplyStartupView(resort: true);
+    }
+
+    /// <summary>The Running only filter changed: only the apps that have a memory value now show.</summary>
+    public void SetRunningOnly(bool on)
+    {
+        _runningOnly = on;
+        ApplyStartupView(resort: true);
+    }
+
+    /// <summary>The On only filter changed: only the entries that start with Windows show.</summary>
+    public void SetOnOnly(bool on)
+    {
+        _onOnly = on;
+        ApplyStartupView(resort: true);
+    }
+
+    /// <summary>A click on a header of the Start with Windows list. From the default order, the column starts in its first direction.</summary>
+    [RelayCommand]
+    private void SortStartup(string? column)
+    {
+        if (string.IsNullOrEmpty(column))
+        {
+            return;
+        }
+
+        SortDirection first = StartupColumn.FirstDirection(column);
+        StartupSort = StartupSort is null ? new SortState(column, first) : StartupSort.Toggle(column, first);
+        ApplyStartupView(resort: true);
+    }
+
+    /// <summary>
+    /// Shows the apps that match the search and the filter. With <paramref name="resort"/> false (a poll), the rows stay
+    /// where they are and only new ones are placed; the default order (no sort) always follows the agent.
+    /// </summary>
+    private void ApplyAppView(bool resort)
+    {
+        string query = _appQuery;
+        bool growingOnly = _growingOnly;
+        foreach (AppMemoryItemViewModel app in Apps)
+        {
+            app.MatchQuery = query;
+        }
+
+        _visibleApps.Sync(
+            Apps,
+            a => (!growingOnly || a.HasLeak) && (TextMatch.Contains(a.Name, query) || TextMatch.Contains(a.Path, query)),
+            AppSort is { } sort ? AppColumn.For(sort) : null,
+            resort);
+
+        AppSearchSummary = IsAppFilterActive && Apps.Count > 0 && VisibleApps.Count == 0
+            ? Loc.Get("Search_NoAppMatch")
+            : string.Empty;
+    }
+
+    /// <summary>Shows the startup apps that match the search and the filters, as <see cref="ApplyAppView"/> does.</summary>
+    private void ApplyStartupView(bool resort)
+    {
+        string query = _startupQuery;
+        bool runningOnly = _runningOnly;
+        bool onOnly = _onOnly;
+        foreach (StartupAppItemViewModel app in StartupApps)
+        {
+            app.MatchQuery = query;
+        }
+
+        _visibleStartup.Sync(
+            StartupApps,
+            a => (!runningOnly || a.PrivateBytes is not null)
+                 && (!onOnly || a.IsOn)
+                 && (TextMatch.Contains(a.Name, query) || TextMatch.Contains(a.Publisher, query)),
+            StartupSort is { } sort ? StartupColumn.For(sort) : null,
+            resort);
+
+        StartupSearchSummary = IsStartupFilterActive && StartupApps.Count > 0 && VisibleStartupApps.Count == 0
+            ? Loc.Get("Search_NoMatch")
+            : string.Empty;
+        RaiseStartupVisibility();
+    }
 
     /// <summary>Starts the 2-second polling (the first poll at once) or stops it.</summary>
     public void SetVisible(bool visible)
@@ -467,9 +639,10 @@ public sealed partial class MemoryViewModel(
     private AppMemoryItemViewModel? SelectedApp()
     {
         string? id = SelectedAppId;
+        // A selected app that the search or filter hides has no actions.
         return string.IsNullOrWhiteSpace(id)
             ? null
-            : Apps.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
+            : VisibleApps.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -579,7 +752,7 @@ public sealed partial class MemoryViewModel(
     {
         StartupApps.Clear();
         _startupListed = false;
-        RaiseStartupVisibility();
+        ApplyStartupView(resort: false);
     }
 
     /// <summary>Updates the startup list by id, like the apps: existing items in place, new ones inserted, missing ones removed.</summary>
@@ -627,7 +800,8 @@ public sealed partial class MemoryViewModel(
             }
         }
 
-        RaiseStartupVisibility();
+        // A poll keeps the rows where they are: only the default order follows the agent.
+        ApplyStartupView(resort: false);
     }
 
     private void RaiseStartupVisibility()
@@ -770,5 +944,8 @@ public sealed partial class MemoryViewModel(
 
             Apps[i].Update(app, view.AtUtc);
         }
+
+        // A poll keeps the rows where they are: only the default order follows the agent's order at every sample.
+        ApplyAppView(resort: false);
     }
 }

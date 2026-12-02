@@ -53,6 +53,16 @@ public sealed partial class StartupAppItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string MemoryText { get; private set; }
 
+    /// <summary>The private bytes of the running app, or null when it does not run. For the sort and the filter.</summary>
+    public long? PrivateBytes { get; private set; }
+
+    /// <summary>The publisher, or null when the entry has none. For the sort.</summary>
+    public string? Publisher { get; private set; }
+
+    /// <summary>The query of the Start with Windows search, for the highlight. Empty when there is none.</summary>
+    [ObservableProperty]
+    public partial string MatchQuery { get; set; } = string.Empty;
+
     /// <summary>The accessible name of the switch.</summary>
     [ObservableProperty]
     public partial string ToggleName { get; private set; }
@@ -124,6 +134,8 @@ public sealed partial class StartupAppItemViewModel : ObservableObject
         Name = view.Name;
         Scope = view.Scope;
         Source = view.Source;
+        Publisher = view.Publisher;
+        PrivateBytes = view.PrivateBytes;
         PublisherText = view.Publisher ?? string.Empty;
         MemoryText = view.PrivateBytes is long bytes ? ByteSize.Format(bytes) : Loc.Get("Memory_StartupNotRunning");
         ToggleName = Loc.Format("Memory_StartupToggleName", view.Name);
