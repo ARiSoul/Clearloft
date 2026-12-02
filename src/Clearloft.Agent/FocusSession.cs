@@ -176,19 +176,28 @@ internal sealed class FocusSession(FocusMode mode, IFocusMeter meter, TimeProvid
 }
 
 /// <summary>
-/// Remembers the last foreground process that is not the agent itself. The tray menu makes the agent foreground,
-/// and its hidden window often stays there after the menu closes; focus mode must follow the user's app instead.
+/// Remembers the last foreground process that is the user's app: not the agent itself and not the shell. A tray
+/// click makes the taskbar (explorer.exe) and then the agent foreground; focus mode must follow the user's app.
 /// </summary>
 /// <param name="ownProcessId">The agent's own process id, which is never kept.</param>
-internal sealed class ForegroundTracker(int ownProcessId)
+/// <param name="imageName">The image name of a process (for example "explorer.exe"), or null when it cannot be read.</param>
+internal sealed class ForegroundTracker(int ownProcessId, Func<int, string?> imageName)
 {
-    /// <summary>The last foreground process that is not the agent, or 0 when none was seen.</summary>
+    /// <summary>The last foreground process that is the user's app, or 0 when none was seen.</summary>
     public int Current { get; private set; }
 
-    /// <summary>Keeps <paramref name="processId"/> unless it is 0 or the agent. True when it was kept.</summary>
+    /// <summary>
+    /// Keeps <paramref name="processId"/> unless it is 0, the agent, or a process whose image name is in
+    /// <see cref="FocusExclusions.ImageNames"/>. A process whose name cannot be read is kept. True when it was kept.
+    /// </summary>
     public bool Observe(int processId)
     {
         if (processId == 0 || processId == ownProcessId)
+        {
+            return false;
+        }
+
+        if (imageName(processId) is { } name && FocusExclusions.ImageNames.Contains(name))
         {
             return false;
         }

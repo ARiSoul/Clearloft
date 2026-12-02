@@ -117,7 +117,7 @@ public sealed class FocusSessionTests
     [Fact]
     public void The_foreground_tracker_ignores_the_agent_itself()
     {
-        var tracker = new ForegroundTracker(ownProcessId: 99);
+        var tracker = new ForegroundTracker(ownProcessId: 99, _ => null);
 
         Assert.True(tracker.Observe(10));
         Assert.False(tracker.Observe(99));
@@ -130,7 +130,7 @@ public sealed class FocusSessionTests
     [Fact]
     public void The_foreground_tracker_keeps_the_last_other_process()
     {
-        var tracker = new ForegroundTracker(ownProcessId: 99);
+        var tracker = new ForegroundTracker(ownProcessId: 99, _ => null);
         Assert.Equal(0, tracker.Current);
         Assert.Equal(99, tracker.Pick(currentForeground: 99)); // Nothing seen yet: the foreground as it is.
 
@@ -140,6 +140,25 @@ public sealed class FocusSessionTests
 
         Assert.Equal(20, tracker.Current);
         Assert.Equal(20, tracker.Pick(currentForeground: 30));
+    }
+
+    [Fact]
+    public void The_foreground_tracker_ignores_the_shell()
+    {
+        var names = new Dictionary<int, string> { [10] = "game.exe", [20] = "explorer.exe", [30] = "SearchHost.exe" };
+        var tracker = new ForegroundTracker(ownProcessId: 99, pid => names.GetValueOrDefault(pid));
+
+        Assert.True(tracker.Observe(10));
+        Assert.False(tracker.Observe(20));
+        Assert.False(tracker.Observe(30));
+        Assert.False(tracker.Observe(99));
+        Assert.Equal(10, tracker.Current);
+        Assert.Equal(10, tracker.Pick(currentForeground: 20));
+
+        // A process whose name cannot be read is still accepted.
+        Assert.True(tracker.Observe(40));
+        Assert.False(tracker.Observe(20));
+        Assert.Equal(40, tracker.Current);
     }
 
     private FocusSession NewSession() =>

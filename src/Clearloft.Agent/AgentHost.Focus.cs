@@ -37,7 +37,6 @@ internal sealed partial class AgentHost
             else if (_focus.Phase == FocusPhase.Off)
             {
                 _focusSaveErrorLogged = false; // A failed save is logged once per focus session.
-                _foreground.Observe(ForegroundProcessId());
                 _focus.RequestOn(_reader.ReadSystem());
             }
         });
@@ -53,7 +52,7 @@ internal sealed partial class AgentHost
                 Sample();
             }
 
-            // The user's app, not the agent: the tray menu leaves the agent's window in the foreground.
+            // The user's app, not the agent or the shell: a tray click leaves them in the foreground.
             _focus.Tick(_lastApps, _reader.ReadSystem(), _foreground.Pick(ForegroundProcessId()));
         });
     }
@@ -66,15 +65,15 @@ internal sealed partial class AgentHost
             return;
         }
 
-        // The agent itself (its tray menu) is ignored: the user's app keeps its priority.
-        if (_foreground.Observe((int)processId))
+        // The agent itself (its tray menu) and the shell are ignored: the user's app keeps its priority.
+        if (_foreground.Observe((int)processId) && _focus.Phase != FocusPhase.Off)
         {
             RunFocus(() => _focus.OnForeground((int)processId, _lastApps));
         }
     }
 
     /// <summary>
-    /// Runs one focus step, then publishes the status, starts or stops the 1 s timer and the foreground hook, and
+    /// Runs one focus step, then publishes the status, starts or stops the 1 s timer, and
     /// logs a failed journal save once per focus session. A failed step is logged once; the agent keeps running.
     /// </summary>
     private void RunFocus(Action step)
@@ -121,11 +120,6 @@ internal sealed partial class AgentHost
         if (_focus.Phase == FocusPhase.Off)
         {
             _lastApps = [];
-            Unhook();
-        }
-        else if (_foregroundHook == 0)
-        {
-            Hook();
         }
 
         if (_focusJournal.LastSaveError is { } error && !_focusSaveErrorLogged)
@@ -135,8 +129,38 @@ internal sealed partial class AgentHost
         }
     }
 
-    private unsafe void Hook() =>
+    private unsafe void HookForeground()
+    {
         _foregroundHook = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, 0, &OnForegroundEvent, 0, 0, WINEVENT_OUTOFCONTEXT);
+        if (_foregroundHook == 0)
+        {
+            AgentCrashLog.WriteNote("SetWinEventHook failed. Focus mode cannot follow the foreground app.");
+        }
+    }
+
+    /// <summary>The lower-case image name of a process ("explorer.exe"), or null when it cannot be read.</summary>
+    private static unsafe string? ImageNameOf(int processId)
+    {
+        nint process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, (uint)processId);
+        if (process == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            const int Capacity = 1024;
+            char* buffer = stackalloc char[Capacity];
+            uint size = Capacity;
+            return QueryFullProcessImageName(process, 0, buffer, ref size)
+                ? Path.GetFileName(new string(buffer, 0, (int)size)).ToLowerInvariant()
+                : null;
+        }
+        finally
+        {
+            CloseHandle(process);
+        }
+    }
 
     private void Unhook()
     {

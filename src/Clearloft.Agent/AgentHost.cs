@@ -87,14 +87,14 @@ internal sealed partial class AgentHost
     /// <summary>The full app list of the last sample, kept only while focus mode is not off.</summary>
     private IReadOnlyList<AppGroup> _lastApps = [];
 
-    /// <summary>The foreground hook, only while focus mode is not off; 0 otherwise.</summary>
+    /// <summary>The foreground hook, from start until <see cref="Shutdown"/>; 0 when it could not be set.</summary>
     private nint _foregroundHook;
     private bool _focusTimerOn;
     private bool _focusSaveErrorLogged;
     private bool _focusFailureLogged;
 
     /// <summary>The last foreground process that is not the agent: the app that focus mode keeps active.</summary>
-    private readonly ForegroundTracker _foreground = new(Environment.ProcessId);
+    private readonly ForegroundTracker _foreground = new(Environment.ProcessId, ImageNameOf);
 
     /// <summary>True until the first sample when <see cref="DiagSeedVariable"/> is "1".</summary>
     private bool _seedPending = Environment.GetEnvironmentVariable(DiagSeedVariable) == "1";
@@ -192,6 +192,9 @@ internal sealed partial class AgentHost
                 throw new InvalidOperationException($"CreateWindowExW failed with error {Marshal.GetLastPInvokeError()}.");
             }
         }
+
+        // For the agent's whole life: while focus mode is off, it only tracks the user's app.
+        HookForeground();
 
         _taskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
         _tray = new TrayIcon(_hwnd, TrayCallbackMessage, Path.Combine(AppContext.BaseDirectory, "Assets", "Clearloft.ico"));
@@ -306,8 +309,6 @@ internal sealed partial class AgentHost
         switch (trayEvent)
         {
             case WM_CONTEXTMENU:
-                // Before the menu takes the foreground: the user's app, for a focus mode turned on from the menu.
-                _foreground.Observe(ForegroundProcessId());
                 _tray?.ShowMenu(
                     _state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates, _settings.Notifications, _focus.Phase != FocusPhase.Off),
                     x,
