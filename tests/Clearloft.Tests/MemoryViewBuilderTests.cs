@@ -59,4 +59,52 @@ public sealed class MemoryViewBuilderTests
         Assert.All(trend.TakeLast(6), v => Assert.NotEqual(-1, v));
         Assert.Equal(-1, trend[0]);
     }
+    [Fact]
+    public void Reuses_trends_until_the_history_records()
+    {
+        var history = new MemoryHistory();
+        var apps = new List<AppGroup> { App("a", 100) };
+        history.Record(Now.AddMinutes(-1), apps, 0, new HashSet<string>());
+        var cache = new TrendCache();
+
+        var first = MemoryViewBuilder.Build(Snapshot(apps), history, hasHistory: true, cache);
+        var second = MemoryViewBuilder.Build(Snapshot(apps), history, hasHistory: true, cache);
+        Assert.Same(first.Apps[0].Trend, second.Apps[0].Trend);
+
+        long version = history.Version;
+        history.Record(Now, apps, 0, new HashSet<string>());
+        Assert.Equal(version + 1, history.Version);
+        var third = MemoryViewBuilder.Build(Snapshot(apps), history, hasHistory: true, cache);
+        Assert.NotSame(first.Apps[0].Trend, third.Apps[0].Trend);
+        Assert.Equal(100, third.Apps[0].Trend[^1]);
+    }
+
+    [Fact]
+    public void An_app_that_appears_between_records_gets_a_trend()
+    {
+        var history = new MemoryHistory();
+        var apps = new List<AppGroup> { App("a", 100) };
+        history.Record(Now, apps, 0, new HashSet<string>());
+        var cache = new TrendCache();
+        _ = MemoryViewBuilder.Build(Snapshot(apps), history, hasHistory: true, cache);
+
+        var view = MemoryViewBuilder.Build(Snapshot([App("a", 100), App("b", 50)]), history, hasHistory: true, cache);
+
+        Assert.Equal(100, view.Apps[0].Trend[^1]);
+        Assert.Equal(Enumerable.Repeat(-1L, 48), view.Apps[1].Trend);
+    }
+
+    [Fact]
+    public void A_new_history_rebuilds_the_trends()
+    {
+        var apps = new List<AppGroup> { App("a", 100) };
+        var cache = new TrendCache();
+        var old = new MemoryHistory();
+        old.Record(Now, apps, 0, new HashSet<string>());
+        _ = MemoryViewBuilder.Build(Snapshot(apps), old, hasHistory: true, cache);
+
+        var view = MemoryViewBuilder.Build(Snapshot(apps), new MemoryHistory(), hasHistory: true, cache);
+
+        Assert.Equal(Enumerable.Repeat(-1L, 48), view.Apps[0].Trend);
+    }
 }

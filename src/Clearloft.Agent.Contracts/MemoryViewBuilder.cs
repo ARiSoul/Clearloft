@@ -12,8 +12,17 @@ public static class MemoryViewBuilder
     /// <param name="snapshot">The reading; its apps are already largest first.</param>
     /// <param name="history">The history that the trends come from; empty gives 48 values of -1.</param>
     /// <param name="hasHistory">True when the history has samples to base the trends on.</param>
-    public static MemoryView Build(MemorySnapshot snapshot, MemoryHistory history, bool hasHistory)
+    public static MemoryView Build(MemorySnapshot snapshot, MemoryHistory history, bool hasHistory) =>
+        Build(snapshot, history, hasHistory, cache: null);
+
+    /// <summary>
+    /// Like <see cref="Build(MemorySnapshot, MemoryHistory, bool)"/>, but reuses the trends in <paramref name="cache"/>
+    /// while the history has not recorded since they were made; only apps new to the cache are downsampled.
+    /// </summary>
+    /// <param name="cache">The trends of earlier builds, or null to downsample every app.</param>
+    public static MemoryView Build(MemorySnapshot snapshot, MemoryHistory history, bool hasHistory, TrendCache? cache)
     {
+        cache?.Prepare(history);
         Dictionary<string, LeakTrend>? leaks = null;
         foreach (var suspect in snapshot.Suspects)
         {
@@ -36,9 +45,44 @@ public static class MemoryViewBuilder
                 app.PrivateBytes,
                 app.WorkingSetBytes,
                 leak,
-                TrendSampler.Downsample(history.Series(app.Id), snapshot.AtUtc));
+                cache?.Get(app.Id, history, snapshot.AtUtc) ?? TrendSampler.Downsample(history.Series(app.Id), snapshot.AtUtc));
         }
 
         return new MemoryView(snapshot.AtUtc, snapshot.System, apps, snapshot.UnreadableProcesses, snapshot.Warnings, hasHistory);
+    }
+}
+
+/// <summary>
+/// The trends of the last views, kept until the history records again (once a minute), so a view every few seconds
+/// does not copy and downsample every series. Not thread-safe: use it from the thread that builds the views.
+/// </summary>
+/// <remarks>A cached trend was made at an earlier moment of the same minute; its buckets differ by less than a minute.</remarks>
+public sealed class TrendCache
+{
+    private readonly Dictionary<string, long[]> _trends = new(StringComparer.Ordinal);
+    private MemoryHistory? _history;
+    private long _version;
+
+    /// <summary>Drops the cached trends when <paramref name="history"/> is another one or has recorded since.</summary>
+    internal void Prepare(MemoryHistory history)
+    {
+        if (!ReferenceEquals(history, _history) || history.Version != _version)
+        {
+            _trends.Clear();
+            _history = history;
+            _version = history.Version;
+        }
+    }
+
+    /// <summary>The trend of one app: the cached one, or a new one that is cached.</summary>
+    internal long[] Get(string appId, MemoryHistory history, DateTime nowUtc)
+    {
+        if (!_trends.TryGetValue(appId, out var trend))
+        {
+            trend = TrendSampler.Downsample(history.Series(appId), nowUtc);
+            _trends[appId] = trend;
+        }
+
+        return trend;
     }
 }

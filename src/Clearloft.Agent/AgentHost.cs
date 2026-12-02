@@ -58,6 +58,9 @@ internal sealed class AgentHost
     private readonly CancellationTokenSource _stop = new();
     private readonly PendingNotice _notice = new();
 
+    /// <summary>The trends of the views, reused until the history records again (once a minute).</summary>
+    private readonly TrendCache _trends = new();
+
     private AgentSettings _settings;
     private nint _hwnd;
     private uint _taskbarCreatedMessage;
@@ -305,7 +308,8 @@ internal sealed class AgentHost
 
     /// <summary>
     /// Runs on a pipe thread for each snapshot request: only posts a message, and only when the host is not in the
-    /// 2-second mode already. A request that comes while the host leaves that mode posts nothing; the next one does.
+    /// 2-second mode already. A request that renews the lease while the host leaves that mode can still see the mode
+    /// on and post nothing; <see cref="LeaveViewMode"/> checks the lease again after it turns the mode off.
     /// </summary>
     private void OnViewRequestedFromPipe()
     {
@@ -315,8 +319,8 @@ internal sealed class AgentHost
         }
     }
 
-    /// <summary>Switches to the 2-second mode with the PDH counters open, and takes a sample at once.</summary>
-    private void EnterViewMode()
+    /// <summary>Switches to the 2-second mode with the PDH counters open, and takes a sample at once when <paramref name="sampleNow"/>.</summary>
+    private void EnterViewMode(bool sampleNow = true)
     {
         if (_viewMode || _shutDown)
         {
@@ -326,13 +330,26 @@ internal sealed class AgentHost
         Volatile.Write(ref _viewMode, true);
         _reader.IncludeListCounters = true;
         SetTimer(_hwnd, SampleTimerId, ToTimerMs(ViewSampleInterval), 0);
-        Sample();
+        if (sampleNow)
+        {
+            Sample();
+        }
     }
 
-    /// <summary>Switches back to the normal interval, closes the PDH query and stops building views. The last view stays published.</summary>
+    /// <summary>
+    /// Switches back to the normal interval, closes the PDH query and stops building views. The last view stays published.
+    /// Runs from <see cref="Sample"/>, which then samples in whatever mode this leaves.
+    /// </summary>
     private void LeaveViewMode()
     {
-        Volatile.Write(ref _viewMode, false);
+        // A full fence, then the lease again: a renewal that saw the mode still on did not post, so catch it here.
+        Interlocked.Exchange(ref _viewMode, false);
+        if (_state.Lease.IsActive)
+        {
+            EnterViewMode(sampleNow: false);
+            return;
+        }
+
         _reader.IncludeListCounters = false;
         SetTimer(_hwnd, SampleTimerId, ToTimerMs(SampleInterval()), 0);
 
@@ -352,7 +369,7 @@ internal sealed class AgentHost
             MemorySnapshot snapshot = _monitor.Sample();
             if (_viewMode)
             {
-                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true));
+                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends));
             }
         }
         catch (Exception e)

@@ -20,6 +20,9 @@ public sealed class MemoryHistory
     private readonly Ring _nonPaged = new();
     private DateTime _lastUtc = DateTime.MinValue;
 
+    /// <summary>Grows by one with each accepted <see cref="Record"/>, so a caller can tell that the series changed.</summary>
+    public long Version { get; private set; }
+
     /// <summary>The ids of the apps that have a history, as computed by the last <see cref="Record"/>.</summary>
     /// <remarks>A live view: the next <see cref="Record"/> changes it. Copy it to keep it.</remarks>
     public IReadOnlyCollection<string> TrackedIds => _rings.Keys;
@@ -37,6 +40,7 @@ public sealed class MemoryHistory
         if (atUtc < _lastUtc)
             return;
         _lastUtc = atUtc;
+        Version++;
 
         var bytesById = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var app in apps)
