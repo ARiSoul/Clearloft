@@ -297,3 +297,26 @@
 - [ ] **Step 2: Docs** — `README.md` Memory section: focus mode (what it changes, that it is undone on turn-off, exit and after a crash, the measure) and Restart. `CHANGELOG.md` under Unreleased → Added: "**Focus mode.** Lowers the memory priority of background apps and trims the idle ones, follows the app you switch to, and undoes everything when turned off, at exit and after a crash. The Memory view shows the available memory, the committed memory and the pages read from disk before and a minute after." and "**Restart a leaking app.** The Memory view asks the app to close and starts it again; if it does not close, it offers to end it, with a warning."
 - [ ] **Step 3: Write the hand checks for the user in the PR body** (not done by the subagent): focus mode on a PC under memory pressure (a browser with many tabs plus a game), with the before/after numbers copied into the PR; a restart of a packaged app (for example Notepad); an update with focus mode on.
 - [ ] **Step 4: Commit**, push the branch, open the PR.
+
+---
+
+## Outcome and items carried to part 5
+
+Built as planned, with these changes from the reviews (all in this branch):
+- Focus mode writes `focus.json` before it changes any priority (record, save, set), so a crash never loses an original priority.
+- The foreground hook stays installed for the agent's whole life. The tracker ignores the agent itself (the tray menu) and the shell (taskbar, Start), so opening the menu does not lower the user's app.
+- `CloseWindows` keeps the process handle open while it posts `WM_CLOSE`, so a reused process id never gets the message.
+- The Memory view offers **Restart** only for apps the agent may restart (`AppMemoryView.CanRestart`; a missing field reads as true).
+- An app that exits before its windows are counted goes on to start again, instead of to **End and restart**.
+- A failed start writes its HRESULT or Win32 error to the agent's log. A guard stops a second start while the first one runs.
+- The idle check has a 5 s tolerance, so it runs once a minute in the 60-second mode, not every 2 minutes.
+
+Measured on a portable `0.1.5-test7` copy with the real GitHub source and a seeded 24-hour history: no view 17.75 MB at 10 minutes and 17.64 MB at 30 minutes; 2-second mode 19.34 MB at 10 minutes; focus mode on (3 probes) 18.08 MB at 10 minutes and 19.05 MB at 30 minutes. All under the 20 MB limit.
+
+For part 5 to pick up:
+- Startup apps.
+- The hand checks in the PR: focus mode under memory pressure, a restart of a packaged app (Notepad), an update with focus mode on.
+- Not verified: the COM apartment of the agent's window thread when it calls `IApplicationActivationManager`; the call blocks that thread while the app starts.
+- UWP apps hosted by `ApplicationFrameHost` never close from `WM_CLOSE` to their frame, so they always go to **End and restart**.
+- In focus mode, memory grew about 1 MB from 10 to 30 minutes; check it in a longer run.
+- Smaller items deferred from the reviews: a `setFocus` reply shows the state before the queued change; `SendActionAsync` drops its result; the last action status never expires; a partial End leaves the app half ended and not started again; restarted apps inherit the agent's environment; the tracked foreground can be stale at Enable; a failed Enable hides its cause; a failed `SetWinEventHook` falls back to the live foreground; the exit check uses the exit time instead of `STILL_ACTIVE`; `AppRestarter.Start` retries every 500 ms if the control throws; a few test gaps (MaxNotChangedApps, the Tick rate, the view model, `CloseWindows`).
