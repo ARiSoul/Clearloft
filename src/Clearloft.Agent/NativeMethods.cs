@@ -16,8 +16,6 @@ internal static unsafe partial class NativeMethods
     internal const uint WM_USER = 0x0400;
     internal const uint WM_APP = 0x8000;
 
-    internal const uint NIN_BALLOONHIDE = WM_USER + 3;
-    internal const uint NIN_BALLOONTIMEOUT = WM_USER + 4;
     internal const uint NIN_BALLOONUSERCLICK = WM_USER + 5;
     internal const nint PBT_APMRESUMEAUTOMATIC = 0x0012;
     internal const uint DEVICE_NOTIFY_WINDOW_HANDLE = 0;

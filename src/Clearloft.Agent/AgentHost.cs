@@ -66,7 +66,7 @@ internal sealed class AgentHost
     /// <summary>The suspects list of the last sample. The monitor makes a new list only when it analyses again.</summary>
     private IReadOnlyList<LeakSuspect>? _lastSuspects;
 
-    /// <summary>The notice on screen (or the last one shown): decides what a click on it opens. Null when none.</summary>
+    /// <summary>The last notice shown: decides what a click opens. A timed-out notice stays in the notification centre, so only a click or a newer notice changes it.</summary>
     private ShownNotice? _lastNotice;
 
     private AgentSettings _settings;
@@ -267,11 +267,6 @@ internal sealed class AgentHost
                 ShownNotice? clicked = _lastNotice;
                 _lastNotice = null;
                 StartApp(clicked?.LeakAppId is { } appId ? LaunchArguments.ForMemory(appId) : null);
-                break;
-
-            case NIN_BALLOONTIMEOUT:
-            case NIN_BALLOONHIDE:
-                _lastNotice = null;
                 break;
         }
     }
@@ -527,15 +522,7 @@ internal sealed class AgentHost
             return;
         }
 
-        LeakSuspect? next = null;
-        foreach (LeakSuspect suspect in snapshot.Suspects)
-        {
-            if (_leakThrottle.ShouldNotify(suspect.AppId) && (next is null || suspect.Trend.GrowthBytes > next.Trend.GrowthBytes))
-            {
-                next = suspect;
-            }
-        }
-
+        LeakSuspect? next = _leakThrottle.Pick(snapshot.Suspects);
         if (next is null)
         {
             return;
@@ -555,6 +542,10 @@ internal sealed class AgentHost
         _settings = settings;
         _store.Save(settings);
     }
+
+    /// <summary>The command line for <paramref name="path"/>: the quoted path, then <paramref name="arguments"/> when given.</summary>
+    internal static string CommandLine(string path, string? arguments) =>
+        "\"" + path + "\"" + (arguments is null ? "" : " " + arguments);
 
     /// <summary>Starts Clearloft.exe from the agent's folder. Does nothing when it is not there.</summary>
     private static unsafe void StartApp(string? arguments = null)

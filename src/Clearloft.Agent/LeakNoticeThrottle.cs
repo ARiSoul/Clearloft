@@ -1,3 +1,5 @@
+using Clearloft.Memory;
+
 namespace Clearloft.Agent;
 
 /// <summary>
@@ -26,6 +28,21 @@ internal sealed class LeakNoticeThrottle(TimeProvider time)
         }
 
         _shown[appId] = now;
+    }
+
+    /// <summary>The suspect with the largest growth among those not throttled, or null.</summary>
+    public LeakSuspect? Pick(IEnumerable<LeakSuspect> suspects)
+    {
+        LeakSuspect? best = null;
+        foreach (LeakSuspect suspect in suspects)
+        {
+            if (ShouldNotify(suspect.AppId) && (best is null || suspect.Trend.GrowthBytes > best.Trend.GrowthBytes))
+            {
+                best = suspect;
+            }
+        }
+
+        return best;
     }
 
     /// <summary>The hours in a leak notice: whole hours from <paramref name="sinceUtc"/> to <paramref name="nowUtc"/>, at least 1.</summary>

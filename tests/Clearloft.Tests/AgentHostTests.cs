@@ -186,6 +186,37 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void The_start_command_line_carries_the_arguments()
+    {
+        const string path = @"C:Program FilesClearloftClearloft.exe";
+        const string id = "My App \"x\" dir\\";
+
+        string line = AgentHost.CommandLine(path, LaunchArguments.ForMemory(id));
+        IReadOnlyList<string> parts = LaunchArguments.Split(line);
+
+        Assert.Equal([path, "--memory", id], parts);
+        Assert.Equal(id, LaunchArguments.MemoryAppId(parts.Skip(1).ToList()));
+        Assert.Equal("\"" + path + "\"", AgentHost.CommandLine(path, null));
+    }
+
+    [Fact]
+    public void The_notice_goes_to_the_largest_growth_that_is_not_throttled()
+    {
+        var clock = new FakeTimeProvider();
+        var throttle = new LeakNoticeThrottle(clock);
+        Clearloft.Memory.LeakSuspect Suspect(string id, long growth) =>
+            new(id, id, new Clearloft.Memory.LeakTrend(clock.UtcNow.UtcDateTime, growth, 1));
+        Clearloft.Memory.LeakSuspect[] both = [Suspect("a", 100), Suspect("b", 200)];
+
+        Assert.Equal("b", throttle.Pick(both)?.AppId);
+        throttle.MarkShown("b");
+        Assert.Equal("a", throttle.Pick(both)?.AppId);
+        throttle.MarkShown("a");
+        Assert.Null(throttle.Pick(both));
+        Assert.Null(throttle.Pick([]));
+    }
+
+    [Fact]
     public void An_old_settings_file_without_notifications_means_on()
     {
         string folder = Path.Combine(Path.GetTempPath(), "clearloft-test-" + Guid.NewGuid().ToString("N"));
