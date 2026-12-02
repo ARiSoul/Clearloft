@@ -105,6 +105,21 @@ public sealed class AgentPipeTests
             Assert.Equal(Answer, await client.SendAsync(AgentCommands.Hello, TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task The_server_reuses_its_pipe_instances()
+    {
+        var pipe = NewPipeName();
+        await using var server = new AgentServer(pipe, "9.9.9", new FakeHandler(_ => Answer));
+        server.Start();
+        var client = new AgentClient(pipe);
+
+        for (var i = 0; i < 20; i++)
+            Assert.Equal(Answer, await client.SendAsync(AgentCommands.Hello, TestContext.Current.CancellationToken));
+
+        // One instance per accept loop, plus one for each failed connection (none here).
+        Assert.InRange(server.InstancesCreated, 1, 4 + server.ConnectionErrors);
+    }
+
     /// <summary>Sends one request with the given protocol version, as a window of another version would.</summary>
     private static async Task<AgentResponse?> SendRawAsync(string pipe, AgentRequest request)
     {

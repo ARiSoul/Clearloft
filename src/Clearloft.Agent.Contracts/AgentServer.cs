@@ -21,8 +21,13 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
     private static readonly TimeSpan FirstRetryDelay = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan LastRetryDelay = TimeSpan.FromSeconds(5);
 
+    /// <summary>Takes the bytes read while the server waits for a client to close; shared, as they are never used.</summary>
+    private static readonly byte[] DrainBuffer = new byte[1];
+
     private readonly CancellationTokenSource _stop = new();
     private Task[] _loops = [];
+    private int _instancesCreated;
+    private int _connectionErrors;
 
     /// <summary>Starts the accept loops. Call it once.</summary>
     public void Start()
@@ -36,36 +41,69 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
         _loops = loops;
     }
 
+    /// <summary>How many pipe instances the server has made: one per accept loop, plus one after each failed connection.</summary>
+    internal int InstancesCreated => Volatile.Read(ref _instancesCreated);
+
+    /// <summary>How many connections failed with a pipe error, so that their instance was made again.</summary>
+    internal int ConnectionErrors => Volatile.Read(ref _connectionErrors);
+
+    /// <summary>
+    /// Serves one connection after another on the same pipe instance: <c>Disconnect</c> and wait again. Only an error
+    /// makes a new instance, so a client every 2 seconds does not allocate a pipe (and its buffers) each time.
+    /// </summary>
     private async Task AcceptLoopAsync(CancellationToken stop)
     {
         var retryDelay = FirstRetryDelay;
-        while (!stop.IsCancellationRequested)
+        NamedPipeServerStream? pipe = null;
+        try
         {
-            try
+            while (!stop.IsCancellationRequested)
             {
-                await using var pipe = new NamedPipeServerStream(
-                    pipeName,
-                    PipeDirection.InOut,
-                    MaxConnections,
-                    PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
-                retryDelay = FirstRetryDelay;
-                await ServeAsync(pipe, stop).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            {
-                return;
-            }
-            catch (Exception)
-            {
-                // A client error or a pipe error must not stop the loop. Pause, longer after each failure in a
-                // row (up to 5 s), so a persistent failure (for example no free pipe instance) does not spin.
-                try { await Task.Delay(retryDelay, stop).ConfigureAwait(false); }
-                catch (OperationCanceledException) { return; }
+                try
+                {
+                    if (pipe is null)
+                    {
+                        pipe = new NamedPipeServerStream(
+                            pipeName,
+                            PipeDirection.InOut,
+                            MaxConnections,
+                            PipeTransmissionMode.Byte,
+                            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                        Interlocked.Increment(ref _instancesCreated);
+                    }
 
-                retryDelay = retryDelay * 2 < LastRetryDelay ? retryDelay * 2 : LastRetryDelay;
+                    await pipe.WaitForConnectionAsync(stop).ConfigureAwait(false);
+                    retryDelay = FirstRetryDelay;
+                    await ServeAsync(pipe, stop).ConfigureAwait(false);
+                    pipe.Disconnect();
+                }
+                catch (OperationCanceledException) when (stop.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    // A client error or a pipe error must not stop the loop. Make the instance again, and pause, longer
+                    // after each failure in a row (up to 5 s), so a persistent failure (for example no free pipe
+                    // instance) does not spin.
+                    Interlocked.Increment(ref _connectionErrors);
+                    if (pipe is not null)
+                    {
+                        await pipe.DisposeAsync().ConfigureAwait(false);
+                        pipe = null;
+                    }
+
+                    try { await Task.Delay(retryDelay, stop).ConfigureAwait(false); }
+                    catch (OperationCanceledException) { return; }
+
+                    retryDelay = retryDelay * 2 < LastRetryDelay ? retryDelay * 2 : LastRetryDelay;
+                }
             }
+        }
+        finally
+        {
+            if (pipe is not null)
+                await pipe.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -96,11 +134,17 @@ public sealed class AgentServer(string pipeName, string agentVersion, IAgentRequ
         try
         {
             await AgentFraming.WriteAsync(pipe, response, AgentProtocol.ResponseInfo, timeout.Token).ConfigureAwait(false);
+
+            // Disconnect discards what the client has not read yet: wait until it has read the answer and closed its
+            // end (a read then returns 0 or fails). The bytes read here are ignored; one request per connection.
+            while (await pipe.ReadAsync(DrainBuffer, timeout.Token).ConfigureAwait(false) > 0)
+            {
+            }
         }
-        catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException
-                                      or OperationCanceledException)
+        catch (Exception e) when ((e is IOException or ObjectDisposedException or InvalidOperationException
+                                       or OperationCanceledException) && !stop.IsCancellationRequested)
         {
-            // The pipe is not writable any more. Drop the connection.
+            // The pipe is not writable any more, or the client closed or kept it open too long. Drop the connection.
         }
     }
 

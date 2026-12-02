@@ -76,10 +76,11 @@ public static class AgentFraming
         if (body.Length > AgentProtocol.MaxFrameBytes)
             throw new InvalidDataException("The frame is larger than the limit.");
 
-        var frame = new byte[4 + body.Length];
-        BinaryPrimitives.WriteInt32LittleEndian(frame, body.Length);
-        body.CopyTo(frame, 4);
-        await s.WriteAsync(frame, ct).ConfigureAwait(false);
+        // The length prefix, then the body: two writes, so the body is not copied into a frame (the pipe is in byte mode).
+        var prefix = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(prefix, body.Length);
+        await s.WriteAsync(prefix, ct).ConfigureAwait(false);
+        await s.WriteAsync(body, ct).ConfigureAwait(false);
         await s.FlushAsync(ct).ConfigureAwait(false);
     }
 
