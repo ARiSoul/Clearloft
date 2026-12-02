@@ -37,6 +37,7 @@ internal sealed partial class AgentHost
             else if (_focus.Phase == FocusPhase.Off)
             {
                 _focusSaveErrorLogged = false; // A failed save is logged once per focus session.
+                _foreground.Observe(ForegroundProcessId());
                 _focus.RequestOn(_reader.ReadSystem());
             }
         });
@@ -52,19 +53,24 @@ internal sealed partial class AgentHost
                 Sample();
             }
 
-            _focus.Tick(_lastApps, _reader.ReadSystem(), ForegroundProcessId());
+            // The user's app, not the agent: the tray menu leaves the agent's window in the foreground.
+            _focus.Tick(_lastApps, _reader.ReadSystem(), _foreground.Pick(ForegroundProcessId()));
         });
     }
 
     /// <summary>The work of the foreground hook: focus mode follows the foreground window.</summary>
     private void OnForegroundChanged(nint window)
     {
-        if (window == 0 || GetWindowThreadProcessId(window, out uint processId) == 0 || processId == 0)
+        if (window == 0 || GetWindowThreadProcessId(window, out uint processId) == 0)
         {
             return;
         }
 
-        RunFocus(() => _focus.OnForeground((int)processId, _lastApps));
+        // The agent itself (its tray menu) is ignored: the user's app keeps its priority.
+        if (_foreground.Observe((int)processId))
+        {
+            RunFocus(() => _focus.OnForeground((int)processId, _lastApps));
+        }
     }
 
     /// <summary>

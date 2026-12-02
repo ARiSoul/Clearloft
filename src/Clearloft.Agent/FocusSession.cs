@@ -174,3 +174,29 @@ internal sealed class FocusSession(FocusMode mode, IFocusMeter meter, TimeProvid
         Status = new FocusStatus(_phase, mode.Changed, mode.NotChanged, names, _effect);
     }
 }
+
+/// <summary>
+/// Remembers the last foreground process that is not the agent itself. The tray menu makes the agent foreground,
+/// and its hidden window often stays there after the menu closes; focus mode must follow the user's app instead.
+/// </summary>
+/// <param name="ownProcessId">The agent's own process id, which is never kept.</param>
+internal sealed class ForegroundTracker(int ownProcessId)
+{
+    /// <summary>The last foreground process that is not the agent, or 0 when none was seen.</summary>
+    public int Current { get; private set; }
+
+    /// <summary>Keeps <paramref name="processId"/> unless it is 0 or the agent. True when it was kept.</summary>
+    public bool Observe(int processId)
+    {
+        if (processId == 0 || processId == ownProcessId)
+        {
+            return false;
+        }
+
+        Current = processId;
+        return true;
+    }
+
+    /// <summary>The process for the change: <see cref="Current"/>, or <paramref name="currentForeground"/> when none was seen.</summary>
+    public int Pick(int currentForeground) => Current != 0 ? Current : currentForeground;
+}

@@ -114,6 +114,34 @@ public sealed class FocusSessionTests
         Assert.Equal(FocusPhase.Off, session.Status.Phase);
     }
 
+    [Fact]
+    public void The_foreground_tracker_ignores_the_agent_itself()
+    {
+        var tracker = new ForegroundTracker(ownProcessId: 99);
+
+        Assert.True(tracker.Observe(10));
+        Assert.False(tracker.Observe(99));
+        Assert.False(tracker.Observe(0));
+
+        Assert.Equal(10, tracker.Current);
+        Assert.Equal(10, tracker.Pick(currentForeground: 99));
+    }
+
+    [Fact]
+    public void The_foreground_tracker_keeps_the_last_other_process()
+    {
+        var tracker = new ForegroundTracker(ownProcessId: 99);
+        Assert.Equal(0, tracker.Current);
+        Assert.Equal(99, tracker.Pick(currentForeground: 99)); // Nothing seen yet: the foreground as it is.
+
+        tracker.Observe(10);
+        tracker.Observe(20);
+        tracker.Observe(99);
+
+        Assert.Equal(20, tracker.Current);
+        Assert.Equal(20, tracker.Pick(currentForeground: 30));
+    }
+
     private FocusSession NewSession() =>
         new(new FocusMode(controller, journal, time, Context), meter, time);
 

@@ -93,6 +93,9 @@ internal sealed partial class AgentHost
     private bool _focusSaveErrorLogged;
     private bool _focusFailureLogged;
 
+    /// <summary>The last foreground process that is not the agent: the app that focus mode keeps active.</summary>
+    private readonly ForegroundTracker _foreground = new(Environment.ProcessId);
+
     /// <summary>True until the first sample when <see cref="DiagSeedVariable"/> is "1".</summary>
     private bool _seedPending = Environment.GetEnvironmentVariable(DiagSeedVariable) == "1";
 
@@ -303,6 +306,8 @@ internal sealed partial class AgentHost
         switch (trayEvent)
         {
             case WM_CONTEXTMENU:
+                // Before the menu takes the foreground: the user's app, for a focus mode turned on from the menu.
+                _foreground.Observe(ForegroundProcessId());
                 _tray?.ShowMenu(
                     _state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates, _settings.Notifications, _focus.Phase != FocusPhase.Off),
                     x,
