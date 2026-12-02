@@ -188,7 +188,7 @@ public sealed class AgentHostTests
     [Fact]
     public void The_start_command_line_carries_the_arguments()
     {
-        const string path = @"C:Program FilesClearloftClearloft.exe";
+        const string path = @"C:\Program Files\Clearloft\Clearloft.exe";
         const string id = "My App \"x\" dir\\";
 
         string line = AgentHost.CommandLine(path, LaunchArguments.ForMemory(id));

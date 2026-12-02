@@ -558,7 +558,7 @@ internal sealed class AgentHost
         }
 
         // CreateProcessW may write to the command line, so it gets its own buffer.
-        char[] commandLine = ("\"" + path + "\"\0").ToCharArray();
+        char[] commandLine = (CommandLine(path, arguments) + "\0").ToCharArray();
         var startup = new STARTUPINFOW { cb = (uint)sizeof(STARTUPINFOW) };
         PROCESS_INFORMATION process;
         fixed (char* application = path)
