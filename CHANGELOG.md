@@ -6,6 +6,7 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **How memory works.** An info button next to each number in the Memory view explains it in a few sentences, with a link to a page that explains them all, including why Clearloft has no "free memory" button.
 - **Search, filters and sorting.** The folders, largest files, apps and startup lists have a search box and sort by any column; the folder search finds any folder on the scanned drive and highlights the match.
 - **Apps that start with Windows.** The Memory view lists the apps that start when you sign in, with the memory they use now and their publisher, and turns them off or on again with the same setting as Task Manager.
 - **Focus mode.** Lowers the memory priority of background apps and trims the idle ones, follows the app you switch to, and undoes everything when turned off, at exit and after a crash. The Memory view shows the available memory, the committed memory and the pages read from disk before and a minute after.
