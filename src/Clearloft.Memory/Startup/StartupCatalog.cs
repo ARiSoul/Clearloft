@@ -1,10 +1,30 @@
 namespace Clearloft.Memory.Startup;
 
-/// <summary>Lists the apps that start with Windows and turns one on or off through <c>StartupApproved</c>.</summary>
+/// <summary>Which entries a change may write.</summary>
+public enum StartupChange
+{
+    /// <summary>Only the current user's entries: the agent.</summary>
+    UserOnly,
+
+    /// <summary>Only all-users entries (not scheduled tasks): an elevated window.</summary>
+    MachineOnly,
+}
+
+/// <summary>
+/// Lists the apps that start with Windows and turns one on or off through <c>StartupApproved</c>. The logon tasks are
+/// read at most every <see cref="TaskRefreshInterval"/> (or again after <see cref="ForgetTasks"/>): they are slow to
+/// read and read only here. Not thread-safe.
+/// </summary>
 public sealed class StartupCatalog(IStartupSources sources, TimeProvider time)
 {
+    /// <summary>How long a read of the logon tasks stays valid.</summary>
+    public static readonly TimeSpan TaskRefreshInterval = TimeSpan.FromMinutes(5);
+
     private const string OwnRunValue = "Clearloft";
     private const string TaskPrefix = "task:";
+
+    private List<StartupEntry>? _tasks;
+    private DateTimeOffset _tasksReadAt;
 
     private static readonly (StartupScope Scope, StartupSource Source, string Prefix)[] RunSources =
     [
@@ -21,16 +41,23 @@ public sealed class StartupCatalog(IStartupSources sources, TimeProvider time)
 
     public IReadOnlyList<StartupEntry> Read() => ReadAll().Select(item => item.Entry).ToList();
 
-    /// <summary>Writes only the <c>StartupApproved</c> value of the entry. Returns false when it changes nothing.</summary>
-    public bool TrySetEnabled(string id, bool enabled, bool canChangeMachine)
+    /// <summary>The next read reads the logon tasks again.</summary>
+    public void ForgetTasks() => _tasks = null;
+
+    /// <summary>
+    /// Writes only the <c>StartupApproved</c> value of the entry, when this catalog's own read gives it the scope that
+    /// <paramref name="change"/> allows. A scheduled task is never written. Returns false when it changes nothing.
+    /// </summary>
+    public bool TrySetEnabled(string id, bool enabled, StartupChange change)
     {
         var found = ReadAll().FirstOrDefault(item => item.Entry.Id == id);
-        if (found.Location is null)
+        if (found.Location is null || found.Entry.Source == StartupSource.ScheduledTask)
         {
             return false;
         }
 
-        if (found.Entry.Scope == StartupScope.Machine && !canChangeMachine)
+        var allowed = change == StartupChange.MachineOnly ? StartupScope.Machine : StartupScope.User;
+        if (found.Entry.Scope != allowed || found.Location.Scope != allowed)
         {
             return false;
         }
@@ -78,16 +105,35 @@ public sealed class StartupCatalog(IStartupSources sources, TimeProvider time)
 
         Collect(items, () =>
         {
-            foreach (var (path, name, executable, enabled) in sources.LogonTasks())
+            foreach (var entry in TaskEntries())
             {
-                var entry = new StartupEntry(
-                    (TaskPrefix + path).ToLowerInvariant(), name, StartupScope.Machine, StartupSource.ScheduledTask,
-                    executable, executable is null ? null : SafePublisher(executable), enabled);
                 items.Add((entry, null));
             }
         });
 
         return items;
+    }
+
+    /// <summary>The logon tasks, from the last read while it is newer than <see cref="TaskRefreshInterval"/>.</summary>
+    private List<StartupEntry> TaskEntries()
+    {
+        var now = time.GetUtcNow();
+        if (_tasks is not null && now - _tasksReadAt < TaskRefreshInterval)
+        {
+            return _tasks;
+        }
+
+        var tasks = new List<StartupEntry>();
+        foreach (var (path, name, executable, enabled) in sources.LogonTasks())
+        {
+            tasks.Add(new StartupEntry(
+                (TaskPrefix + path).ToLowerInvariant(), name, StartupScope.Machine, StartupSource.ScheduledTask,
+                executable, executable is null ? null : SafePublisher(executable), enabled));
+        }
+
+        _tasks = tasks;
+        _tasksReadAt = now;
+        return tasks;
     }
 
     private static void Collect(List<(StartupEntry, StartupLocation?)> items, Action read)

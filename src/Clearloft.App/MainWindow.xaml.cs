@@ -23,6 +23,7 @@ public sealed partial class MainWindow : Window
         Memory = memory;
         InitializeComponent();
         MemoryContent.ViewModel = memory;
+        MemoryContent.RestartAsAdministratorCommand = viewModel.RestartAsAdministratorCommand;
 
         windowContext.Handle = WinRT.Interop.WindowNative.GetWindowHandle(this);
         windowContext.WindowId = AppWindow.Id;

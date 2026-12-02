@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Windows.Input;
 using Clearloft.App.ViewModels;
 using Clearloft.App.Services;
 using Microsoft.UI.Xaml;
@@ -39,6 +40,9 @@ public sealed partial class MemoryView : UserControl
             UpdateComposition();
         }
     }
+
+    /// <summary>The window's Restart as administrator command, for the button on the admin hint. Set it before the view loads.</summary>
+    public ICommand? RestartAsAdministratorCommand { get; set; }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -99,8 +103,14 @@ public sealed partial class MemoryView : UserControl
         }
     }
 
-    private void TabsBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
-        ViewModel.ShowsStartupTab = ReferenceEquals(sender.SelectedItem, StartupTabItem);
+    /// <summary>The bar can raise this during <c>InitializeComponent</c>, before the view model is set.</summary>
+    private void TabsBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_viewModel is { } viewModel)
+        {
+            viewModel.ShowsStartupTab = ReferenceEquals(sender.SelectedItem, StartupTabItem);
+        }
+    }
 
     /// <summary>
     /// The switch also raises Toggled when the binding sets it from a poll or after a failed change: then IsOn equals

@@ -272,7 +272,13 @@
                 IsOpen="{x:Bind ViewModel.ShowsStartupAdminHint, Mode=OneWay}"
                 IsClosable="False"
                 Severity="Informational"
-                Message="{x:Bind loc:Loc.Get('Memory_StartupNeedsAdminHint')}" />
+                Message="{x:Bind loc:Loc.Get('Memory_StartupNeedsAdminHint')}">
+                <InfoBar.ActionButton>
+                    <Button
+                        Content="{x:Bind loc:Loc.Get('App_RestartAsAdmin')}"
+                        Command="{x:Bind RestartAsAdministratorCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
             <Grid Grid.Row="4" RowSpacing="4" Visibility="{x:Bind ViewModel.ShowsStartupList, Mode=OneWay}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

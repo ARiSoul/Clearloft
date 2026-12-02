@@ -687,12 +687,15 @@ public sealed partial class MemoryViewModel(
         return done;
     }
 
-    /// <summary>Writes a machine entry off the UI thread. An error of the registry counts as a failed change.</summary>
+    /// <summary>
+    /// Writes a machine entry off the UI thread. The catalog writes only an entry that its own read gives as all-users
+    /// (not a scheduled task): the agent's scope label is not trusted. An error of the registry counts as a failed change.
+    /// </summary>
     private async Task<bool> ChangeMachineEntryAsync(string id, bool on)
     {
         try
         {
-            return await Task.Run(() => createStartupCatalog().TrySetEnabled(id, on, canChangeMachine: true));
+            return await Task.Run(() => createStartupCatalog().TrySetEnabled(id, on, StartupChange.MachineOnly));
         }
         catch (Exception ex)
         {

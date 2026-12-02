@@ -120,6 +120,44 @@ public sealed class StartupListTests
     }
 
     [Fact]
+    public void The_order_changes_only_when_the_catalog_is_read_again()
+    {
+        _sources.UserRun.Add(("A", @"C:\a.exe"));
+        _sources.UserRun.Add(("B", @"C:\b.exe"));
+        var list = List();
+        Assert.Equal(["A", "B"], list.Views([Group(@"c:\a.exe", 200), Group(@"c:\b.exe", 100)])!.Select(v => v.Name));
+        Assert.True(list.LastViewsRead);
+
+        // The next samples: B now uses more, but the rows stay where they are; only the memory changes.
+        _time.Advance(TimeSpan.FromSeconds(2));
+        var views = list.Views([Group(@"c:\a.exe", 100), Group(@"c:\b.exe", 200)])!;
+        Assert.Equal(["A", "B"], views.Select(v => v.Name));
+        Assert.Equal([100L, 200L], views.Select(v => v.PrivateBytes!.Value));
+        Assert.False(list.LastViewsRead);
+
+        // The next catalog read sorts again.
+        _time.Advance(StartupList.RefreshInterval);
+        Assert.Equal(["B", "A"], list.Views([Group(@"c:\a.exe", 100), Group(@"c:\b.exe", 200)])!.Select(v => v.Name));
+        Assert.True(list.LastViewsRead);
+        Assert.Equal(2, list.ReadCount);
+    }
+
+    [Fact]
+    public void A_refresh_reads_the_logon_tasks_again()
+    {
+        var list = List();
+        list.Views([]);
+        _time.Advance(StartupList.RefreshInterval);
+        list.Views([]);
+        Assert.Equal(1, _sources.TaskReads);
+
+        list.Invalidate();
+        list.Views([]);
+
+        Assert.Equal(2, _sources.TaskReads);
+    }
+
+    [Fact]
     public void An_entry_that_vanished_before_the_click_is_refused_and_dropped()
     {
         _sources.UserRun.Add(("A", @"C:\A\a.exe"));
@@ -167,7 +205,13 @@ public sealed class StartupListTests
 
         public IReadOnlyList<(string FileName, string? TargetPath)> StartupFolder(StartupScope scope) => [];
 
-        public IReadOnlyList<(string Path, string Name, string? ExecutablePath, bool Enabled)> LogonTasks() => [];
+        public int TaskReads { get; private set; }
+
+        public IReadOnlyList<(string Path, string Name, string? ExecutablePath, bool Enabled)> LogonTasks()
+        {
+            TaskReads++;
+            return [];
+        }
 
         public byte[]? ReadApproved(StartupLocation location) => Approved.GetValueOrDefault(location);
 

@@ -94,7 +94,7 @@ public sealed class StartupCatalogTests
         var catalog = Catalog();
         Assert.Equal(["run:user:discord", "folder:user:discord.lnk"], catalog.Read().Select(e => e.Id));
 
-        Assert.True(catalog.TrySetEnabled("folder:user:discord.lnk", false, canChangeMachine: false));
+        Assert.True(catalog.TrySetEnabled("folder:user:discord.lnk", false, StartupChange.UserOnly));
 
         var write = Assert.Single(_sources.Writes);
         Assert.Equal(Loc(StartupScope.User, StartupSource.StartupFolder, "Discord.lnk"), write.Location);
@@ -105,7 +105,7 @@ public sealed class StartupCatalogTests
     {
         Populate();
 
-        Assert.True(Catalog().TrySetEnabled("run:user:discord", false, canChangeMachine: false));
+        Assert.True(Catalog().TrySetEnabled("run:user:discord", false, StartupChange.UserOnly));
 
         var write = Assert.Single(_sources.Writes);
         Assert.Equal(Loc(StartupScope.User, StartupSource.Run, "Discord"), write.Location);
@@ -117,7 +117,7 @@ public sealed class StartupCatalogTests
     {
         Populate();
 
-        Assert.True(Catalog().TrySetEnabled("run:user:discord", true, canChangeMachine: false));
+        Assert.True(Catalog().TrySetEnabled("run:user:discord", true, StartupChange.UserOnly));
 
         var write = Assert.Single(_sources.Writes);
         Assert.Equal(StartupApproved.Enabled(), write.Value);
@@ -128,7 +128,7 @@ public sealed class StartupCatalogTests
     {
         Populate();
 
-        Assert.False(Catalog().TrySetEnabled("run:user:nothing", false, canChangeMachine: true));
+        Assert.False(Catalog().TrySetEnabled("run:user:nothing", false, StartupChange.MachineOnly));
         Assert.Empty(_sources.Writes);
     }
 
@@ -137,7 +137,7 @@ public sealed class StartupCatalogTests
     {
         Populate();
 
-        Assert.False(Catalog().TrySetEnabled("task:\\vendor\\updater", false, canChangeMachine: true));
+        Assert.False(Catalog().TrySetEnabled("task:\\vendor\\updater", false, StartupChange.MachineOnly));
         Assert.Empty(_sources.Writes);
     }
 
@@ -147,11 +147,77 @@ public sealed class StartupCatalogTests
         Populate();
         var catalog = Catalog();
 
-        Assert.False(catalog.TrySetEnabled("run:machine:x", false, canChangeMachine: false));
+        Assert.False(catalog.TrySetEnabled("run:machine:x", false, StartupChange.UserOnly));
         Assert.Empty(_sources.Writes);
 
-        Assert.True(catalog.TrySetEnabled("run:machine:x", false, canChangeMachine: true));
+        Assert.True(catalog.TrySetEnabled("run:machine:x", false, StartupChange.MachineOnly));
         Assert.Equal(Loc(StartupScope.Machine, StartupSource.Run, "X"), Assert.Single(_sources.Writes).Location);
+    }
+
+    [Theory]
+    [InlineData("run:user:discord")]
+    [InlineData("folder:user:a.lnk")]
+    [InlineData("task:\\vendor\\updater")]
+    public void The_machine_only_change_refuses_a_user_entry_and_a_task(string id)
+    {
+        Populate();
+
+        // The elevated window: whatever scope the agent gave the id, only the catalog's own read counts.
+        Assert.False(Catalog().TrySetEnabled(id, false, StartupChange.MachineOnly));
+        Assert.Empty(_sources.Writes);
+    }
+
+    [Fact]
+    public void The_machine_only_change_writes_a_common_startup_folder_entry()
+    {
+        Populate();
+
+        Assert.True(Catalog().TrySetEnabled("folder:common:b.lnk", false, StartupChange.MachineOnly));
+        Assert.Equal(Loc(StartupScope.Machine, StartupSource.StartupFolder, "b.lnk"), Assert.Single(_sources.Writes).Location);
+    }
+
+    [Fact]
+    public void The_logon_tasks_are_read_at_most_every_5_minutes()
+    {
+        Populate();
+        var catalog = Catalog();
+
+        catalog.Read();
+        _time.Advance(TimeSpan.FromMinutes(4));
+        _sources.Tasks = [("\\vendor\\other", "other", "C:\\o.exe", true)];
+        Assert.Contains(catalog.Read(), e => e.Id == "task:\\vendor\\updater");
+        Assert.Equal(1, _sources.TaskReads);
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Contains(catalog.Read(), e => e.Id == "task:\\vendor\\other");
+        Assert.Equal(2, _sources.TaskReads);
+        Assert.Equal(TimeSpan.FromMinutes(5), StartupCatalog.TaskRefreshInterval);
+    }
+
+    [Fact]
+    public void Forgetting_the_tasks_reads_them_at_the_next_read()
+    {
+        Populate();
+        var catalog = Catalog();
+
+        catalog.Read();
+        catalog.ForgetTasks();
+        catalog.Read();
+
+        Assert.Equal(2, _sources.TaskReads);
+    }
+
+    [Fact]
+    public void The_run_values_are_read_at_every_read()
+    {
+        Populate();
+        var catalog = Catalog();
+
+        catalog.Read();
+        _sources.Approved[Loc(StartupScope.User, StartupSource.Run, "Discord")] = StartupApproved.Disabled(_time.GetUtcNow().UtcDateTime);
+
+        Assert.False(catalog.Read().Single(e => e.Id == "run:user:discord").Enabled);
+        Assert.Equal(1, _sources.TaskReads);
     }
 
     [Fact]
@@ -190,7 +256,13 @@ public sealed class StartupCatalogTests
             return Folder.TryGetValue(scope, out var list) ? list : [];
         }
 
-        public IReadOnlyList<(string Path, string Name, string? ExecutablePath, bool Enabled)> LogonTasks() => Tasks;
+        public int TaskReads { get; private set; }
+
+        public IReadOnlyList<(string Path, string Name, string? ExecutablePath, bool Enabled)> LogonTasks()
+        {
+            TaskReads++;
+            return Tasks;
+        }
 
         public byte[]? ReadApproved(StartupLocation location) => Approved.GetValueOrDefault(location);
 
