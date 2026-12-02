@@ -88,4 +88,64 @@ public sealed class StartupAppItemViewModelTests
         Assert.False(item.IsOn);
         Assert.Equal(ByteSize.Format(FourHundredTwentyMegabytes), item.MemoryText);
     }
+
+    private static (StartupAppItemViewModel Item, FakeTimeProvider Clock) SentChange()
+    {
+        var clock = new FakeTimeProvider();
+        var item = new StartupAppItemViewModel(View(enabled: true), isElevated: false, clock);
+        item.BeginChange(on: false);
+        item.EndChange(sent: true);
+        return (item, clock);
+    }
+
+    [Fact]
+    public void A_poll_with_the_old_value_during_the_hold_keeps_the_requested_value()
+    {
+        (StartupAppItemViewModel item, FakeTimeProvider clock) = SentChange();
+        clock.Advance(StartupAppItemViewModel.RequestHold - TimeSpan.FromSeconds(1));
+
+        bool failed = item.Update(View(enabled: true));
+
+        Assert.False(failed);
+        Assert.False(item.IsOn);
+    }
+
+    [Fact]
+    public void A_matching_poll_ends_the_hold()
+    {
+        (StartupAppItemViewModel item, FakeTimeProvider clock) = SentChange();
+
+        Assert.False(item.Update(View(enabled: false)));
+        clock.Advance(StartupAppItemViewModel.RequestHold + TimeSpan.FromSeconds(1));
+
+        // The hold is over: a later change by someone else shows, and it is not a failure.
+        Assert.False(item.Update(View(enabled: true)));
+        Assert.True(item.IsOn);
+    }
+
+    [Fact]
+    public void An_expired_hold_with_the_old_value_reports_failure_and_sets_the_switch_back()
+    {
+        (StartupAppItemViewModel item, FakeTimeProvider clock) = SentChange();
+        clock.Advance(StartupAppItemViewModel.RequestHold + TimeSpan.FromSeconds(1));
+
+        bool failed = item.Update(View(enabled: true));
+
+        Assert.True(failed);
+        Assert.True(item.IsOn);
+        Assert.False(item.Update(View(enabled: true)));
+    }
+
+    [Fact]
+    public void A_change_that_was_not_sent_sets_the_switch_back()
+    {
+        var item = new StartupAppItemViewModel(View(enabled: true), isElevated: false);
+        item.BeginChange(on: false);
+        Assert.False(item.CanToggle);
+
+        item.EndChange(sent: false);
+
+        Assert.True(item.IsOn);
+        Assert.True(item.CanToggle);
+    }
 }

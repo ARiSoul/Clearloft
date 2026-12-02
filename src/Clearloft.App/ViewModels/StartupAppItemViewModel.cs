@@ -12,11 +12,20 @@ namespace Clearloft.App.ViewModels;
 /// </summary>
 public sealed partial class StartupAppItemViewModel : ObservableObject
 {
-    private readonly bool _isElevated;
+    /// <summary>How long the switch keeps the requested value while the list still shows the old one.</summary>
+    public static readonly TimeSpan RequestHold = TimeSpan.FromSeconds(5);
 
-    public StartupAppItemViewModel(StartupAppView view, bool isElevated)
+    private readonly bool _isElevated;
+    private readonly TimeProvider _time;
+
+    /// <summary>The value the user asked for, until a list shows it or the hold ends.</summary>
+    private bool? _requested;
+    private DateTimeOffset _requestUntil;
+
+    public StartupAppItemViewModel(StartupAppView view, bool isElevated, TimeProvider? time = null)
     {
         _isElevated = isElevated;
+        _time = time ?? TimeProvider.System;
         Id = view.Id;
         Name = view.Name;
         PublisherText = string.Empty;
@@ -82,8 +91,35 @@ public sealed partial class StartupAppItemViewModel : ObservableObject
     /// <summary>Raises <see cref="IsOn"/> again, so a switch that the user moved shows the item's value.</summary>
     public void RaiseIsOn() => OnPropertyChanged(nameof(IsOn));
 
+    /// <summary>Starts a change: the switch shows the requested value and is disabled until <see cref="EndChange"/>.</summary>
+    public void BeginChange(bool on)
+    {
+        IsBusy = true;
+        IsOn = on;
+        _requested = on;
+    }
+
+    /// <summary>
+    /// Ends the send of a change. When it was sent, the requested value is kept for <see cref="RequestHold"/> while the
+    /// list still shows the old one. When it was not, the switch goes back.
+    /// </summary>
+    public void EndChange(bool sent)
+    {
+        IsBusy = false;
+        if (sent)
+        {
+            _requestUntil = _time.GetUtcNow() + RequestHold;
+        }
+        else if (_requested is bool requested)
+        {
+            _requested = null;
+            IsOn = !requested;
+        }
+    }
+
     /// <summary>Copies the state of a new view into this item. While a change is on its way, the switch keeps its value.</summary>
-    public void Update(StartupAppView view)
+    /// <returns>True when the hold of a requested change ended and the list still shows the old value: the change failed.</returns>
+    public bool Update(StartupAppView view)
     {
         Name = view.Name;
         Scope = view.Scope;
@@ -93,9 +129,30 @@ public sealed partial class StartupAppItemViewModel : ObservableObject
         ToggleName = Loc.Format("Memory_StartupToggleName", view.Name);
         ShowsTask = view.Source == StartupSource.ScheduledTask;
         IsAllUsers = view.Scope == StartupScope.Machine && view.Source != StartupSource.ScheduledTask;
-        if (!IsBusy)
+        if (IsBusy)
         {
-            IsOn = view.Enabled;
+            return false;
         }
+
+        if (_requested is bool requested)
+        {
+            if (view.Enabled == requested)
+            {
+                _requested = null;
+            }
+            else if (_time.GetUtcNow() < _requestUntil)
+            {
+                return false;
+            }
+            else
+            {
+                _requested = null;
+                IsOn = view.Enabled;
+                return true;
+            }
+        }
+
+        IsOn = view.Enabled;
+        return false;
     }
 }

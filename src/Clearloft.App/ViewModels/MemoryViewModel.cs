@@ -619,7 +619,12 @@ public sealed partial class MemoryViewModel(
                 StartupApps.Move(current, i);
             }
 
-            StartupApps[i].Update(entry);
+            if (StartupApps[i].Update(entry))
+            {
+                // The agent did not carry the change out in time: the switch went back.
+                StartupChangeFailedText = Loc.Format("Memory_StartupChangeFailed", StartupApps[i].Name);
+                HasStartupChangeFailed = true;
+            }
         }
 
         RaiseStartupVisibility();
@@ -648,8 +653,7 @@ public sealed partial class MemoryViewModel(
         }
 
         HasStartupChangeFailed = false;
-        item.IsBusy = true;
-        item.IsOn = on;
+        item.BeginChange(on);
         bool done = false;
         try
         {
@@ -666,14 +670,15 @@ public sealed partial class MemoryViewModel(
                 done = await actions.SetStartupAppAsync(item.Id, on, CancellationToken.None);
             }
         }
-        finally
+        catch
         {
-            item.IsBusy = false;
+            item.EndChange(sent: false);
+            throw;
         }
 
+        item.EndChange(done);
         if (!done)
         {
-            item.IsOn = !on;
             StartupChangeFailedText = Loc.Format("Memory_StartupChangeFailed", item.Name);
             HasStartupChangeFailed = true;
         }

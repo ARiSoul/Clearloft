@@ -121,14 +121,7 @@ public sealed partial class MemoryView : UserControl
         catch (Exception ex)
         {
             CrashLog.Write(ex);
-            item.IsBusy = false;
-            item.IsOn = !on;
-        }
-
-        // The item holds the value to show (the switch goes back after a failed change).
-        if (toggle.IsOn != item.IsOn)
-        {
-            toggle.IsOn = item.IsOn;
+            item.EndChange(sent: false);
         }
     }
 
