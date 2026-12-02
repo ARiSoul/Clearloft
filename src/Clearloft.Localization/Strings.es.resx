@@ -533,4 +533,97 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Col_Path" xml:space="preserve">
     <value>Carpeta</value>
   </data>
+  <data name="Help_Title" xml:space="preserve">
+    <value>Cómo funciona la memoria</value>
+  </data>
+  <data name="Help_Intro" xml:space="preserve">
+    <value>Qué significan los números de esta vista, qué hace Clearloft con la memoria y qué no hace.</value>
+  </data>
+  <data name="Help_LearnMore" xml:space="preserve">
+    <value>Más información</value>
+  </data>
+  <data name="Help_About" xml:space="preserve">
+    <value>Acerca de {0}</value>
+  </data>
+  <data name="Help_Close" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
+  <data name="Help_Bar_Title" xml:space="preserve">
+    <value>En uso, modificada, en espera y libre</value>
+  </data>
+  <data name="Help_Bar_Short" xml:space="preserve">
+    <value>En uso es la memoria que las aplicaciones y Windows usan ahora. En espera es la caché de Windows: páginas que pueden volver a necesitarse y que Windows entrega al instante a cualquier aplicación que las pida.</value>
+  </data>
+  <data name="Help_Bar_Rest" xml:space="preserve">
+    <value>Modificada contiene páginas cambiadas que deben escribirse en el disco antes de poder reutilizar la memoria. Libre es memoria sin nada dentro. Disponible es en espera más libre. Mucha memoria en espera y poca libre es normal y bueno: la memoria libre es memoria sin usar.</value>
+  </data>
+  <data name="Help_Committed_Title" xml:space="preserve">
+    <value>Memoria comprometida</value>
+  </data>
+  <data name="Help_Committed_Short" xml:space="preserve">
+    <value>La memoria que las aplicaciones y Windows han comprometido: Windows le garantiza un sitio en la RAM o en el archivo de paginación. Es el límite real.</value>
+  </data>
+  <data name="Help_Committed_Rest" xml:space="preserve">
+    <value>Cuando llega al límite y el archivo de paginación no puede crecer, las nuevas reservas de memoria fallan y las aplicaciones pueden cerrarse con un error. Limpiar o vaciar memoria no la reduce; solo la reduce cerrar o reiniciar la aplicación que la ocupa. Si se mantiene cerca del límite, ayuda un archivo de paginación mayor o más RAM.</value>
+  </data>
+  <data name="Help_Pools_Title" xml:space="preserve">
+    <value>Grupos del kernel</value>
+  </data>
+  <data name="Help_Pools_Short" xml:space="preserve">
+    <value>Memoria que usan el propio Windows y los controladores. Cuando el grupo no paginado crece durante días sin parar, normalmente un controlador está perdiendo memoria.</value>
+  </data>
+  <data name="Help_Pools_Rest" xml:space="preserve">
+    <value>El grupo no paginado nunca puede ir al disco. Actualiza los controladores y reinicia Windows; ninguna aplicación puede liberarlo.</value>
+  </data>
+  <data name="Help_Compressed_Title" xml:space="preserve">
+    <value>Memoria comprimida</value>
+  </data>
+  <data name="Help_Compressed_Short" xml:space="preserve">
+    <value>Windows comprime las páginas que no se usan y las guarda en la RAM en menos espacio, en lugar de escribirlas en el disco, porque es más rápido.</value>
+  </data>
+  <data name="Help_Compressed_Rest" xml:space="preserve">
+    <value>Es parte de la gestión normal de la memoria.</value>
+  </data>
+  <data name="Help_Focus_Title" xml:space="preserve">
+    <value>Modo concentración</value>
+  </data>
+  <data name="Help_Focus_Short" xml:space="preserve">
+    <value>Da a las aplicaciones en segundo plano una prioridad de memoria baja, para que, cuando falta memoria, Windows reutilice primero sus páginas en caché y la aplicación que usas conserve las suyas.</value>
+  </data>
+  <data name="Help_Focus_Rest" xml:space="preserve">
+    <value>También vacía las aplicaciones que siguen inactivas. Todo se deshace al desactivarlo, cuando el asistente se cierra y después de un fallo.</value>
+  </data>
+  <data name="Help_NoButton_Title" xml:space="preserve">
+    <value>Por qué no hay un botón para «liberar memoria»</value>
+  </data>
+  <data name="Help_NoButton_Rest" xml:space="preserve">
+    <value>Esos botones hacen dos cosas. Vaciar el conjunto de trabajo de las aplicaciones mueve sus páginas a la lista en espera (páginas sin cambios) o a la lista modificada (páginas cambiadas, que antes deben escribirse en el disco); cada aplicación recupera lo que usa, con un coste: una pausa corta, y una lectura del disco si sus páginas se reutilizaron mientras tanto. Windows ya lo hace solo cuando necesita memoria, así que hacerlo antes rara vez ayuda. Vaciar la lista en espera tira la caché de Windows, así que las aplicaciones y los archivos se vuelven a leer del disco y el PC va más lento durante un tiempo; el número de memoria libre sube solo por poco tiempo. Ninguna de las dos reduce la memoria comprometida, que es el límite real. Lo que ayuda está en las otras secciones: reiniciar una aplicación con una fuga, el modo concentración y menos aplicaciones que se inician con Windows.</value>
+  </data>
+  <data name="Help_Apps_Title" xml:space="preserve">
+    <value>Aplicaciones, memoria privada y fugas</value>
+  </data>
+  <data name="Help_Apps_Short" xml:space="preserve">
+    <value>Privada es la memoria que una aplicación ha comprometido para sí misma. Conjunto de trabajo es la memoria de la aplicación que está ahora en la RAM, incluida la que comparte con otras aplicaciones, como los archivos del programa.</value>
+  </data>
+  <data name="Help_Apps_Rest" xml:space="preserve">
+    <value>La memoria privada cuenta en la memoria comprometida. Clearloft guarda 24 horas de historial y marca una aplicación cuya memoria no deja de crecer; reiniciarla devuelve su memoria.</value>
+  </data>
+  <data name="Help_Restart_Title" xml:space="preserve">
+    <value>Reiniciar</value>
+  </data>
+  <data name="Help_Restart_Short" xml:space="preserve">
+    <value>Pide a la aplicación que se cierre como si cerraras sus ventanas, para que pueda pedirte que guardes, y luego la vuelve a iniciar.</value>
+  </data>
+  <data name="Help_Restart_Rest" xml:space="preserve">
+    <value>Si no se cierra, Clearloft ofrece terminarla, con un aviso: al terminar una aplicación se pierde el trabajo que no se ha guardado.</value>
+  </data>
+  <data name="Help_Startup_Title" xml:space="preserve">
+    <value>Inicio con Windows</value>
+  </data>
+  <data name="Help_Startup_Short" xml:space="preserve">
+    <value>Las aplicaciones que se inician al iniciar sesión usan memoria desde el principio. Desactivar una usa el mismo ajuste que el Administrador de tareas.</value>
+  </data>
+  <data name="Help_Startup_Rest" xml:space="preserve">
+    <value>Puedes deshacerlo con el mismo interruptor, en Clearloft o en el Administrador de tareas.</value>
+  </data>
 </root>

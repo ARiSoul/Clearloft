@@ -38,8 +38,12 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{x:Bind ViewModel.InUseText, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Top" />
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                    <TextBlock Text="{x:Bind ViewModel.InUseText, Mode=OneWay}" Style="{StaticResource SubtitleTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                    <controls:InfoTip Topic="Bar" />
+                </StackPanel>
                 <StackPanel Grid.Column="1" MaxWidth="280" Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
                     <ToggleSwitch
                         x:Name="FocusSwitch"
                         Header="{x:Bind loc:Loc.Get('Memory_Focus')}"
@@ -47,6 +51,8 @@
                         IsEnabled="{x:Bind ViewModel.CanToggleFocus, Mode=OneWay}"
                         AutomationProperties.HelpText="{x:Bind ViewModel.FocusDescriptionText, Mode=OneWay}"
                         Toggled="FocusSwitch_Toggled" />
+                    <controls:InfoTip Topic="Focus" VerticalAlignment="Top" Margin="0,2,0,0" />
+                    </StackPanel>
                     <TextBlock
                         x:Name="FocusDescription"
                         Text="{x:Bind ViewModel.FocusDescriptionText, Mode=OneWay}"
@@ -88,15 +94,29 @@
                 </StackPanel>
             </StackPanel>
 
-            <StackPanel Spacing="2">
-                <TextBlock Text="{x:Bind ViewModel.CommitText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{x:Bind ViewModel.PoolsText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                <TextBlock
-                    Text="{x:Bind ViewModel.CompressedText, Mode=OneWay}"
-                    Style="{StaticResource CaptionTextBlockStyle}"
-                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    TextTrimming="CharacterEllipsis"
-                    Visibility="{x:Bind ViewModel.HasCompressed, Mode=OneWay}" />
+            <StackPanel Spacing="0">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <TextBlock Text="{x:Bind ViewModel.CommitText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <controls:InfoTip Topic="Committed" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <TextBlock Text="{x:Bind ViewModel.PoolsText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                    <controls:InfoTip Topic="Pools" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="2" Visibility="{x:Bind ViewModel.HasCompressed, Mode=OneWay}">
+                    <TextBlock
+                        Text="{x:Bind ViewModel.CompressedText, Mode=OneWay}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis"
+                        VerticalAlignment="Center" />
+                    <controls:InfoTip Topic="Compressed" />
+                </StackPanel>
+                <HyperlinkButton
+                    x:Name="HowMemoryWorksLink"
+                    Margin="-12,4,0,0"
+                    Content="{x:Bind loc:Loc.Get('Help_Title')}"
+                    Click="HowMemoryWorksLink_Click" />
             </StackPanel>
         </StackPanel>
 
@@ -202,14 +222,17 @@
                     <ColumnDefinition Width="120" />
                     <ColumnDefinition Width="96" />
                 </Grid.ColumnDefinitions>
-                <controls:SortHeader
-                    Margin="-4,0"
-                    Text="{x:Bind loc:Loc.Get('Memory_Apps')}"
-                    Column="name"
-                    FirstDirection="Ascending"
-                    Sort="{x:Bind ViewModel.AppSort, Mode=OneWay}"
-                    HorizontalContentAlignment="Left"
-                    SortRequested="AppHeader_SortRequested" />
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <controls:SortHeader
+                        Margin="-4,0"
+                        Text="{x:Bind loc:Loc.Get('Memory_Apps')}"
+                        Column="name"
+                        FirstDirection="Ascending"
+                        Sort="{x:Bind ViewModel.AppSort, Mode=OneWay}"
+                        HorizontalContentAlignment="Left"
+                        SortRequested="AppHeader_SortRequested" />
+                    <controls:InfoTip Topic="Apps" />
+                </StackPanel>
                 <controls:SortHeader
                     Grid.Column="1"
                     Margin="-4,0"
@@ -388,14 +411,17 @@
                         <ColumnDefinition Width="110" />
                         <ColumnDefinition Width="240" />
                     </Grid.ColumnDefinitions>
-                    <controls:SortHeader
-                        Margin="-4,0"
-                        Text="{x:Bind loc:Loc.Get('Memory_StartupTab')}"
-                        Column="name"
-                        FirstDirection="Ascending"
-                        Sort="{x:Bind ViewModel.StartupSort, Mode=OneWay}"
-                        HorizontalContentAlignment="Left"
-                        SortRequested="StartupHeader_SortRequested" />
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <controls:SortHeader
+                            Margin="-4,0"
+                            Text="{x:Bind loc:Loc.Get('Memory_StartupTab')}"
+                            Column="name"
+                            FirstDirection="Ascending"
+                            Sort="{x:Bind ViewModel.StartupSort, Mode=OneWay}"
+                            HorizontalContentAlignment="Left"
+                            SortRequested="StartupHeader_SortRequested" />
+                        <controls:InfoTip Topic="Startup" />
+                    </StackPanel>
                     <controls:SortHeader
                         Grid.Column="1"
                         Margin="-4,0"
@@ -518,10 +544,13 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Button
-                x:Name="RestartButton"
-                Content="{x:Bind loc:Loc.Get('Memory_Restart')}"
-                Command="{x:Bind ViewModel.RestartCommand}" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button
+                    x:Name="RestartButton"
+                    Content="{x:Bind loc:Loc.Get('Memory_Restart')}"
+                    Command="{x:Bind ViewModel.RestartCommand}" />
+                <controls:InfoTip Topic="Restart" />
+            </StackPanel>
             <TextBlock
                 x:Name="ActionText"
                 Grid.Column="1"
