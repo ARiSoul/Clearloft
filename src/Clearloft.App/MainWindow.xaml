@@ -534,6 +534,7 @@
                                                     Text="{x:Bind ParentPath}"
                                                     Style="{StaticResource CaptionTextBlockStyle}"
                                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    TextWrapping="NoWrap"
                                                     TextTrimming="CharacterEllipsis"
                                                     ToolTipService.ToolTip="{x:Bind ParentPath}" />
                                             </StackPanel>
