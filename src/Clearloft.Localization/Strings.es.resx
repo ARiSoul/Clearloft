@@ -479,4 +479,58 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Memory_StartupToggleName" xml:space="preserve">
     <value>Iniciar {0} con Windows</value>
   </data>
+  <data name="Search_Folders" xml:space="preserve">
+    <value>Buscar carpetas (3 caracteres o más)</value>
+  </data>
+  <data name="Search_Files" xml:space="preserve">
+    <value>Filtrar archivos</value>
+  </data>
+  <data name="Search_Apps" xml:space="preserve">
+    <value>Filtrar aplicaciones</value>
+  </data>
+  <data name="Search_Startup" xml:space="preserve">
+    <value>Filtrar aplicaciones que se inician con Windows</value>
+  </data>
+  <data name="Search_NoMatch" xml:space="preserve">
+    <value>Sin coincidencias.</value>
+  </data>
+  <data name="Search_NoAppMatch" xml:space="preserve">
+    <value>Ninguna de las 50 aplicaciones más grandes coincide.</value>
+  </data>
+  <data name="Search_NoFileMatch" xml:space="preserve">
+    <value>Ninguno de los 200 archivos más grandes coincide.</value>
+  </data>
+  <data name="Search_FolderLimit" xml:space="preserve">
+    <value>Se muestran las 500 coincidencias más grandes. Escribe más para acotar.</value>
+  </data>
+  <data name="Search_FolderCount" xml:space="preserve">
+    <value>{0} carpetas encontradas</value>
+  </data>
+  <data name="Search_AfterScan" xml:space="preserve">
+    <value>La búsqueda estará disponible al terminar el análisis.</value>
+  </data>
+  <data name="Filter_GrowingOnly" xml:space="preserve">
+    <value>Solo las que crecen</value>
+  </data>
+  <data name="Filter_RunningOnly" xml:space="preserve">
+    <value>Solo en ejecución</value>
+  </data>
+  <data name="Filter_OnOnly" xml:space="preserve">
+    <value>Solo activadas</value>
+  </data>
+  <data name="Sort_Ascending" xml:space="preserve">
+    <value>Ordenar por {0}, ascendente</value>
+  </data>
+  <data name="Sort_Descending" xml:space="preserve">
+    <value>Ordenar por {0}, descendente</value>
+  </data>
+  <data name="Memory_Col_Processes" xml:space="preserve">
+    <value>Procesos</value>
+  </data>
+  <data name="Memory_Col_Publisher" xml:space="preserve">
+    <value>Editor</value>
+  </data>
+  <data name="Col_Path" xml:space="preserve">
+    <value>Carpeta</value>
+  </data>
 </root>

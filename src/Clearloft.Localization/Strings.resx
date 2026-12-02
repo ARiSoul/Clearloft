@@ -479,4 +479,58 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Memory_StartupToggleName" xml:space="preserve">
     <value>Start {0} with Windows</value>
   </data>
+  <data name="Search_Folders" xml:space="preserve">
+    <value>Search folders (3 characters or more)</value>
+  </data>
+  <data name="Search_Files" xml:space="preserve">
+    <value>Filter files</value>
+  </data>
+  <data name="Search_Apps" xml:space="preserve">
+    <value>Filter apps</value>
+  </data>
+  <data name="Search_Startup" xml:space="preserve">
+    <value>Filter apps that start with Windows</value>
+  </data>
+  <data name="Search_NoMatch" xml:space="preserve">
+    <value>No match.</value>
+  </data>
+  <data name="Search_NoAppMatch" xml:space="preserve">
+    <value>No app among the 50 largest matches.</value>
+  </data>
+  <data name="Search_NoFileMatch" xml:space="preserve">
+    <value>No file among the 200 largest matches.</value>
+  </data>
+  <data name="Search_FolderLimit" xml:space="preserve">
+    <value>Showing the 500 largest matches. Type more to narrow.</value>
+  </data>
+  <data name="Search_FolderCount" xml:space="preserve">
+    <value>{0} folders found</value>
+  </data>
+  <data name="Search_AfterScan" xml:space="preserve">
+    <value>Search is available when the scan ends.</value>
+  </data>
+  <data name="Filter_GrowingOnly" xml:space="preserve">
+    <value>Growing only</value>
+  </data>
+  <data name="Filter_RunningOnly" xml:space="preserve">
+    <value>Running only</value>
+  </data>
+  <data name="Filter_OnOnly" xml:space="preserve">
+    <value>On only</value>
+  </data>
+  <data name="Sort_Ascending" xml:space="preserve">
+    <value>Sort by {0}, ascending</value>
+  </data>
+  <data name="Sort_Descending" xml:space="preserve">
+    <value>Sort by {0}, descending</value>
+  </data>
+  <data name="Memory_Col_Processes" xml:space="preserve">
+    <value>Processes</value>
+  </data>
+  <data name="Memory_Col_Publisher" xml:space="preserve">
+    <value>Publisher</value>
+  </data>
+  <data name="Col_Path" xml:space="preserve">
+    <value>Folder</value>
+  </data>
 </root>

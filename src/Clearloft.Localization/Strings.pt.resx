@@ -479,4 +479,58 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Memory_StartupToggleName" xml:space="preserve">
     <value>Arrancar {0} com o Windows</value>
   </data>
+  <data name="Search_Folders" xml:space="preserve">
+    <value>Pesquisar pastas (3 carateres ou mais)</value>
+  </data>
+  <data name="Search_Files" xml:space="preserve">
+    <value>Filtrar ficheiros</value>
+  </data>
+  <data name="Search_Apps" xml:space="preserve">
+    <value>Filtrar aplicações</value>
+  </data>
+  <data name="Search_Startup" xml:space="preserve">
+    <value>Filtrar aplicações que arrancam com o Windows</value>
+  </data>
+  <data name="Search_NoMatch" xml:space="preserve">
+    <value>Nenhum resultado.</value>
+  </data>
+  <data name="Search_NoAppMatch" xml:space="preserve">
+    <value>Nenhuma das 50 aplicações maiores corresponde.</value>
+  </data>
+  <data name="Search_NoFileMatch" xml:space="preserve">
+    <value>Nenhum dos 200 ficheiros maiores corresponde.</value>
+  </data>
+  <data name="Search_FolderLimit" xml:space="preserve">
+    <value>A mostrar os 500 resultados maiores. Escreve mais para restringir.</value>
+  </data>
+  <data name="Search_FolderCount" xml:space="preserve">
+    <value>{0} pastas encontradas</value>
+  </data>
+  <data name="Search_AfterScan" xml:space="preserve">
+    <value>A pesquisa fica disponível quando a análise terminar.</value>
+  </data>
+  <data name="Filter_GrowingOnly" xml:space="preserve">
+    <value>Só as que crescem</value>
+  </data>
+  <data name="Filter_RunningOnly" xml:space="preserve">
+    <value>Só as que estão em execução</value>
+  </data>
+  <data name="Filter_OnOnly" xml:space="preserve">
+    <value>Só as ligadas</value>
+  </data>
+  <data name="Sort_Ascending" xml:space="preserve">
+    <value>Ordenar por {0}, ascendente</value>
+  </data>
+  <data name="Sort_Descending" xml:space="preserve">
+    <value>Ordenar por {0}, descendente</value>
+  </data>
+  <data name="Memory_Col_Processes" xml:space="preserve">
+    <value>Processos</value>
+  </data>
+  <data name="Memory_Col_Publisher" xml:space="preserve">
+    <value>Editor</value>
+  </data>
+  <data name="Col_Path" xml:space="preserve">
+    <value>Pasta</value>
+  </data>
 </root>
