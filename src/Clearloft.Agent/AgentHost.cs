@@ -21,6 +21,13 @@ internal sealed class AgentHost
     /// <summary>The environment variable that overrides the sampling interval, in seconds (positive integers only).</summary>
     public const string SampleSecondsVariable = "CLEARLOFT_AGENT_SAMPLE_SECONDS";
 
+    /// <summary>
+    /// For memory measurements only, like <see cref="AgentDiagnostics.Variable"/>: when this environment variable is
+    /// "1" at start, the first sample is followed by a full day of synthetic history for the apps it found, so a
+    /// measurement sees full rings at once. Off by default.
+    /// </summary>
+    public const string DiagSeedVariable = "CLEARLOFT_AGENT_DIAG_SEED";
+
     private const string WindowClassName = "Clearloft.Agent.Window";
     private const uint TrayCallbackMessage = WM_APP + 1;
     private const uint UpdateDoneMessage = WM_APP + 2;
@@ -37,7 +44,7 @@ internal sealed class AgentHost
     /// <summary>The sampling interval while the Memory view keeps the lease.</summary>
     private static readonly TimeSpan ViewSampleInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan UpdateTimerInterval = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan CompactTimerInterval = TimeSpan.FromHours(1);
+    private static readonly TimeSpan CompactTimerInterval = TimeSpan.FromMinutes(10);
 
     /// <summary>How often the agent looks for leaks. The history still records every minute; a leak takes hours.</summary>
     private static readonly TimeSpan LeakAnalysisInterval = TimeSpan.FromMinutes(10);
@@ -62,6 +69,12 @@ internal sealed class AgentHost
 
     /// <summary>The trends of the views, reused until the history records again (once a minute).</summary>
     private readonly TrendCache _trends = new();
+
+    /// <summary>Decides when a sample is followed by a compaction (about once a minute in the 2-second mode).</summary>
+    private readonly CompactionPolicy _compaction = new();
+
+    /// <summary>True until the first sample when <see cref="DiagSeedVariable"/> is "1".</summary>
+    private bool _seedPending = Environment.GetEnvironmentVariable(DiagSeedVariable) == "1";
 
     /// <summary>The suspects list of the last sample. The monitor makes a new list only when it analyses again.</summary>
     private IReadOnlyList<LeakSuspect>? _lastSuspects;
@@ -389,10 +402,24 @@ internal sealed class AgentHost
         try
         {
             MemorySnapshot snapshot = _monitor.Sample();
+            if (_seedPending)
+            {
+                _seedPending = false;
+                _monitor.SeedForDiagnostics(snapshot);
+            }
+
+            // A new suspects list means that the monitor analysed again.
+            bool analysed = !ReferenceEquals(snapshot.Suspects, _lastSuspects);
             NotifyLeaks(snapshot);
             if (_viewMode)
             {
                 _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends));
+            }
+
+            // Give back the garbage of the per-sample work: the non-concurrent GC keeps it committed otherwise.
+            if (_compaction.AfterSample(_monitor.History, _viewMode, analysed))
+            {
+                CompactNow();
             }
         }
         catch (Exception e)
@@ -618,8 +645,17 @@ internal sealed class AgentHost
         }
     }
 
-    /// <summary>A full, compacting collection that also returns free memory to Windows. Rare: after checks and hourly.</summary>
-    private static void Compact() =>
+    /// <summary>
+    /// A full, compacting collection that also returns free memory to Windows: after update checks, when leaving the
+    /// 2-second mode and every 10 minutes. Samples compact through <see cref="CompactionPolicy"/>.
+    /// </summary>
+    private void Compact()
+    {
+        _compaction.Compacted(_monitor.History);
+        CompactNow();
+    }
+
+    private static void CompactNow() =>
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
 
     /// <summary>The update checker, or null when Velopack cannot start: the agent then runs without update checks.</summary>

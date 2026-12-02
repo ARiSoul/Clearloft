@@ -5,10 +5,13 @@ namespace Clearloft.Agent.Contracts;
 /// <summary>Builds the <see cref="MemoryView"/> that the agent sends, from a snapshot and the history.</summary>
 public static class MemoryViewBuilder
 {
-    /// <summary>The most apps in one view.</summary>
+    /// <summary>The most apps in one view, not counting the leak suspects outside them.</summary>
     public const int MaxApps = 50;
 
-    /// <summary>Keeps the <see cref="MaxApps"/> largest apps in the snapshot's order, each with its leak and its 48-point trend.</summary>
+    /// <summary>
+    /// Keeps the <see cref="MaxApps"/> largest apps in the snapshot's order, then the leak suspects outside them (largest
+    /// growth first), each with its leak and its 48-point trend.
+    /// </summary>
     /// <param name="snapshot">The reading; its apps are already largest first.</param>
     /// <param name="history">The history that the trends come from; empty gives 48 values of -1.</param>
     /// <param name="hasHistory">True when the history has samples to base the trends on.</param>
@@ -30,11 +33,29 @@ public static class MemoryViewBuilder
             leaks[suspect.AppId] = suspect.Trend;
         }
 
+        // The largest apps, then the suspects that are not among them (largest growth first), so a leak notice
+        // can always select its app.
         var count = Math.Min(snapshot.Apps.Count, MaxApps);
-        var apps = new AppMemoryView[count];
-        for (var i = 0; i < count; i++)
+        List<AppGroup>? outside = null;
+        if (snapshot.Apps.Count > MaxApps)
         {
-            var app = snapshot.Apps[i];
+            foreach (var suspect in snapshot.Suspects.OrderByDescending(s => s.Trend.GrowthBytes))
+            {
+                for (var i = MaxApps; i < snapshot.Apps.Count; i++)
+                {
+                    if (string.Equals(snapshot.Apps[i].Id, suspect.AppId, StringComparison.Ordinal))
+                    {
+                        (outside ??= []).Add(snapshot.Apps[i]);
+                        break;
+                    }
+                }
+            }
+        }
+
+        var apps = new AppMemoryView[count + (outside?.Count ?? 0)];
+        for (var i = 0; i < apps.Length; i++)
+        {
+            var app = i < count ? snapshot.Apps[i] : outside![i - count];
             LeakTrend? leak = null;
             leaks?.TryGetValue(app.Id, out leak);
             apps[i] = new AppMemoryView(
@@ -45,7 +66,7 @@ public static class MemoryViewBuilder
                 app.PrivateBytes,
                 app.WorkingSetBytes,
                 leak,
-                cache?.Get(app.Id, history, snapshot.AtUtc) ?? TrendSampler.Downsample(history.Series(app.Id), snapshot.AtUtc));
+                cache?.Get(app.Id, history, snapshot.AtUtc) ?? history.Downsample(app.Id, snapshot.AtUtc));
         }
 
         return new MemoryView(snapshot.AtUtc, snapshot.System, apps, snapshot.UnreadableProcesses, snapshot.Warnings, hasHistory);
@@ -79,7 +100,7 @@ public sealed class TrendCache
     {
         if (!_trends.TryGetValue(appId, out var trend))
         {
-            trend = TrendSampler.Downsample(history.Series(appId), nowUtc);
+            trend = history.Downsample(appId, nowUtc);
             _trends[appId] = trend;
         }
 

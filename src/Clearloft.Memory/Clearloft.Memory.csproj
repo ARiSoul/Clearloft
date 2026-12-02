@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Clearloft.Tests" />
+    <!-- The agent calls the diagnostic seed (MemoryMonitor.SeedForDiagnostics). -->
+    <InternalsVisibleTo Include="Clearloft.Agent" />
   </ItemGroup>
 
 </Project>

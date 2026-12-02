@@ -78,11 +78,37 @@ public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time, TimeS
                 _suspects = FindSuspects(apps);
             }
 
-            _nonPagedTrend = LeakDetector.Analyze(History.NonPagedPool, LeakThresholds.NonPagedPool);
+            _nonPagedTrend = History.AnalyzeNonPagedPool(LeakThresholds.NonPagedPool);
         }
 
         var warnings = MemoryWarnings.Evaluate(system, _nonPagedTrend);
         return new MemorySnapshot(now, system, apps, read.UnreadableProcesses, _suspects, warnings);
+    }
+
+    /// <summary>
+    /// For memory measurements only: replaces the history with a full day of synthetic one-per-minute samples for the
+    /// apps of <paramref name="first"/> (their private bytes, varied by up to 1 % in a fixed pattern) and its non-paged
+    /// pool, ending at its time. The agent calls it when <c>CLEARLOFT_AGENT_DIAG_SEED</c> is "1".
+    /// </summary>
+    internal void SeedForDiagnostics(MemorySnapshot first)
+    {
+        var history = new MemoryHistory();
+        var keep = new HashSet<string>(StringComparer.Ordinal);
+        for (var minute = MemoryHistory.Capacity - 1; minute >= 0; minute--)
+        {
+            var apps = new List<AppGroup>(first.Apps.Count);
+            for (var j = 0; j < first.Apps.Count; j++)
+            {
+                var app = first.Apps[j];
+                var bytes = app.PrivateBytes + app.PrivateBytes * ((minute * 31 + j * 17) % 21 - 10) / 1000;
+                apps.Add(app with { Processes = [new ProcessMemory(0, 0, app.DisplayName, app.ExecutablePath, 0, bytes, bytes, TimeSpan.Zero, false)] });
+            }
+
+            history.Record(first.AtUtc - TimeSpan.FromMinutes(minute), apps, first.System.KernelNonPagedBytes, keep);
+        }
+
+        History = history;
+        _lastRecordedUtc = first.AtUtc;
     }
 
     private List<LeakSuspect> FindSuspects(IReadOnlyList<AppGroup> apps)
@@ -99,7 +125,7 @@ public sealed class MemoryMonitor(IMemoryReader reader, TimeProvider time, TimeS
         var suspects = new List<LeakSuspect>();
         foreach (var id in tracked)
         {
-            var trend = LeakDetector.Analyze(History.Series(id), LeakThresholds.Apps);
+            var trend = History.Analyze(id, LeakThresholds.Apps);
             if (trend is not null)
                 suspects.Add(new LeakSuspect(id, _names.GetValueOrDefault(id, id), trend));
         }
