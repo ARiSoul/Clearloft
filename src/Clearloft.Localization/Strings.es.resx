@@ -308,6 +308,9 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Tray_Notifications" xml:space="preserve">
     <value>Notificaciones</value>
   </data>
+  <data name="Tray_FocusMode" xml:space="preserve">
+    <value>Modo concentración</value>
+  </data>
   <data name="Notice_LeakTitle" xml:space="preserve">
     <value>{0} usa cada vez más memoria</value>
   </data>

@@ -14,6 +14,13 @@ internal static class AgentDiagnostics
     /// <summary>The environment variable that turns the diagnostics on.</summary>
     public const string Variable = "CLEARLOFT_AGENT_DIAG";
 
+    /// <summary>
+    /// For measurements only, like <see cref="Variable"/>: when this environment variable holds an image name at
+    /// start (for example "ClearloftFocusProbe.exe"), focus mode changes only processes with that image name, so it
+    /// can be tried on a real PC without touching the user's apps. Empty or missing means no limit.
+    /// </summary>
+    public const string FocusScopeVariable = "CLEARLOFT_AGENT_FOCUS_SCOPE";
+
     private const string FileName = "agent-diag.txt";
 
     /// <summary>Writes the file when the variable is set. Never throws.</summary>

@@ -23,6 +23,14 @@ internal static class AgentCrashLog
             return;
         }
 
+        WriteFile(context, exception.ToString());
+    }
+
+    /// <summary>Writes one log file with <paramref name="text"/> and no error, for an event worth keeping. Never throws.</summary>
+    public static void WriteNote(string text) => WriteFile(text, null);
+
+    private static void WriteFile(string? context, string? details)
+    {
         try
         {
             Directory.CreateDirectory(Folder);
@@ -32,7 +40,7 @@ internal static class AgentCrashLog
                 (context is null ? "" : context + Environment.NewLine) +
                 $"Clearloft.Agent {AgentHost.AgentVersion}{Environment.NewLine}" +
                 $"{Environment.OSVersion} · .NET {Environment.Version}{Environment.NewLine}{Environment.NewLine}" +
-                exception);
+                details);
 
             foreach (FileInfo old in new DirectoryInfo(Folder).GetFiles(Prefix + "*.txt")
                          .OrderByDescending(static f => f.Name)

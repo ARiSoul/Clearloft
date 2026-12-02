@@ -33,6 +33,9 @@ public sealed class FocusJournalFile(string folder) : IFocusJournalStore
 
     public bool Exists => File.Exists(path);
 
+    /// <summary>The error of the last save that failed; null after a save that succeeded.</summary>
+    public Exception? LastSaveError { get; private set; }
+
     public IReadOnlyList<FocusJournalEntry> Load()
     {
         try
@@ -62,10 +65,12 @@ public sealed class FocusJournalFile(string folder) : IFocusJournalStore
             }
 
             File.Move(TempPath, path, overwrite: true);
+            LastSaveError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Not saved: focus mode still works, but a crash cannot be undone at the next start.
+            LastSaveError = ex;
         }
     }
 

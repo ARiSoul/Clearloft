@@ -6,6 +6,7 @@ using Clearloft.Agent.Contracts;
 using Clearloft.Core;
 using Clearloft.Localization;
 using Clearloft.Memory;
+using Clearloft.Memory.Focus;
 using Clearloft.Memory.Windows;
 using Clearloft.Updates;
 using static Clearloft.Agent.NativeMethods;
@@ -16,7 +17,7 @@ namespace Clearloft.Agent;
 /// Wires the agent to Win32: the hidden window and its message loop, the tray icon and menu, the timers,
 /// the memory sampling, the update checks and the pipe server. Everything except the pipe runs on one thread.
 /// </summary>
-internal sealed class AgentHost
+internal sealed partial class AgentHost
 {
     /// <summary>The environment variable that overrides the sampling interval, in seconds (positive integers only).</summary>
     public const string SampleSecondsVariable = "CLEARLOFT_AGENT_SAMPLE_SECONDS";
@@ -32,10 +33,12 @@ internal sealed class AgentHost
     private const uint TrayCallbackMessage = WM_APP + 1;
     private const uint UpdateDoneMessage = WM_APP + 2;
     private const uint ViewRequestedMessage = WM_APP + 3;
+    private const uint WorkQueuedMessage = WM_APP + 4;
     private const nuint SampleTimerId = 1;
     private const nuint UpdateTimerId = 2;
     private const nuint CloseTimerId = 3;
     private const nuint CompactTimerId = 4;
+    private const nuint FocusTimerId = 6;
     private const uint WS_EX_TOOLWINDOW = 0x0000_0080;
     private const uint UserTimerMaximum = 0x7FFF_FFFF;
 
@@ -45,6 +48,9 @@ internal sealed class AgentHost
     private static readonly TimeSpan ViewSampleInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan UpdateTimerInterval = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan CompactTimerInterval = TimeSpan.FromMinutes(10);
+
+    /// <summary>The focus tick while the before/after measure runs, so its 10 s and 60 s hold in the 60-second mode too.</summary>
+    private static readonly TimeSpan FocusTickInterval = TimeSpan.FromSeconds(1);
 
     /// <summary>How often the agent looks for leaks. The history still records every minute; a leak takes hours.</summary>
     private static readonly TimeSpan LeakAnalysisInterval = TimeSpan.FromMinutes(10);
@@ -72,6 +78,20 @@ internal sealed class AgentHost
 
     /// <summary>Decides when a sample is followed by a compaction (about once a minute in the 2-second mode).</summary>
     private readonly CompactionPolicy _compaction = new();
+
+    private readonly WindowsProcessController _processes = new();
+    private readonly FocusJournalFile _focusJournal;
+    private readonly HardFaultFocusMeter _focusMeter = new();
+    private readonly FocusSession _focus;
+
+    /// <summary>The full app list of the last sample, kept only while focus mode is not off.</summary>
+    private IReadOnlyList<AppGroup> _lastApps = [];
+
+    /// <summary>The foreground hook, only while focus mode is not off; 0 otherwise.</summary>
+    private nint _foregroundHook;
+    private bool _focusTimerOn;
+    private bool _focusSaveErrorLogged;
+    private bool _focusFailureLogged;
 
     /// <summary>True until the first sample when <see cref="DiagSeedVariable"/> is "1".</summary>
     private bool _seedPending = Environment.GetEnvironmentVariable(DiagSeedVariable) == "1";
@@ -114,7 +134,14 @@ internal sealed class AgentHost
             AgentVersion,
             () => PostMessage(_hwnd, WM_CLOSE, 0, 0),
             new ViewLease(TimeProvider.System),
-            OnViewRequestedFromPipe);
+            OnViewRequestedFromPipe,
+            () => PostMessage(_hwnd, WorkQueuedMessage, 0, 0));
+
+        _focusJournal = new FocusJournalFile(store.Folder);
+        _focus = new FocusSession(
+            new FocusMode(_processes, _focusJournal, TimeProvider.System, FocusContext(_settings)),
+            _focusMeter,
+            TimeProvider.System);
 
         // Start state: the 60-second mode, without the PDH query and its memory.
         _reader.IncludeListCounters = false;
@@ -136,6 +163,9 @@ internal sealed class AgentHost
 
     private unsafe int RunLoop()
     {
+        // Before anything can turn focus mode on: undo the changes of an agent that crashed.
+        RestoreFocusJournal();
+
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
         nint instance = GetModuleHandle(null);
         fixed (char* className = WindowClassName)
@@ -238,6 +268,10 @@ internal sealed class AgentHost
                 EnterViewMode();
                 return 0;
 
+            case WorkQueuedMessage:
+                OnWorkQueued();
+                return 0;
+
             case WM_POWERBROADCAST:
                 if (wParam == PBT_APMRESUMEAUTOMATIC && _schedule.IsDueAfterResume())
                 {
@@ -269,7 +303,10 @@ internal sealed class AgentHost
         switch (trayEvent)
         {
             case WM_CONTEXTMENU:
-                _tray?.ShowMenu(_state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates, _settings.Notifications), x, y);
+                _tray?.ShowMenu(
+                    _state.BuildMenu(_startup.IsEnabled, _settings.CheckForUpdates, _settings.Notifications, _focus.Phase != FocusPhase.Off),
+                    x,
+                    y);
                 break;
 
             case WM_LBUTTONDBLCLK:
@@ -315,6 +352,10 @@ internal sealed class AgentHost
 
                 break;
 
+            case AgentState.MenuFocus:
+                SetFocus(_focus.Phase == FocusPhase.Off);
+                break;
+
             case AgentState.MenuExit:
                 Shutdown(0);
                 break;
@@ -326,6 +367,14 @@ internal sealed class AgentHost
         if (id == SampleTimerId)
         {
             Sample();
+            if (_focus.Phase != FocusPhase.Off && !_focus.NeedsFastTicks)
+            {
+                FocusTick();
+            }
+        }
+        else if (id == FocusTimerId)
+        {
+            FocusTick();
         }
         else if (id == UpdateTimerId && _schedule.IsDue())
         {
@@ -402,6 +451,9 @@ internal sealed class AgentHost
         try
         {
             MemorySnapshot snapshot = _monitor.Sample();
+
+            // Focus mode needs the full list (it forgets processes missing from it); off, the list is not kept.
+            _lastApps = _focus.Phase == FocusPhase.Off ? [] : snapshot.Apps;
             if (_seedPending)
             {
                 _seedPending = false;
@@ -413,7 +465,7 @@ internal sealed class AgentHost
             NotifyLeaks(snapshot);
             if (_viewMode)
             {
-                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends));
+                _state.PublishMemory(MemoryViewBuilder.Build(snapshot, _monitor.History, hasHistory: true, _trends, _focus.Status));
             }
 
             // Give back the garbage of the per-sample work: the non-concurrent GC keeps it committed otherwise.
@@ -612,6 +664,10 @@ internal sealed class AgentHost
         _exitCode = exitCode;
         _stop.Cancel();
 
+        // Before the server stops: every way out (Exit, the exit request, WM_ENDSESSION) restores the processes.
+        TurnFocusOff(_focus);
+        Unhook();
+
         try
         {
             _server?.DisposeAsync().AsTask().Wait();
@@ -625,6 +681,7 @@ internal sealed class AgentHost
         KillTimer(_hwnd, UpdateTimerId);
         KillTimer(_hwnd, CloseTimerId);
         KillTimer(_hwnd, CompactTimerId);
+        KillTimer(_hwnd, FocusTimerId);
         if (_powerNotification != 0)
         {
             UnregisterSuspendResumeNotification(_powerNotification);
@@ -634,6 +691,7 @@ internal sealed class AgentHost
         DestroyWindow(_hwnd);
         PostQuitMessage(exitCode);
         _reader.Dispose();
+        _focusMeter.Dispose();
 
         try
         {

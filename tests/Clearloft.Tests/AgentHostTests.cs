@@ -158,6 +158,65 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void A_set_focus_request_is_queued_and_answered_at_once()
+    {
+        int queued = 0;
+        var state = new AgentState(AgentVersion, () => { }, new ViewLease(new FakeTimeProvider()), () => { }, () => queued++);
+        var status = new FocusStatus(FocusPhase.Off, 0, 0, [], null);
+        state.PublishFocus(status);
+        var request = new AgentRequest(AgentCommands.SetFocus, Enable: true);
+
+        AgentResponse response = state.Handle(request);
+
+        Assert.True(response.Ok);
+        Assert.Same(status, response.Focus);
+        Assert.Equal(1, queued);
+        Assert.True(state.Work.TryDequeue(out AgentRequest? work));
+        Assert.Same(request, work);
+        Assert.True(state.Work.IsEmpty);
+    }
+
+    [Fact]
+    public void A_set_focus_request_without_a_value_is_refused()
+    {
+        int queued = 0;
+        var state = new AgentState(AgentVersion, () => { }, new ViewLease(new FakeTimeProvider()), () => { }, () => queued++);
+
+        AgentResponse response = state.Handle(new AgentRequest(AgentCommands.SetFocus));
+
+        Assert.False(response.Ok);
+        Assert.NotNull(response.Error);
+        Assert.Equal(0, queued);
+        Assert.True(state.Work.IsEmpty);
+    }
+
+    [Fact]
+    public void The_tray_menu_shows_focus_mode()
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en");
+            var state = new AgentState(AgentVersion, () => { });
+
+            IReadOnlyList<TrayMenuItem> items = state.BuildMenu(startWithWindows: false, checkForUpdates: false, notifications: false, focus: true);
+
+            Assert.Equal(
+                [AgentState.MenuOpen, 0, AgentState.MenuStartWithWindows, AgentState.MenuCheckForUpdates, AgentState.MenuNotifications, AgentState.MenuFocus, 0, AgentState.MenuExit],
+                items.Select(item => item.Id));
+            TrayMenuItem focus = items.Single(item => item.Id == AgentState.MenuFocus);
+            Assert.Equal(7, AgentState.MenuFocus);
+            Assert.True(focus.Checked);
+            Assert.Equal("Focus mode", focus.Text);
+            Assert.False(state.BuildMenu(false, false, false, focus: false).Single(item => item.Id == AgentState.MenuFocus).Checked);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
     public void One_leak_notice_per_app_per_day()
     {
         var clock = new FakeTimeProvider();
@@ -244,7 +303,7 @@ public sealed class AgentHostTests
             IReadOnlyList<TrayMenuItem> without = state.BuildMenu(startWithWindows: true, checkForUpdates: false, notifications: false);
             Assert.DoesNotContain(without, item => item.Id == AgentState.MenuUpdate);
             Assert.Equal(
-                [AgentState.MenuOpen, 0, AgentState.MenuStartWithWindows, AgentState.MenuCheckForUpdates, AgentState.MenuNotifications, 0, AgentState.MenuExit],
+                [AgentState.MenuOpen, 0, AgentState.MenuStartWithWindows, AgentState.MenuCheckForUpdates, AgentState.MenuNotifications, AgentState.MenuFocus, 0, AgentState.MenuExit],
                 without.Select(item => item.Id));
             Assert.True(without.Single(item => item.Id == AgentState.MenuStartWithWindows).Checked);
             Assert.False(without.Single(item => item.Id == AgentState.MenuCheckForUpdates).Checked);
@@ -253,12 +312,12 @@ public sealed class AgentHostTests
             state.Publish(new AgentStatus("0.2.0", null));
             IReadOnlyList<TrayMenuItem> with = state.BuildMenu(startWithWindows: false, checkForUpdates: true, notifications: true);
             Assert.Equal(
-                ["Open Clearloft", "", "Start with Windows", "Check for updates", "Notifications", "Update to 0.2.0", "", "Exit"],
+                ["Open Clearloft", "", "Start with Windows", "Check for updates", "Notifications", "Focus mode", "Update to 0.2.0", "", "Exit"],
                 with.Select(item => item.Separator ? "" : item.Text));
             Assert.Equal(AgentState.MenuNotifications, with[4].Id);
-            Assert.Equal(AgentState.MenuUpdate, with[5].Id);
+            Assert.Equal(AgentState.MenuUpdate, with[6].Id);
             Assert.True(with[1].Separator);
-            Assert.True(with[6].Separator);
+            Assert.True(with[7].Separator);
             Assert.True(with[4].Checked);
         }
         finally
@@ -298,6 +357,9 @@ public sealed class AgentHostTests
     [InlineData("en", "Notice_LeakText", "+{0} in {1} h. Click to see it in Clearloft.")]
     [InlineData("es", "Notice_LeakText", "+{0} en {1} h. Haz clic para verlo en Clearloft.")]
     [InlineData("pt", "Notice_LeakText", "+{0} em {1} h. Clica para ver no Clearloft.")]
+    [InlineData("en", "Tray_FocusMode", "Focus mode")]
+    [InlineData("es", "Tray_FocusMode", "Modo concentración")]
+    [InlineData("pt", "Tray_FocusMode", "Modo foco")]
     public void The_new_strings_exist_in_every_language(string culture, string key, string expected)
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;

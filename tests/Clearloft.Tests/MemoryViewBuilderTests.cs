@@ -32,6 +32,19 @@ public sealed class MemoryViewBuilderTests
     }
 
     [Fact]
+    public void The_view_carries_the_focus_and_action_status()
+    {
+        var focus = new FocusStatus(FocusPhase.On, 3, 1, ["X"], null);
+        var action = new AppActionStatus("app0", "APP0", AppActionPhase.Closing, null);
+
+        var view = MemoryViewBuilder.Build(Snapshot([App("app0", 10)]), new MemoryHistory(), false, null, focus, action);
+
+        Assert.Same(focus, view.Focus);
+        Assert.Same(action, view.Action);
+        Assert.Null(MemoryViewBuilder.Build(Snapshot([]), new MemoryHistory(), hasHistory: false).Focus);
+    }
+
+    [Fact]
     public void Appends_suspects_outside_the_50_largest_apps_largest_growth_first()
     {
         var apps = Enumerable.Range(0, 60).Select(i => App("app" + i, 1000 - i)).ToList();

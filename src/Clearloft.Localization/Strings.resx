@@ -308,6 +308,9 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Tray_Notifications" xml:space="preserve">
     <value>Notifications</value>
   </data>
+  <data name="Tray_FocusMode" xml:space="preserve">
+    <value>Focus mode</value>
+  </data>
   <data name="Notice_LeakTitle" xml:space="preserve">
     <value>{0} keeps using more memory</value>
   </data>

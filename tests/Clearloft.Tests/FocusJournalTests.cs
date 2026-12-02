@@ -36,6 +36,23 @@ public sealed class FocusJournalTests
     }
 
     [Fact]
+    public void A_failed_save_keeps_its_error_until_a_save_succeeds()
+    {
+        using var tree = new TempTree();
+        string blocked = Path.Combine(tree.Root, "blocked");
+        File.WriteAllText(blocked, "a file where the folder should be");
+        var file = new FocusJournalFile(blocked);
+
+        file.Save([new FocusJournalEntry(1, 11, 5)]);
+        Assert.IsAssignableFrom<IOException>(file.LastSaveError);
+
+        File.Delete(blocked);
+        file.Save([new FocusJournalEntry(1, 11, 5)]);
+        Assert.Null(file.LastSaveError);
+        Assert.True(file.Exists);
+    }
+
+    [Fact]
     public void A_missing_journal_file_loads_as_empty()
     {
         using var tree = new TempTree();

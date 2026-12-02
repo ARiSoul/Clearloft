@@ -308,6 +308,9 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Tray_Notifications" xml:space="preserve">
     <value>Notificações</value>
   </data>
+  <data name="Tray_FocusMode" xml:space="preserve">
+    <value>Modo foco</value>
+  </data>
   <data name="Notice_LeakTitle" xml:space="preserve">
     <value>O {0} usa cada vez mais memória</value>
   </data>

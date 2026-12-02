@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Clearloft.Agent.Contracts;
 using Clearloft.Localization;
 using Clearloft.Updates;
@@ -40,7 +41,13 @@ internal sealed class PendingNotice
 /// <param name="requestExit">Asks the window thread to exit; must not block.</param>
 /// <param name="lease">The view lease that a snapshot request renews; a new one on the system clock when null.</param>
 /// <param name="viewRequested">Tells the window thread that the Memory view asks for snapshots; must not block.</param>
-internal sealed class AgentState(string agentVersion, Action requestExit, ViewLease? lease = null, Action? viewRequested = null)
+/// <param name="workQueued">Tells the window thread that <see cref="Work"/> holds a request; must not block.</param>
+internal sealed class AgentState(
+    string agentVersion,
+    Action requestExit,
+    ViewLease? lease = null,
+    Action? viewRequested = null,
+    Action? workQueued = null)
     : IAgentRequestHandler
 {
     public const int MenuOpen = 1;
@@ -49,9 +56,11 @@ internal sealed class AgentState(string agentVersion, Action requestExit, ViewLe
     public const int MenuUpdate = 4;
     public const int MenuExit = 5;
     public const int MenuNotifications = 6;
+    public const int MenuFocus = 7;
 
     private AgentStatus _status = new(null, null);
     private MemoryView? _memory;
+    private FocusStatus _focus = new(FocusPhase.Off, 0, 0, [], null);
 
     /// <summary>The agent version that the responses carry.</summary>
     public string AgentVersion => agentVersion;
@@ -71,6 +80,15 @@ internal sealed class AgentState(string agentVersion, Action requestExit, ViewLe
     /// <summary>Replaces the memory view. Call it from the window thread.</summary>
     public void PublishMemory(MemoryView view) => Volatile.Write(ref _memory, view);
 
+    /// <summary>The focus mode status last published. Every response carries it.</summary>
+    public FocusStatus Focus => Volatile.Read(ref _focus);
+
+    /// <summary>Replaces the focus mode status. Call it from the window thread.</summary>
+    public void PublishFocus(FocusStatus status) => Volatile.Write(ref _focus, status);
+
+    /// <summary>The requests that only the window thread can carry out, in the order they came.</summary>
+    public ConcurrentQueue<AgentRequest> Work { get; } = new();
+
     /// <summary>Answers a request. Runs on a pipe thread: it only reads the published state and never blocks.</summary>
     public AgentResponse Handle(AgentRequest request)
     {
@@ -78,35 +96,52 @@ internal sealed class AgentState(string agentVersion, Action requestExit, ViewLe
         {
             case AgentCommands.Hello:
             case AgentCommands.UpdateStatus:
-                AgentStatus status = Status;
-                return new AgentResponse(true, AgentProtocol.Version, agentVersion, status.AvailableVersion, status.LastUpdateCheckUtc);
+                return Answer(true);
 
             case AgentCommands.MemorySnapshot:
                 Lease.Renew();
                 viewRequested?.Invoke();
-                AgentStatus current = Status;
-                return new AgentResponse(
-                    true, AgentProtocol.Version, agentVersion, current.AvailableVersion, current.LastUpdateCheckUtc, Memory: Memory);
+                return Answer(true, memory: Memory);
+
+            case AgentCommands.SetFocus:
+                if (request.Enable is null)
+                {
+                    return Answer(false, error: "The setFocus command needs a value: enable true or false.");
+                }
+
+                // The window thread makes the change; the answer carries the status as it is now.
+                Work.Enqueue(request);
+                workQueued?.Invoke();
+                return Answer(true);
 
             case AgentCommands.Exit:
                 requestExit();
-                return new AgentResponse(true, AgentProtocol.Version, agentVersion);
+                return Answer(true);
 
             default:
-                return new AgentResponse(false, AgentProtocol.Version, agentVersion, Error: $"The command '{request.Command}' is not known.");
+                return Answer(false, error: $"The command '{request.Command}' is not known.");
         }
     }
 
-    /// <summary>The tray menu items, in display order, in the current UI language.</summary>
-    public IReadOnlyList<TrayMenuItem> BuildMenu(bool startWithWindows, bool checkForUpdates, bool notifications = true)
+    /// <summary>A response with the published update and focus status.</summary>
+    private AgentResponse Answer(bool ok, MemoryView? memory = null, string? error = null)
     {
-        var items = new List<TrayMenuItem>(8)
+        AgentStatus status = Status;
+        return new AgentResponse(
+            ok, AgentProtocol.Version, agentVersion, status.AvailableVersion, status.LastUpdateCheckUtc, error, memory, Focus);
+    }
+
+    /// <summary>The tray menu items, in display order, in the current UI language.</summary>
+    public IReadOnlyList<TrayMenuItem> BuildMenu(bool startWithWindows, bool checkForUpdates, bool notifications = true, bool focus = false)
+    {
+        var items = new List<TrayMenuItem>(9)
         {
             new(MenuOpen, Loc.Get("Tray_Open")),
             new(0, "", Separator: true),
             new(MenuStartWithWindows, Loc.Get("Tray_StartWithWindows"), startWithWindows),
             new(MenuCheckForUpdates, Loc.Get("Tray_CheckForUpdates"), checkForUpdates),
             new(MenuNotifications, Loc.Get("Tray_Notifications"), notifications),
+            new(MenuFocus, Loc.Get("Tray_FocusMode"), focus),
         };
 
         if (Status.AvailableVersion is { } version)
