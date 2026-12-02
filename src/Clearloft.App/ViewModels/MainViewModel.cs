@@ -33,6 +33,8 @@ public sealed partial class MainViewModel : ObservableObject
     private CancellationTokenSource? _rebuildCts;
     private CancellationTokenSource? _searchCts;
     private List<FolderMatch> _folderMatches = [];
+    private readonly FilteredList<LargestFileViewModel> _visibleFiles = new();
+    private string _fileQuery = string.Empty;
 
     public MainViewModel(
         IDiskScanner scanner,
@@ -62,6 +64,8 @@ public sealed partial class MainViewModel : ObservableObject
         FolderSort = new SortState(FolderOrder.OnDisk, SortDirection.Descending);
         FolderQuery = string.Empty;
         FolderSearchSummary = string.Empty;
+        FileSort = new SortState(FileColumn.OnDisk, SortDirection.Descending);
+        FileSearchSummary = string.Empty;
 
         Title = Loc.Get("Main_ChooseDrive");
         Status = Loc.Get("Main_Hint");
@@ -73,6 +77,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Raised when the Folders search box must be emptied (a reveal, a new scan).</summary>
     public event Action? FolderSearchClearRequested;
+
+    /// <summary>Raised when the Largest files search box must be emptied (a new scan).</summary>
+    public event Action? FileSearchClearRequested;
 
     /// <summary>Raised when the Folders list must select a row and scroll it into view.</summary>
     public event Action<TreeRowViewModel>? FolderRowRevealRequested;
@@ -154,7 +161,19 @@ public sealed partial class MainViewModel : ObservableObject
 
     public string? FolderSearchToolTip => CanSearchFolders ? null : Loc.Get("Search_AfterScan");
 
+    /// <summary>All the largest files of the last scan, in scan order. The list shows <see cref="VisibleLargestFiles"/>.</summary>
     public ObservableCollection<LargestFileViewModel> LargestFiles { get; } = [];
+
+    /// <summary>The largest files that match the search, in <see cref="FileSort"/>.</summary>
+    public ObservableCollection<LargestFileViewModel> VisibleLargestFiles => _visibleFiles.Items;
+
+    /// <summary>The sort of the Largest files list. Kept for the session.</summary>
+    [ObservableProperty]
+    public partial SortState FileSort { get; private set; }
+
+    /// <summary>The no-match text of the Largest files list, or empty.</summary>
+    [ObservableProperty]
+    public partial string FileSearchSummary { get; private set; }
 
     public IReadOnlyList<LanguageOption> Languages { get; } = AppLanguages.Options();
 
@@ -218,6 +237,9 @@ public sealed partial class MainViewModel : ObservableObject
         ResetFolderTree();
         Rows.Clear();
         LargestFiles.Clear();
+        _fileQuery = string.Empty;
+        FileSearchClearRequested?.Invoke();
+        ApplyFileView();
         Cleanup.Reset();
         Treemap.SetRoot(null);
         Title = path;
@@ -283,6 +305,8 @@ public sealed partial class MainViewModel : ObservableObject
             LargestFiles.Add(new LargestFileViewModel(file, ItemActions));
         }
 
+        ApplyFileView();
+
         ScanStatistics stats = result.Statistics;
         string status = Loc.Format(
             "Main_Done",
@@ -342,6 +366,47 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Rows.Insert(index++, TreeRowViewModel.For(spec, ToggleRow, ItemActions));
         }
+    }
+
+    /// <summary>The query of the Largest files search box changed. It matches the name and the folder.</summary>
+    public void SearchFiles(string? query)
+    {
+        _fileQuery = query?.Trim() ?? string.Empty;
+        ApplyFileView();
+    }
+
+    /// <summary>A click on a header of the Largest files list: text sorts ascending first, the rest descending.</summary>
+    [RelayCommand]
+    private void SortFiles(string? column)
+    {
+        if (string.IsNullOrEmpty(column))
+        {
+            return;
+        }
+
+        SortDirection first = column == FileColumn.Name ? SortDirection.Ascending : SortDirection.Descending;
+        FileSort = FileSort.Toggle(column, first);
+        ApplyFileView();
+    }
+
+    /// <summary>Shows the files that match the query, all in the current sort.</summary>
+    private void ApplyFileView()
+    {
+        string query = _fileQuery;
+        foreach (LargestFileViewModel file in LargestFiles)
+        {
+            file.MatchQuery = query;
+        }
+
+        _visibleFiles.Sync(
+            LargestFiles,
+            f => TextMatch.Contains(f.Name, query) || TextMatch.Contains(f.Folder, query),
+            FileColumn.For(FileSort),
+            resort: true);
+
+        FileSearchSummary = query.Length > 0 && LargestFiles.Count > 0 && _visibleFiles.Items.Count == 0
+            ? Loc.Get("Search_NoFileMatch")
+            : string.Empty;
     }
 
     /// <summary>A click on a header of the Folders list: text sorts ascending first, numbers descending.</summary>

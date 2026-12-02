@@ -67,6 +67,7 @@ public sealed partial class MainWindow : Window
         };
 
         ViewModel.FolderSearchClearRequested += FolderSearchBox.Clear;
+        ViewModel.FileSearchClearRequested += FileSearchBox.Clear;
         ViewModel.FolderRowRevealRequested += RevealFolderRow;
         _folderColumns = (ColumnLayout)RootGrid.Resources["FolderColumns"];
         DiskContent.SizeChanged += (_, _) => UpdateFolderColumns();
@@ -204,6 +205,10 @@ public sealed partial class MainWindow : Window
     }
 
     private void FolderSearchBox_QueryChanged(object? sender, string query) => ViewModel.SearchFolders(query);
+
+    private void FileSearchBox_QueryChanged(object? sender, string query) => ViewModel.SearchFiles(query);
+
+    private void FileHeader_SortRequested(object? sender, string column) => ViewModel.SortFilesCommand.Execute(column);
 
     private void FolderHeader_SortRequested(object? sender, string column) => ViewModel.SortFoldersCommand.Execute(column);
 

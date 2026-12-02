@@ -553,10 +553,30 @@
                     <Grid x:Name="FilesView" Grid.Row="3" RowSpacing="4" Visibility="Collapsed">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <Grid Padding="12,0,16,4" ColumnSpacing="12">
+                        <Grid Margin="0,0,0,4" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <controls:SearchBox
+                                x:Name="FileSearchBox"
+                                Width="320"
+                                PlaceholderText="{x:Bind loc:Loc.Get('Search_Files')}"
+                                QueryChanged="FileSearchBox_QueryChanged" />
+                            <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Text="{x:Bind ViewModel.FileSearchSummary, Mode=OneWay}"
+                                Style="{StaticResource CaptionTextBlockStyle}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextTrimming="CharacterEllipsis" />
+                        </Grid>
+
+                        <Grid Grid.Row="1" Padding="12,0,16,4" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" MinWidth="160" />
                                 <ColumnDefinition Width="90" />
@@ -564,13 +584,44 @@
                                 <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="28" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="{x:Bind loc:Loc.Get('Col_File')}" Style="{StaticResource ColumnHeaderTextStyle}" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind loc:Loc.Get('Col_OnDisk')}" Style="{StaticResource ColumnHeaderTextStyle}" HorizontalAlignment="Right" />
-                            <TextBlock Grid.Column="2" Text="{x:Bind loc:Loc.Get('Col_Size')}" Style="{StaticResource ColumnHeaderTextStyle}" HorizontalAlignment="Right" />
-                            <TextBlock Grid.Column="3" Text="{x:Bind loc:Loc.Get('Col_Modified')}" Style="{StaticResource ColumnHeaderTextStyle}" HorizontalAlignment="Right" />
+                            <controls:SortHeader
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_File')}"
+                                Column="name"
+                                FirstDirection="Ascending"
+                                Sort="{x:Bind ViewModel.FileSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Left"
+                                SortRequested="FileHeader_SortRequested" />
+                            <controls:SortHeader
+                                Grid.Column="1"
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_OnDisk')}"
+                                Column="onDisk"
+                                FirstDirection="Descending"
+                                Sort="{x:Bind ViewModel.FileSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Right"
+                                SortRequested="FileHeader_SortRequested" />
+                            <controls:SortHeader
+                                Grid.Column="2"
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_Size')}"
+                                Column="size"
+                                FirstDirection="Descending"
+                                Sort="{x:Bind ViewModel.FileSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Right"
+                                SortRequested="FileHeader_SortRequested" />
+                            <controls:SortHeader
+                                Grid.Column="3"
+                                Margin="-4,0"
+                                Text="{x:Bind loc:Loc.Get('Col_Modified')}"
+                                Column="modified"
+                                FirstDirection="Descending"
+                                Sort="{x:Bind ViewModel.FileSort, Mode=OneWay}"
+                                HorizontalContentAlignment="Right"
+                                SortRequested="FileHeader_SortRequested" />
                         </Grid>
 
-                        <ListView Grid.Row="1" ItemsSource="{x:Bind ViewModel.LargestFiles}" SelectionMode="Single">
+                        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.VisibleLargestFiles}" SelectionMode="Single">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                     <Setter Property="Padding" Value="12,4,16,4" />
@@ -627,9 +678,13 @@
                                             <ColumnDefinition Width="28" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                Text="{x:Bind Name}"
+                                                controls:Highlight.Query="{x:Bind MatchQuery, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" />
                                             <TextBlock
                                                 Text="{x:Bind Folder}"
+                                                controls:Highlight.Query="{x:Bind MatchQuery, Mode=OneWay}"
                                                 Style="{StaticResource CaptionTextBlockStyle}"
                                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                 TextTrimming="CharacterEllipsis" />
