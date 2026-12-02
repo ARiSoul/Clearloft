@@ -152,6 +152,36 @@ public sealed class FocusModeTests
     }
 
     [Fact]
+    public void Enable_saves_each_original_before_it_lowers_the_process()
+    {
+        var (apps, a, _, _) = ThreeApps();
+        controller.WatchJournal(journal);
+        FocusMode focus = NewFocus();
+
+        focus.Enable(apps, a.Id);
+
+        Assert.Equal(2, controller.LowSets.Count);
+        Assert.All(controller.LowSets, s => Assert.Contains(s.Journal, e => e.Id == s.Key.Id && e.CreateTime == s.Key.CreateTime));
+        Assert.Equal(1, journal.Saves);
+    }
+
+    [Fact]
+    public void Switching_saves_a_new_original_before_it_lowers_the_process()
+    {
+        var (apps, a, b, _) = ThreeApps();
+        FocusMode focus = NewFocus();
+        focus.Enable(apps, a.Id);
+        controller.WatchJournal(journal);
+
+        focus.OnForeground(b.Id, apps);
+
+        (ProcessKey key, IReadOnlyList<FocusJournalEntry> saved) = Assert.Single(controller.LowSets);
+        Assert.Equal(a.Key, key);
+        Assert.Contains(new FocusJournalEntry(a.Id, a.CreateTime, 5), saved);
+        Assert.Equal(2, journal.Saves);
+    }
+
+    [Fact]
     public void An_app_started_later_joins_when_it_loses_the_foreground()
     {
         var (apps, a, b, c) = ThreeApps();
@@ -169,6 +199,7 @@ public sealed class FocusModeTests
 
         focus.OnForeground(a.Id, later);
         Assert.Equal(FocusMode.LowPriority, controller.Priority(d));
+        Assert.Contains(new FocusJournalEntry(d.Id, d.CreateTime, 5), journal.Entries!);
     }
 
     [Fact]
@@ -322,6 +353,14 @@ internal sealed class FakeProcessController : IProcessController
 
     public List<ProcessKey> Trims { get; } = [];
 
+    /// <summary>Each set to the low priority, with the journal as it was saved at that moment.</summary>
+    public List<(ProcessKey Key, IReadOnlyList<FocusJournalEntry> Journal)> LowSets { get; } = [];
+
+    private IFocusJournalStore? watched;
+
+    /// <summary>From now on, <see cref="LowSets"/> records the saved journal at each set to the low priority.</summary>
+    public void WatchJournal(IFocusJournalStore journal) => watched = journal;
+
     public Dictionary<ProcessKey, int> Reads { get; } = [];
 
     public void Add(ProcessMemory p, int priority) => priorities[p.Key] = priority;
@@ -347,6 +386,11 @@ internal sealed class FakeProcessController : IProcessController
         }
 
         Sets.Add((key, priority));
+        if (watched is not null && priority == FocusMode.LowPriority)
+        {
+            LowSets.Add((key, watched.Load()));
+        }
+
         priorities[key] = priority;
         return true;
     }

@@ -60,15 +60,8 @@ public sealed class FocusMode(IProcessController processes, IFocusJournalStore j
         active = ActiveSet(apps, foregroundProcessId);
         lastCheck = time.GetUtcNow();
 
-        foreach (var (group, process) in Processes(apps))
-        {
-            if (!active.Contains(process.Key))
-            {
-                Lower(group, process);
-            }
-        }
-
-        SaveJournal();
+        journalChanged = true; // Enable always saves the journal, once.
+        LowerAll([.. Processes(apps).Where(x => !active.Contains(x.Process.Key))]);
     }
 
     /// <summary>
@@ -94,15 +87,7 @@ public sealed class FocusMode(IProcessController processes, IFocusJournalStore j
             Restore(key);
         }
 
-        foreach (var (group, process) in Processes(apps))
-        {
-            if (previous.Contains(process.Key) && !active.Contains(process.Key))
-            {
-                Lower(group, process);
-            }
-        }
-
-        SaveJournalIfChanged();
+        LowerAll([.. Processes(apps).Where(x => previous.Contains(x.Process.Key) && !active.Contains(x.Process.Key))]);
     }
 
     /// <summary>Checks the lowered processes for idleness, at most once per <see cref="CheckInterval"/>, and trims the idle ones once.</summary>
@@ -176,26 +161,48 @@ public sealed class FocusMode(IProcessController processes, IFocusJournalStore j
         return restored;
     }
 
-    private void Lower(AppGroup group, ProcessMemory process)
+    /// <summary>
+    /// Records the originals of the candidates, saves the journal (once, when it changed), and only then sets
+    /// <see cref="LowPriority"/>: a crash never leaves a lowered process without its original on disk.
+    /// </summary>
+    private void LowerAll(List<(AppGroup Group, ProcessMemory Process)> candidates)
+    {
+        List<(AppGroup Group, ProcessMemory Process)> toLower = [.. candidates.Where(c => Record(c.Group, c.Process))];
+        SaveJournalIfChanged();
+        foreach (var (group, process) in toLower)
+        {
+            SetLow(group, process);
+        }
+    }
+
+    /// <summary>Records the original priority the first time. False when the process is skipped or cannot be read.</summary>
+    private bool Record(AppGroup group, ProcessMemory process)
     {
         ProcessKey key = process.Key;
         if (lowered.Contains(key) || FocusExclusions.IsExcluded(process, context))
         {
-            return;
+            return false;
         }
 
-        if (!recorded.ContainsKey(key))
+        if (recorded.ContainsKey(key))
         {
-            if (!processes.TryGetMemoryPriority(key, out int original))
-            {
-                notChanged[key] = group.DisplayName;
-                return;
-            }
-
-            recorded[key] = original;
-            journalChanged = true;
+            return true;
         }
 
+        if (!processes.TryGetMemoryPriority(key, out int original))
+        {
+            notChanged[key] = group.DisplayName;
+            return false;
+        }
+
+        recorded[key] = original;
+        journalChanged = true;
+        return true;
+    }
+
+    private void SetLow(AppGroup group, ProcessMemory process)
+    {
+        ProcessKey key = process.Key;
         if (!processes.TrySetMemoryPriority(key, LowPriority))
         {
             notChanged[key] = group.DisplayName;
