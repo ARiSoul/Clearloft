@@ -4,12 +4,14 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-02
+
 ### Added
 
 - **How memory works.** An info button next to each number in the Memory view explains it in a few sentences, with a link to a page that explains them all, including why Clearloft has no "free memory" button.
 - **Search, filters and sorting.** The folders, largest files, apps and startup lists have a search box and sort by any column; the folder search finds any folder on the scanned drive and highlights the match.
 - **Apps that start with Windows.** The Memory view lists the apps that start when you sign in, with the memory they use now and their publisher, and turns them off or on again with the same setting as Task Manager.
-- **Focus mode.** Lowers the memory priority of background apps and trims the idle ones, follows the app you switch to, and undoes everything when turned off, at exit and after a crash. The Memory view shows the available memory, the committed memory and the pages read from disk before and a minute after.
+- **Focus mode.** Lowers the memory priority of background apps and trims the idle ones, follows the app you switch to, and gives every app its own memory priority back when turned off, at exit and after a crash. The Memory view shows the available memory, the committed memory and the pages read from disk before and a minute after.
 - **Restart a leaking app.** The Memory view asks the app to close and starts it again; if it does not close, it offers to end it, with a warning.
 - **Memory view.** A Disk | Memory switch. The Memory view shows memory in use, committed memory, kernel pools and the apps that use the most memory, with a 24-hour trend; it flags apps whose memory keeps growing and warns about a growing kernel pool or committed memory near its limit. The helper in the notification area notifies about a leak once a day per app.
 - Memory diagnosis library (`Clearloft.Memory`): system and per-app memory, a 24-hour history and leak detection.
@@ -17,6 +19,7 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ### Changed
 
+- The window has a minimum size (960 × 720), so every list and column fits.
 - Clearloft opens one window. Starting it again (from the tray menu, a shortcut or the command line) brings the open window to the front instead of opening another.
 
 ### Fixed
@@ -91,7 +94,8 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/ARiSoul/Clearloft/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ARiSoul/Clearloft/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ARiSoul/Clearloft/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/ARiSoul/Clearloft/compare/v0.1.1...v0.1.2
