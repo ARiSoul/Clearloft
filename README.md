@@ -121,7 +121,7 @@ The tray agent is compiled with NativeAOT, so `-Runtime win-arm64` also needs th
 2. Open the **Folders** tab to explore the folder tree. Click a chevron, or double-click a row, to expand it.
 3. Open **Map** to see the folder as a treemap. The colour shows each rectangle's share of the folder shown, on a logarithmic scale: light green for the smallest, yellow at about 1%, dark red for the largest. Point at a rectangle to see its path and size, click a folder to zoom in, and use the path bar or the up arrow to go back.
 4. Open **Largest files** to see the largest files.
-5. Right-click any folder or file, in any tab, for its actions.
+5. Right-click any folder or file, in any tab, for its actions. Use the search box above a list to filter it (see [Search, filters and sorting](#search-filters-and-sorting)).
 6. Open **Cleanup** to see the suggestions. Select folders, or choose **Select safe items**.
 7. Choose **Delete permanently** to free the space at once, or **Move to Recycle Bin** to keep a way back.
 
@@ -132,6 +132,17 @@ The tray agent is compiled with NativeAOT, so `-Runtime win-arm64` also needs th
 > Caches such as `node_modules` hold many thousands of small files. Moving them to the Recycle Bin is slow, and the space stays used until you empty it. Delete them permanently instead: their owners create them again.
 
 Items you pick by hand may be inside Program Files: Clearloft warns you that the program can stop working. To remove a whole program, uninstall it in Windows Settings.
+
+### Search, filters and sorting
+
+Click a column header to sort a list. Click it again to reverse the order. Press **Esc** in a search box to clear it. Matching ignores case and accents, and the list highlights the match.
+
+- **Folders:** the search starts at 3 characters, 300 ms after the last key. It shows the 500 largest matching folders on the scanned drive. Click a result to reveal it in the tree. The tree sorts by any column inside every parent, and the "N files" row stays last. Files are not in the tree: search them in **Largest files**.
+- **Largest files:** filters by name and folder among the 200 largest files.
+- **Memory:** the apps list filters by name and path among the 50 largest apps plus the leak suspects. **Growing only** shows only the apps whose memory keeps growing.
+- **Start with Windows:** filters by name and publisher. **Running only** and **On only** narrow the list.
+
+The Name column of the Folders list keeps at least 160 px. In a narrow window, the "% of parent" bar hides first.
 
 ### Runs in the notification area
 

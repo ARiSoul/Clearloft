@@ -37,6 +37,11 @@ public sealed partial class MemoryView : UserControl
             _viewModel = value;
             value.PropertyChanged += ViewModel_PropertyChanged;
             value.Updated += (_, _) => ApplySelection();
+            value.AppFilterClearRequested += () =>
+            {
+                AppSearchBox.Clear();
+                GrowingOnlyButton.IsChecked = false;
+            };
             UpdateComposition();
         }
     }
@@ -135,7 +140,38 @@ public sealed partial class MemoryView : UserControl
         }
     }
 
-    /// <summary>Selects the item of the selected app id again, if the list lost it, and scrolls to it once.</summary>
+    private void AppSearchBox_QueryChanged(object? sender, string query)
+    {
+        ViewModel.SearchApps(query);
+        ApplySelection();
+    }
+
+    private void GrowingOnlyButton_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.SetGrowingOnly(GrowingOnlyButton.IsChecked == true);
+        ApplySelection();
+    }
+
+    private void AppHeader_SortRequested(object? sender, string column)
+    {
+        ViewModel.SortAppsCommand.Execute(column);
+        ApplySelection();
+    }
+
+    private void StartupSearchBox_QueryChanged(object? sender, string query) => ViewModel.SearchStartup(query);
+
+    private void RunningOnlyButton_Click(object sender, RoutedEventArgs e) =>
+        ViewModel.SetRunningOnly(RunningOnlyButton.IsChecked == true);
+
+    private void OnOnlyButton_Click(object sender, RoutedEventArgs e) =>
+        ViewModel.SetOnOnly(OnOnlyButton.IsChecked == true);
+
+    private void StartupHeader_SortRequested(object? sender, string column) => ViewModel.SortStartupCommand.Execute(column);
+
+    /// <summary>
+    /// Selects the item of the selected app id again, if the list lost it (a move, or a filter that hid it and shows it
+    /// again), and scrolls to it once. An app that the search or filter hides stays unselected.
+    /// </summary>
     private void ApplySelection()
     {
         string? id = ViewModel.SelectedAppId;
@@ -144,7 +180,7 @@ public sealed partial class MemoryView : UserControl
             return;
         }
 
-        AppMemoryItemViewModel? item = ViewModel.Apps.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
+        AppMemoryItemViewModel? item = ViewModel.VisibleApps.FirstOrDefault(a => string.Equals(a.Id, id, StringComparison.Ordinal));
         if (item is null)
         {
             return;

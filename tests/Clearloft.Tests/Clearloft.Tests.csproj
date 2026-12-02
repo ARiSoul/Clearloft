@@ -16,6 +16,9 @@
   <ItemGroup>
     <!-- A view model without UI types: the App project is a WinUI project, so the file is compiled here directly. -->
     <Compile Include="..\..\src\Clearloft.App\ViewModels\StartupAppItemViewModel.cs" Link="Linked\StartupAppItemViewModel.cs" />
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\StartupColumn.cs" Link="Linked\StartupColumn.cs" />
+    <!-- The row order of the folder tree, also free of UI types. -->
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderTreeLayout.cs" Link="Linked\FolderTreeLayout.cs" />
   </ItemGroup>
 
   <ItemGroup>

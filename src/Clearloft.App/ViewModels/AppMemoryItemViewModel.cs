@@ -39,8 +39,26 @@ public sealed partial class AppMemoryItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string Name { get; private set; }
 
+    /// <summary>The number of processes, as the column shows it.</summary>
+    [ObservableProperty]
+    public partial int ProcessCount { get; private set; }
+
+    /// <summary>The number of processes in words, for screen readers.</summary>
     [ObservableProperty]
     public partial string ProcessText { get; private set; }
+
+    /// <summary>The path of the app's program, or null when the agent could not read it. For the search.</summary>
+    public string? Path { get; private set; }
+
+    /// <summary>The private bytes, for the sort.</summary>
+    public long PrivateBytes { get; private set; }
+
+    /// <summary>The working set, for the sort.</summary>
+    public long WorkingSetBytes { get; private set; }
+
+    /// <summary>The query of the apps search, for the highlight. Empty when there is none.</summary>
+    [ObservableProperty]
+    public partial string MatchQuery { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string PrivateText { get; private set; }
@@ -69,6 +87,10 @@ public sealed partial class AppMemoryItemViewModel : ObservableObject
     {
         Name = view.Name;
         CanRestart = view.CanRestart;
+        Path = view.Path;
+        ProcessCount = view.ProcessCount;
+        PrivateBytes = view.PrivateBytes;
+        WorkingSetBytes = view.WorkingSetBytes;
         ProcessText = view.ProcessCount == 1
             ? Loc.Get("Memory_OneProcess")
             : Loc.Format("Memory_Processes", view.ProcessCount);

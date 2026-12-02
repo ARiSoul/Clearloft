@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Clearloft.App.Controls.SortHeader"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Button
+        x:Name="HeaderButton"
+        Background="Transparent"
+        BorderThickness="0"
+        Padding="4,2"
+        HorizontalAlignment="Stretch"
+        Click="HeaderButton_Click">
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock x:Name="Label" Style="{StaticResource ColumnHeaderTextStyle}" />
+            <TextBlock
+                x:Name="Arrow"
+                Style="{StaticResource ColumnHeaderTextStyle}"
+                FontSize="9"
+                Visibility="Collapsed" />
+        </StackPanel>
+    </Button>
+</UserControl>

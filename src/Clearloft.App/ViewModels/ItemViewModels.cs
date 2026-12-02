@@ -1,6 +1,7 @@
 using System.Globalization;
 using Clearloft.Core;
 using Clearloft.Localization;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Clearloft.App.ViewModels;
 
@@ -17,9 +18,19 @@ public sealed class DriveItemViewModel(DriveSummary drive)
     public double UsedPercent { get; } = drive.UsedFraction * 100;
 }
 
-public sealed class LargestFileViewModel(LargestFile file, ItemActionsViewModel actions)
+public sealed partial class LargestFileViewModel(LargestFile file, ItemActionsViewModel actions) : ObservableObject
 {
     public ItemActionsViewModel Actions => actions;
+
+    /// <summary>The query of the Largest files search, for the highlight. Empty when there is none.</summary>
+    [ObservableProperty]
+    public partial string MatchQuery { get; set; } = string.Empty;
+
+    public long Bytes => file.Bytes;
+
+    public long AllocatedBytes => file.AllocatedBytes;
+
+    public DateTime LastWriteTimeUtc => file.LastWriteTimeUtc;
 
     public ItemReference Item { get; } = new(file.FullPath, file.AllocatedBytes);
 
