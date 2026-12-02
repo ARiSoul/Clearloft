@@ -443,4 +443,40 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Memory_RestartStartFailed" xml:space="preserve">
     <value>{0} se ha cerrado, pero Clearloft no ha podido volver a abrirlo.</value>
   </data>
+  <data name="Memory_StartupTab" xml:space="preserve">
+    <value>Inicio con Windows</value>
+  </data>
+  <data name="Memory_Col_MemoryNow" xml:space="preserve">
+    <value>Memoria ahora</value>
+  </data>
+  <data name="Memory_Col_Starts" xml:space="preserve">
+    <value>Se inicia</value>
+  </data>
+  <data name="Memory_StartupNotRunning" xml:space="preserve">
+    <value>No se está ejecutando</value>
+  </data>
+  <data name="Memory_StartupAllUsers" xml:space="preserve">
+    <value>Todos los usuarios</value>
+  </data>
+  <data name="Memory_StartupNeedsAdmin" xml:space="preserve">
+    <value>Requiere administrador</value>
+  </data>
+  <data name="Memory_StartupNeedsAdminHint" xml:space="preserve">
+    <value>Para cambiar las aplicaciones que se inician para todos los usuarios, reinicia Clearloft como administrador.</value>
+  </data>
+  <data name="Memory_StartupTask" xml:space="preserve">
+    <value>Tarea programada: cámbiala en el Programador de tareas.</value>
+  </data>
+  <data name="Memory_StartupEmpty" xml:space="preserve">
+    <value>Ninguna aplicación se inicia con Windows.</value>
+  </data>
+  <data name="Memory_StartupNeedsAgent" xml:space="preserve">
+    <value>La lista de aplicaciones que se inician con Windows necesita el asistente de Clearloft en el área de notificación.</value>
+  </data>
+  <data name="Memory_StartupChangeFailed" xml:space="preserve">
+    <value>Clearloft no pudo cambiar {0}.</value>
+  </data>
+  <data name="Memory_StartupToggleName" xml:space="preserve">
+    <value>Iniciar {0} con Windows</value>
+  </data>
 </root>

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Clearloft.App.ViewModels;
+using Clearloft.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -95,6 +96,39 @@ public sealed partial class MemoryView : UserControl
         else
         {
             FocusSwitch.IsOn = ViewModel.FocusOn;
+        }
+    }
+
+    private void TabsBar_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
+        ViewModel.ShowsStartupTab = ReferenceEquals(sender.SelectedItem, StartupTabItem);
+
+    /// <summary>
+    /// The switch also raises Toggled when the binding sets it from a poll or after a failed change: then IsOn equals
+    /// the item's value and nothing is sent. Only a change by the user differs from it.
+    /// </summary>
+    private async void StartupSwitch_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleSwitch { DataContext: StartupAppItemViewModel item } toggle || toggle.IsOn == item.IsOn)
+        {
+            return;
+        }
+
+        bool on = toggle.IsOn;
+        try
+        {
+            await ViewModel.ChangeStartupAsync(item, on);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex);
+            item.IsBusy = false;
+            item.IsOn = !on;
+        }
+
+        // The item holds the value to show (the switch goes back after a failed change).
+        if (toggle.IsOn != item.IsOn)
+        {
+            toggle.IsOn = item.IsOn;
         }
     }
 

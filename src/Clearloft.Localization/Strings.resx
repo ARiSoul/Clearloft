@@ -443,4 +443,40 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Memory_RestartStartFailed" xml:space="preserve">
     <value>{0} closed, but Clearloft could not start it again.</value>
   </data>
+  <data name="Memory_StartupTab" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="Memory_Col_MemoryNow" xml:space="preserve">
+    <value>Memory now</value>
+  </data>
+  <data name="Memory_Col_Starts" xml:space="preserve">
+    <value>Starts</value>
+  </data>
+  <data name="Memory_StartupNotRunning" xml:space="preserve">
+    <value>Not running</value>
+  </data>
+  <data name="Memory_StartupAllUsers" xml:space="preserve">
+    <value>All users</value>
+  </data>
+  <data name="Memory_StartupNeedsAdmin" xml:space="preserve">
+    <value>Needs administrator</value>
+  </data>
+  <data name="Memory_StartupNeedsAdminHint" xml:space="preserve">
+    <value>To change the apps that start for all users, restart Clearloft as administrator.</value>
+  </data>
+  <data name="Memory_StartupTask" xml:space="preserve">
+    <value>Scheduled task: change it in Task Scheduler.</value>
+  </data>
+  <data name="Memory_StartupEmpty" xml:space="preserve">
+    <value>No apps start with Windows.</value>
+  </data>
+  <data name="Memory_StartupNeedsAgent" xml:space="preserve">
+    <value>The list of apps that start with Windows needs the Clearloft helper in the notification area.</value>
+  </data>
+  <data name="Memory_StartupChangeFailed" xml:space="preserve">
+    <value>Clearloft could not change {0}.</value>
+  </data>
+  <data name="Memory_StartupToggleName" xml:space="preserve">
+    <value>Start {0} with Windows</value>
+  </data>
 </root>

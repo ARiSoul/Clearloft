@@ -443,4 +443,40 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Memory_RestartStartFailed" xml:space="preserve">
     <value>{0} fechou, mas o Clearloft não a conseguiu abrir de novo.</value>
   </data>
+  <data name="Memory_StartupTab" xml:space="preserve">
+    <value>Arranque com o Windows</value>
+  </data>
+  <data name="Memory_Col_MemoryNow" xml:space="preserve">
+    <value>Memória agora</value>
+  </data>
+  <data name="Memory_Col_Starts" xml:space="preserve">
+    <value>Arranca</value>
+  </data>
+  <data name="Memory_StartupNotRunning" xml:space="preserve">
+    <value>Não está em execução</value>
+  </data>
+  <data name="Memory_StartupAllUsers" xml:space="preserve">
+    <value>Todos os utilizadores</value>
+  </data>
+  <data name="Memory_StartupNeedsAdmin" xml:space="preserve">
+    <value>Precisa de administrador</value>
+  </data>
+  <data name="Memory_StartupNeedsAdminHint" xml:space="preserve">
+    <value>Para mudares as aplicações que arrancam para todos os utilizadores, reinicia o Clearloft como administrador.</value>
+  </data>
+  <data name="Memory_StartupTask" xml:space="preserve">
+    <value>Tarefa agendada: muda-a no Agendador de Tarefas.</value>
+  </data>
+  <data name="Memory_StartupEmpty" xml:space="preserve">
+    <value>Nenhuma aplicação arranca com o Windows.</value>
+  </data>
+  <data name="Memory_StartupNeedsAgent" xml:space="preserve">
+    <value>A lista de aplicações que arrancam com o Windows precisa do assistente do Clearloft na área de notificação.</value>
+  </data>
+  <data name="Memory_StartupChangeFailed" xml:space="preserve">
+    <value>O Clearloft não conseguiu mudar {0}.</value>
+  </data>
+  <data name="Memory_StartupToggleName" xml:space="preserve">
+    <value>Arrancar {0} com o Windows</value>
+  </data>
 </root>

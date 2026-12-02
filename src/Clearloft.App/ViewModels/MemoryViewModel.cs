@@ -5,6 +5,7 @@ using Clearloft.App.Services;
 using Clearloft.Core;
 using Clearloft.Localization;
 using Clearloft.Memory;
+using Clearloft.Memory.Startup;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Dispatching;
@@ -15,7 +16,12 @@ namespace Clearloft.App.ViewModels;
 /// The Memory view: polls the memory source every 2 seconds while it is visible. Focus mode and Restart go to the
 /// agent through <see cref="IMemoryActions"/>; the state shown always comes from the polled view.
 /// </summary>
-public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryActions actions, IDialogService dialogs)
+public sealed partial class MemoryViewModel(
+    IMemoryViewSource source,
+    IMemoryActions actions,
+    IDialogService dialogs,
+    IShellService shell,
+    Func<StartupCatalog> createStartupCatalog)
     : ObservableObject
 {
     /// <summary>The time between two polls.</summary>
@@ -46,6 +52,9 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
     /// <summary>The restart or end status of the last polled view.</summary>
     private AppActionStatus? _action;
 
+    /// <summary>True when the agent has sent a startup list at least once.</summary>
+    private bool _startupListed;
+
     /// <summary>True when this visible session already wrote a failed refresh to the crash log.</summary>
     private bool _failureLogged;
 
@@ -55,8 +64,42 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
     /// <summary>The apps, largest first. Items are updated in place, so the list does not flicker.</summary>
     public ObservableCollection<AppMemoryItemViewModel> Apps { get; } = [];
 
+    /// <summary>The apps that start with Windows. Items are updated in place, so the switches do not jump.</summary>
+    public ObservableCollection<StartupAppItemViewModel> StartupApps { get; } = [];
+
     [ObservableProperty]
     public partial string? SelectedAppId { get; set; }
+
+    /// <summary>True when the Start with Windows tab is shown. The choice is kept for the session, not saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsAppsTab), nameof(ShowsAppBar), nameof(ShowsStartupList), nameof(ShowsStartupEmpty), nameof(ShowsStartupNeedsAgent), nameof(ShowsStartupAdminHint))]
+    public partial bool ShowsStartupTab { get; set; }
+
+    /// <summary>True when the apps tab is shown.</summary>
+    public bool ShowsAppsTab => !ShowsStartupTab;
+
+    /// <summary>True when the selected-app bar is shown: the apps tab, and an app is selected.</summary>
+    public bool ShowsAppBar => ShowsAppsTab && HasSelectedApp;
+
+    /// <summary>True while the Start with Windows tab shows its apps.</summary>
+    public bool ShowsStartupList => ShowsStartupTab && CanUseActions && StartupApps.Count > 0;
+
+    /// <summary>True when the agent answers and lists no app.</summary>
+    public bool ShowsStartupEmpty => ShowsStartupTab && CanUseActions && _startupListed && StartupApps.Count == 0;
+
+    /// <summary>True when the list needs the agent and none answers.</summary>
+    public bool ShowsStartupNeedsAgent => ShowsStartupTab && !CanUseActions;
+
+    /// <summary>True when an all-users entry is listed and this window cannot change it.</summary>
+    public bool ShowsStartupAdminHint => ShowsStartupList && !shell.IsElevated && StartupApps.Any(a => a.IsAllUsers);
+
+    /// <summary>The text of the last failed change of a startup entry.</summary>
+    [ObservableProperty]
+    public partial string StartupChangeFailedText { get; private set; } = string.Empty;
+
+    /// <summary>True while the failed-change notice is open. The notice is closable, so the view may set it.</summary>
+    [ObservableProperty]
+    public partial bool HasStartupChangeFailed { get; set; }
 
     [ObservableProperty]
     public partial string InUseText { get; private set; } = string.Empty;
@@ -113,7 +156,7 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
 
     /// <summary>True when the last result came from the agent: focus mode and Restart need it.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FocusDescriptionText))]
+    [NotifyPropertyChangedFor(nameof(FocusDescriptionText), nameof(ShowsStartupList), nameof(ShowsStartupEmpty), nameof(ShowsStartupNeedsAgent), nameof(ShowsStartupAdminHint))]
     public partial bool CanUseActions { get; private set; }
 
     /// <summary>The state of the focus switch. Only <see cref="ToggleFocusCommand"/> sends a change to the agent.</summary>
@@ -152,6 +195,7 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
 
     /// <summary>True when the selected app is in the list: the view shows its actions.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsAppBar))]
     public partial bool HasSelectedApp { get; private set; }
 
     [ObservableProperty]
@@ -286,6 +330,7 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
             // The local numbers have no focus mode and no restarts.
             ApplyFocus(null);
             _action = null;
+            ClearStartup();
         }
 
         if (result.View is not { } view)
@@ -325,6 +370,11 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
         UnreadableText = HasUnreadable ? Loc.Format("Memory_Unreadable", view.UnreadableProcesses) : string.Empty;
 
         UpdateApps(view);
+        if (result.FromAgent && view.Startup is { } startup)
+        {
+            UpdateStartup(startup);
+        }
+
         UpdateAppActions();
         Updated?.Invoke(this, EventArgs.Empty);
     }
@@ -522,6 +572,128 @@ public sealed partial class MemoryViewModel(IMemoryViewSource source, IMemoryAct
         }
 
         await TickAsync();
+    }
+
+    /// <summary>The list needs the agent: without it nothing is listed.</summary>
+    private void ClearStartup()
+    {
+        StartupApps.Clear();
+        _startupListed = false;
+        RaiseStartupVisibility();
+    }
+
+    /// <summary>Updates the startup list by id, like the apps: existing items in place, new ones inserted, missing ones removed.</summary>
+    private void UpdateStartup(IReadOnlyList<StartupAppView> list)
+    {
+        _startupListed = true;
+        var ids = new HashSet<string>(list.Select(a => a.Id), StringComparer.Ordinal);
+        for (int i = StartupApps.Count - 1; i >= 0; i--)
+        {
+            if (!ids.Contains(StartupApps[i].Id))
+            {
+                StartupApps.RemoveAt(i);
+            }
+        }
+
+        for (int i = 0; i < list.Count; i++)
+        {
+            StartupAppView entry = list[i];
+            int current = -1;
+            for (int j = i; j < StartupApps.Count; j++)
+            {
+                if (string.Equals(StartupApps[j].Id, entry.Id, StringComparison.Ordinal))
+                {
+                    current = j;
+                    break;
+                }
+            }
+
+            if (current < 0)
+            {
+                StartupApps.Insert(i, new StartupAppItemViewModel(entry, shell.IsElevated));
+                continue;
+            }
+
+            if (current != i)
+            {
+                StartupApps.Move(current, i);
+            }
+
+            StartupApps[i].Update(entry);
+        }
+
+        RaiseStartupVisibility();
+    }
+
+    private void RaiseStartupVisibility()
+    {
+        OnPropertyChanged(nameof(ShowsStartupList));
+        OnPropertyChanged(nameof(ShowsStartupEmpty));
+        OnPropertyChanged(nameof(ShowsStartupNeedsAgent));
+        OnPropertyChanged(nameof(ShowsStartupAdminHint));
+    }
+
+    /// <summary>
+    /// Sends the user's change of a startup switch. The view calls it from the switch's Toggled event only when the new
+    /// value differs from the item's, so a change from a poll never sends. A user entry goes through the agent; an
+    /// all-users entry is written here, in an elevated window. A scheduled task is never changed.
+    /// </summary>
+    /// <returns>True when the change was done; false when the switch has to go back.</returns>
+    public async Task<bool> ChangeStartupAsync(StartupAppItemViewModel item, bool on)
+    {
+        if (!CanUseActions || item.IsBusy || item.ShowsTask || (item.IsAllUsers && !shell.IsElevated))
+        {
+            item.RaiseIsOn();
+            return false;
+        }
+
+        HasStartupChangeFailed = false;
+        item.IsBusy = true;
+        item.IsOn = on;
+        bool done = false;
+        try
+        {
+            if (item.IsAllUsers)
+            {
+                done = await ChangeMachineEntryAsync(item.Id, on);
+                if (done)
+                {
+                    await actions.RefreshStartupAsync(CancellationToken.None);
+                }
+            }
+            else
+            {
+                done = await actions.SetStartupAppAsync(item.Id, on, CancellationToken.None);
+            }
+        }
+        finally
+        {
+            item.IsBusy = false;
+        }
+
+        if (!done)
+        {
+            item.IsOn = !on;
+            StartupChangeFailedText = Loc.Format("Memory_StartupChangeFailed", item.Name);
+            HasStartupChangeFailed = true;
+        }
+
+        await TickAsync();
+        return done;
+    }
+
+    /// <summary>Writes a machine entry off the UI thread. An error of the registry counts as a failed change.</summary>
+    private async Task<bool> ChangeMachineEntryAsync(string id, bool on)
+    {
+        try
+        {
+            return await Task.Run(() => createStartupCatalog().TrySetEnabled(id, on, canChangeMachine: true));
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex);
+            return false;
+        }
     }
 
     private void ApplyComposition(SystemMemory sys)
