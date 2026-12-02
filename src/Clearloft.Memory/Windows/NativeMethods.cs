@@ -12,6 +12,9 @@ internal static partial class NativeMethods
     internal const int STATUS_INFO_LENGTH_MISMATCH = unchecked((int)0xC000_0004);
 
     internal const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    internal const uint PROCESS_SET_QUOTA = 0x0100;
+    internal const uint PROCESS_SET_INFORMATION = 0x0200;
+    internal const int ProcessMemoryPriority = 0;
     internal const uint GW_OWNER = 4;
 
     internal const uint PDH_FMT_DOUBLE = 0x0000_0200;
@@ -118,6 +121,12 @@ internal static partial class NativeMethods
         public long OtherTransferCount;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MEMORY_PRIORITY_INFORMATION
+    {
+        public uint MemoryPriority;
+    }
+
     /// <summary>PDH_FMT_COUNTERVALUE: a status, then an 8-byte-aligned union of the value formats.</summary>
     [StructLayout(LayoutKind.Explicit)]
     internal struct PDH_FMT_COUNTERVALUE
@@ -155,6 +164,38 @@ internal static partial class NativeMethods
         char* exeName,
         ref uint size);
 
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetProcessTimes(
+        SafeKernelHandle process,
+        out long creationTime,
+        out long exitTime,
+        out long kernelTime,
+        out long userTime);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool GetProcessInformation(
+        SafeKernelHandle process,
+        int informationClass,
+        void* information,
+        uint size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool SetProcessInformation(
+        SafeKernelHandle process,
+        int informationClass,
+        void* information,
+        uint size);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetProcessWorkingSetSizeEx(
+        SafeKernelHandle process,
+        nuint minimum,
+        nuint maximum,
+        uint flags);
 
     /// <summary>Returns an NTSTATUS; <paramref name="returnLength"/> gets the size needed.</summary>
     [LibraryImport("ntdll.dll")]

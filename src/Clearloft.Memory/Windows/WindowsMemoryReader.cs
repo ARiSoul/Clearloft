@@ -203,7 +203,8 @@ public sealed class WindowsMemoryReader : IMemoryReader, IDisposable
             PrivateBytes: (long)entry->PrivatePageCount,
             WorkingSetBytes: (long)entry->WorkingSetSize,
             CpuTime: TimeSpan.FromTicks(entry->KernelTime + entry->UserTime),
-            HasVisibleWindow: _windowOwners.Contains(id));
+            HasVisibleWindow: _windowOwners.Contains(id),
+            CreateTime: entry->CreateTime);
     }
 
     /// <summary>The strings of one process, kept while it lives so a read does not create them again.</summary>

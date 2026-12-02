@@ -18,6 +18,7 @@ public sealed record SystemMemory(
 /// <param name="ExecutablePath">The full path of the executable, or null when the process cannot be opened (for example, a service at normal level).</param>
 /// <param name="SessionId">The Windows session of the process, or -1 when it cannot be read.</param>
 /// <param name="CpuTime">Kernel plus user CPU time, or zero when it cannot be read.</param>
+/// <param name="CreateTime">The NT create time of the process (a FILETIME value), or 0 when the reader does not know it. With the id it names one process for its whole life.</param>
 public sealed record ProcessMemory(
     int Id,
     int ParentId,
@@ -27,7 +28,12 @@ public sealed record ProcessMemory(
     long PrivateBytes,
     long WorkingSetBytes,
     TimeSpan CpuTime,
-    bool HasVisibleWindow);
+    bool HasVisibleWindow,
+    long CreateTime = 0)
+{
+    /// <summary>The id and create time together: a reused id has a different create time.</summary>
+    public ProcessKey Key => new(Id, CreateTime);
+}
 
 /// <summary>The processes that were read, and how many had no numbers at all.</summary>
 /// <param name="Processes">The processes with their numbers. A process whose path cannot be read is still here, with a null path.</param>
