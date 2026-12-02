@@ -234,3 +234,25 @@ Strings (`Memory_Apps` is reused for the first tab):
 - [ ] **Step 2: Docs** — `README.md` Memory section: the **Start with Windows** tab (the sources, that it uses the same setting as Task Manager, that a change can be undone with the same switch, all-users entries and administrator, scheduled tasks are read-only, services are not listed). `CHANGELOG.md` under Unreleased → Added: "**Apps that start with Windows.** The Memory view lists the apps that start when you sign in, with the memory they use now and their publisher, and turns them off or on again with the same setting as Task Manager."
 - [ ] **Step 3: Write the hand checks for the user in the PR body** (not done by the subagent): turn off one of the user's own startup apps in Clearloft, check that Task Manager shows it as Disabled, turn it on again in Task Manager and check that Clearloft follows; sign out and in to see that a turned-off app does not start; turn off an all-users entry from an elevated window.
 - [ ] **Step 4: Commit**, push the branch, open the PR.
+
+---
+
+## Outcome and items carried to part 6
+
+Built as planned, with these changes from the reviews (all in this branch):
+- `StartupList` lives in `Clearloft.Agent.Contracts`, next to `MemoryViewBuilder`, to avoid a reference cycle.
+- The task list skips the `\Microsoft\` folders and tasks with no executable, as Task Manager does. A failed task folder is skipped; the other tasks stay listed. A `.exe` in a Startup folder is its own target; a shortcut whose target is gone has no path.
+- The agent refuses an id that is not in its last published list, and refuses every id while it holds no list.
+- The elevated window writes only an entry that its own catalog read gives as all users and not a task.
+- The rows change order only when the catalog is read again, so a click cannot land on another app's switch.
+- A switch keeps the requested value for 5 s while the agent applies the change; if the list still shows the old value after that, the switch goes back and the view says the change failed.
+- The hint above the list has a **Restart as administrator** button.
+- Memory: the logon tasks and the publishers are cached for the view session (tasks again every 5 minutes, after a change and on refresh), the list exists only in view mode, and the agent collects and compacts after a catalog read.
+
+Measured on portable copies with the real GitHub source and a seeded 24-hour history. A/B on the same PC: no view, main 17.18 MB and this branch 17.12 MB at 10 minutes. 2-second mode with the startup list: 19.39 MB at 10 minutes, peak 19.85 MB (main: 18.32 MB, peak 18.96 MB). One catalog read takes about 5 ms warm, 38 ms with the task walk, about 105 ms cold.
+
+For part 6 to pick up:
+- Installer and update handling (the spec's part 6), and the hand checks of parts 4 and 5 (in the PRs).
+- The memory margin in the 2-second mode is thin (peak 19.85 MB, one run).
+- The window opens on the Disk view after **Restart as administrator**; it should come back to the Memory view on the same tab.
+- Smaller items deferred from the reviews: `refreshStartup` and `setStartupApp` floods are not coalesced (each refresh costs a task walk and a collection); the two COM helpers pick different apartments; a UNC or offline path blocks the agent's window thread on `File.Exists` and the version info; the memory join misses 8.3 paths; an app that starts between reads keeps its "not running" place for up to 30 s; a second change that fails to send during a hold hides the first failure; the hold expiry is checked only on a poll; tests for `ChangeStartupAsync`, the admin hint rule and the empty states; the long-path retry in `ShellLink`; a `Reader` created outside try/finally in `LogonTasks`.
