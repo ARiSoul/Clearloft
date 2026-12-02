@@ -6,6 +6,7 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Search, filters and sorting.** The folders, largest files, apps and startup lists have a search box and sort by any column; the folder search finds any folder on the scanned drive and highlights the match.
 - **Apps that start with Windows.** The Memory view lists the apps that start when you sign in, with the memory they use now and their publisher, and turns them off or on again with the same setting as Task Manager.
 - **Focus mode.** Lowers the memory priority of background apps and trims the idle ones, follows the app you switch to, and undoes everything when turned off, at exit and after a crash. The Memory view shows the available memory, the committed memory and the pages read from disk before and a minute after.
 - **Restart a leaking app.** The Memory view asks the app to close and starts it again; if it does not close, it offers to end it, with a warning.
@@ -16,6 +17,10 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 ### Changed
 
 - Clearloft opens one window. Starting it again (from the tray menu, a shortcut or the command line) brings the open window to the front instead of opening another.
+
+### Fixed
+
+- The Name column of the folders list no longer disappears when the window is narrow.
 
 ## [0.1.4] - 2026-12-01
 
