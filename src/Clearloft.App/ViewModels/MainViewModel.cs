@@ -81,8 +81,11 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Raised when the Largest files search box must be emptied (a new scan).</summary>
     public event Action? FileSearchClearRequested;
 
-    /// <summary>Raised when the Folders list must select a row and scroll it into view.</summary>
-    public event Action<TreeRowViewModel>? FolderRowRevealRequested;
+    /// <summary>
+    /// Raised when the Folders list must select a row and scroll it into view. The flag is true for a reveal from the
+    /// search, where the row also takes the keyboard focus; false for the selection kept across a sort.
+    /// </summary>
+    public event Action<TreeRowViewModel, bool>? FolderRowRevealRequested;
 
     /// <summary>Raised on the UI thread when a start asks to open the Memory view on an app id.</summary>
     public event Action<string>? MemoryRequested;
@@ -327,6 +330,9 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         Status = status;
+
+        // The tree is final here; the Cleanup analysis after it only reads it.
+        CanSearchFolders = true;
     }
 
     private void ToggleRow(TreeRowViewModel row)
@@ -512,7 +518,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (same is not null)
         {
             SelectedFolderRow = same;
-            FolderRowRevealRequested?.Invoke(same);
+            FolderRowRevealRequested?.Invoke(same, false);
         }
     }
 
@@ -673,7 +679,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (row is not null)
         {
             SelectedFolderRow = row;
-            FolderRowRevealRequested?.Invoke(row);
+            FolderRowRevealRequested?.Invoke(row, true);
         }
     }
 

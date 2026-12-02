@@ -209,6 +209,49 @@ public sealed class StartupAppItemViewModelTests
     }
 
     [Fact]
+    public void A_change_is_pending_while_it_is_busy_and_during_the_hold()
+    {
+        var clock = new FakeTimeProvider();
+        var item = new StartupAppItemViewModel(View(enabled: true), isElevated: false, clock);
+        Assert.False(item.IsChangePending);
+
+        item.BeginChange(on: false);
+        Assert.True(item.IsChangePending);
+
+        item.EndChange(sent: true);
+        Assert.True(item.IsChangePending);
+
+        clock.Advance(StartupAppItemViewModel.RequestHold - TimeSpan.FromSeconds(1));
+        item.Update(View(enabled: true));
+        Assert.True(item.IsChangePending);
+
+        // The list shows the new value: the change is confirmed.
+        item.Update(View(enabled: false));
+        Assert.False(item.IsChangePending);
+    }
+
+    [Fact]
+    public void A_change_is_no_longer_pending_when_the_hold_ends()
+    {
+        (StartupAppItemViewModel item, FakeTimeProvider clock) = SentChange();
+
+        clock.Advance(StartupAppItemViewModel.RequestHold + TimeSpan.FromSeconds(1));
+
+        Assert.False(item.IsChangePending);
+    }
+
+    [Fact]
+    public void A_change_that_was_not_sent_is_not_pending()
+    {
+        var item = new StartupAppItemViewModel(View(enabled: true), isElevated: false);
+        item.BeginChange(on: false);
+
+        item.EndChange(sent: false);
+
+        Assert.False(item.IsChangePending);
+    }
+
+    [Fact]
     public void A_change_that_was_not_sent_sets_the_switch_back()
     {
         var item = new StartupAppItemViewModel(View(enabled: true), isElevated: false);

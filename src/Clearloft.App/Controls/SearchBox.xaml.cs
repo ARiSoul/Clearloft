@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using VirtualKey = Windows.System.VirtualKey;
@@ -16,12 +17,21 @@ public sealed partial class SearchBox : UserControl
 
     public static readonly DependencyProperty PlaceholderTextProperty = DependencyProperty.Register(
         nameof(PlaceholderText), typeof(string), typeof(SearchBox),
-        new PropertyMetadata(string.Empty, (d, e) => ((SearchBox)d).Input.PlaceholderText = (string)e.NewValue));
+        new PropertyMetadata(string.Empty, OnPlaceholderTextChanged));
 
     public static readonly DependencyProperty MinLengthProperty = DependencyProperty.Register(
         nameof(MinLength), typeof(int), typeof(SearchBox), new PropertyMetadata(1));
 
     private readonly DispatcherQueueTimer _timer;
+
+    /// <summary>The placeholder is also the field's accessible name: a placeholder alone is only a hint.</summary>
+    private static void OnPlaceholderTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var box = (SearchBox)d;
+        var text = (string)e.NewValue;
+        box.Input.PlaceholderText = text;
+        AutomationProperties.SetName(box.Input, text);
+    }
 
     public SearchBox()
     {

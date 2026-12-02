@@ -24,4 +24,7 @@ public sealed class FolderResultViewModel(FolderMatch match, string query)
     public string SizeText { get; } = ByteSize.Format(match.Node.TotalBytes);
 
     public string FilesText { get; } = match.Node.TotalFileCount.ToString("N0", CultureInfo.CurrentCulture);
+
+    /// <summary>The folder name: the list item's name for screen readers and UI Automation.</summary>
+    public override string ToString() => Name;
 }

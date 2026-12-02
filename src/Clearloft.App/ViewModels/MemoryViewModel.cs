@@ -91,6 +91,12 @@ public sealed partial class MemoryViewModel(
     /// <summary>The startup apps that match the search and the filters, in <see cref="StartupSort"/>.</summary>
     public ObservableCollection<StartupAppItemViewModel> VisibleStartupApps => _visibleStartup.Items;
 
+    /// <summary>The apps list's default sort: the agent's live order, which <see cref="AppSort"/> null stands for.</summary>
+    private static readonly SortState DefaultAppSort = new(AppColumn.Private, SortDirection.Descending);
+
+    /// <summary>The Start with Windows list's default sort: the agent's order, which <see cref="StartupSort"/> null stands for.</summary>
+    private static readonly SortState DefaultStartupSort = new(StartupColumn.MemoryNow, SortDirection.Descending);
+
     /// <summary>The sort of the apps list. Null (the default) follows the agent's order at every sample. Kept for the session.</summary>
     [ObservableProperty]
     public partial SortState? AppSort { get; private set; }
@@ -293,7 +299,10 @@ public sealed partial class MemoryViewModel(
         UpdateAppActions();
     }
 
-    /// <summary>A click on a header of the apps list. From the default order, the column starts in its first direction.</summary>
+    /// <summary>
+    /// A click on a header of the apps list. The default sort (Private, descending) is the live order (no sort): a
+    /// click toggles from it, and a result equal to it goes back to the live order.
+    /// </summary>
     [RelayCommand]
     private void SortApps(string? column)
     {
@@ -302,8 +311,8 @@ public sealed partial class MemoryViewModel(
             return;
         }
 
-        SortDirection first = AppColumn.FirstDirection(column);
-        AppSort = AppSort is null ? new SortState(column, first) : AppSort.Toggle(column, first);
+        SortState next = (AppSort ?? DefaultAppSort).Toggle(column, AppColumn.FirstDirection(column));
+        AppSort = next == DefaultAppSort ? null : next;
         ApplyAppView(resort: true);
     }
 
@@ -328,7 +337,10 @@ public sealed partial class MemoryViewModel(
         ApplyStartupView(resort: true);
     }
 
-    /// <summary>A click on a header of the Start with Windows list. From the default order, the column starts in its first direction.</summary>
+    /// <summary>
+    /// A click on a header of the Start with Windows list. The default sort (Memory now, descending) is the agent's order
+    /// (no sort), as for <see cref="SortApps"/>.
+    /// </summary>
     [RelayCommand]
     private void SortStartup(string? column)
     {
@@ -337,8 +349,8 @@ public sealed partial class MemoryViewModel(
             return;
         }
 
-        SortDirection first = StartupColumn.FirstDirection(column);
-        StartupSort = StartupSort is null ? new SortState(column, first) : StartupSort.Toggle(column, first);
+        SortState next = (StartupSort ?? DefaultStartupSort).Toggle(column, StartupColumn.FirstDirection(column));
+        StartupSort = next == DefaultStartupSort ? null : next;
         ApplyStartupView(resort: true);
     }
 
@@ -379,8 +391,7 @@ public sealed partial class MemoryViewModel(
 
         _visibleStartup.Sync(
             StartupApps,
-            a => (!runningOnly || a.PrivateBytes is not null)
-                 && (!onOnly || a.IsOn)
+            a => (a.IsChangePending || ((!runningOnly || a.PrivateBytes is not null) && (!onOnly || a.IsOn)))
                  && (TextMatch.Contains(a.Name, query) || TextMatch.Contains(a.Publisher, query)),
             StartupSort is { } sort ? StartupColumn.For(sort) : null,
             resort);

@@ -223,8 +223,11 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    /// <summary>Selects a row of the tree and scrolls to it (a reveal, or the selection kept across a sort).</summary>
-    private void RevealFolderRow(TreeRowViewModel row)
+    /// <summary>
+    /// Selects a row of the tree and scrolls to it (a reveal, or the selection kept across a sort). A reveal from the
+    /// search also moves the keyboard focus to the row: the results list that had it has just collapsed.
+    /// </summary>
+    private void RevealFolderRow(TreeRowViewModel row, bool focus)
     {
         FoldersList.SelectedItem = row;
 
@@ -234,6 +237,18 @@ public sealed partial class MainWindow : Window
             if (ReferenceEquals(FoldersList.SelectedItem, row))
             {
                 FoldersList.ScrollIntoView(row);
+                if (focus)
+                {
+                    // The container exists once the scroll has a layout.
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (ReferenceEquals(FoldersList.SelectedItem, row)
+                            && FoldersList.ContainerFromItem(row) is ListViewItem container)
+                        {
+                            container.Focus(FocusState.Programmatic);
+                        }
+                    });
+                }
             }
         });
     }

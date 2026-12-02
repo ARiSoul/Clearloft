@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Microsoft.UI.Xaml;
 
 namespace Clearloft.App;
@@ -6,24 +5,17 @@ namespace Clearloft.App;
 /// <summary>
 /// Shared state of the Folders columns, for the header and every row template. The window sets it from
 /// the width of the list: below the width where the Name column would go under its minimum, the
-/// "% of parent" bar and percentage hide, so the name keeps its room.
+/// "% of parent" bar and percentage hide, so the name keeps its room. A dependency object, so every
+/// <c>{Binding}</c> to it resolves without reflection.
 /// </summary>
-public sealed class ColumnLayout : INotifyPropertyChanged
+public sealed partial class ColumnLayout : DependencyObject
 {
-    private Visibility _barVisibility = Visibility.Visible;
-
-    public event PropertyChangedEventHandler? PropertyChanged;
+    public static readonly DependencyProperty BarVisibilityProperty = DependencyProperty.Register(
+        nameof(BarVisibility), typeof(Visibility), typeof(ColumnLayout), new PropertyMetadata(Visibility.Visible));
 
     public Visibility BarVisibility
     {
-        get => _barVisibility;
-        set
-        {
-            if (_barVisibility != value)
-            {
-                _barVisibility = value;
-                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(BarVisibility)));
-            }
-        }
+        get => (Visibility)GetValue(BarVisibilityProperty);
+        set => SetValue(BarVisibilityProperty, value);
     }
 }

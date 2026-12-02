@@ -95,6 +95,12 @@ public sealed partial class StartupAppItemViewModel : ObservableObject
     /// <summary>True when the user can change the entry now.</summary>
     public bool CanToggle => ShowsSwitch && !IsBusy;
 
+    /// <summary>
+    /// True while a change is on its way or its requested value is held (<see cref="RequestHold"/>). The quick filters
+    /// keep such a row, so it does not leave the list under the mouse before the change is confirmed.
+    /// </summary>
+    public bool IsChangePending => IsBusy || (_requested is not null && _time.GetUtcNow() < _requestUntil);
+
     /// <summary>The app name: the list item's name for screen readers and UI Automation.</summary>
     public override string ToString() => Name;
 
