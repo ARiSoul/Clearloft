@@ -4,6 +4,7 @@ using Clearloft.App.ViewModels;
 using Clearloft.Cleanup;
 using Clearloft.Core;
 using Clearloft.Localization;
+using Clearloft.Memory.Windows;
 using Clearloft.Scanning;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -131,6 +132,9 @@ public partial class App : Application
         services.AddSingleton<IAgentLauncher, AgentLauncher>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
         services.AddSingleton<UpdateViewModel>();
+        services.AddSingleton<IMemoryViewSource>(_ => new MemoryViewSource(
+            new AgentClient(AgentProtocol.PipeName()), () => new WindowsMemoryReader(), TimeProvider.System));
+        services.AddSingleton<MemoryViewModel>();
         services.AddSingleton<CleanupViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<MainWindow>();
