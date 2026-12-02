@@ -20,14 +20,15 @@ public sealed partial class InfoTip : Button
 
     public InfoTip()
     {
+        // The glyph takes the button's theme foreground, so it follows a light/dark switch. 14 + 2 × 5 = 24 px,
+        // the smallest target size for a pointer (WCAG 2.2, 2.5.8).
         Content = new FontIcon { Glyph = InfoGlyph, FontSize = 14 };
-        Padding = new Thickness(4);
+        Padding = new Thickness(5);
         MinWidth = 0;
         MinHeight = 0;
         VerticalAlignment = VerticalAlignment.Center;
         Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         BorderThickness = new Thickness(0);
-        Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
         Click += (_, _) => ShowFlyout();
     }
 
@@ -49,6 +50,7 @@ public sealed partial class InfoTip : Button
     private void ShowFlyout()
     {
         var learnMore = new HyperlinkButton { Content = Loc.Get("Help_LearnMore"), Padding = new Thickness(0) };
+        AutomationProperties.SetName(learnMore, $"{Loc.Get("Help_LearnMore")}: {MemoryHelp.Title(Topic)}");
         var panel = new StackPanel { Spacing = 8, MaxWidth = 340 };
         panel.Children.Add(new TextBlock
         {
@@ -63,7 +65,7 @@ public sealed partial class InfoTip : Button
         learnMore.Click += async (_, _) =>
         {
             flyout.Hide();
-            await MemoryHelp.ShowAsync(XamlRoot, Topic);
+            await MemoryHelp.ShowSafelyAsync(XamlRoot, Topic);
         };
         flyout.ShowAt(this);
     }

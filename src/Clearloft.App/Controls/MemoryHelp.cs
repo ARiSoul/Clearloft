@@ -35,6 +35,22 @@ public static class MemoryHelp
     public static string Full(string topic) =>
         string.Join(" ", new[] { Short(topic), Loc.Get($"Help_{topic}_Rest") }.Where(s => s.Length > 0));
 
+    /// <summary>
+    /// As <see cref="ShowAsync"/>, for event handlers: a failure (for example another dialog is already open in
+    /// this window) is logged instead of ending the app.
+    /// </summary>
+    public static async Task ShowSafelyAsync(XamlRoot root, string? topic = null)
+    {
+        try
+        {
+            await ShowAsync(root, topic);
+        }
+        catch (Exception e)
+        {
+            Services.CrashLog.Write(e);
+        }
+    }
+
     /// <summary>Shows the page, scrolled to <paramref name="topic"/> (or its start when null). One page at a time.</summary>
     public static async Task ShowAsync(XamlRoot root, string? topic = null)
     {
@@ -58,12 +74,15 @@ public static class MemoryHelp
             foreach (string t in Topics)
             {
                 var section = new StackPanel { Spacing = 4 };
-                section.Children.Add(new TextBlock
+                var heading = new TextBlock
                 {
                     Text = Title(t),
                     Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
                     TextWrapping = TextWrapping.Wrap,
-                });
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(
+                    heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+                section.Children.Add(heading);
                 section.Children.Add(new TextBlock
                 {
                     Text = Full(t),
@@ -80,7 +99,8 @@ public static class MemoryHelp
             var scroller = new ScrollViewer
             {
                 Content = sections,
-                MaxHeight = 420,
+                // The dialog's title and button take about 160 px: keep the page inside a small (600 px) window.
+                MaxHeight = Math.Clamp(root.Size.Height - 220, 200, 480),
                 Padding = new Thickness(0, 0, 16, 0),
             };
 

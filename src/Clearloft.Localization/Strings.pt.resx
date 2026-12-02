@@ -552,7 +552,7 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
     <value>Em uso, modificada, em espera e livre</value>
   </data>
   <data name="Help_Bar_Short" xml:space="preserve">
-    <value>Em uso é a memória que as aplicações e o Windows estão a usar agora. Em espera é a cache do Windows: páginas que podem voltar a ser precisas e que o Windows dá de imediato a qualquer aplicação que as peça.</value>
+    <value>Em uso é a memória que as aplicações e o Windows estão a usar agora. Em espera é a cache do Windows: páginas que podem voltar a ser necessárias e que o Windows dá de imediato a qualquer aplicação que precise de memória.</value>
   </data>
   <data name="Help_Bar_Rest" xml:space="preserve">
     <value>Modificada tem páginas alteradas que têm de ser escritas no disco antes de a memória poder ser reutilizada. Livre é memória sem nada lá dentro. Disponível é a memória em espera mais a livre. Muita memória em espera e pouca livre é normal e bom: memória livre é memória que não está a ser usada.</value>
@@ -564,13 +564,13 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
     <value>A memória que as aplicações e o Windows comprometeram: o Windows garante-lhe um lugar na RAM ou no ficheiro de paginação. É o limite real.</value>
   </data>
   <data name="Help_Committed_Rest" xml:space="preserve">
-    <value>Quando chega ao limite e o ficheiro de paginação não pode crescer, as novas reservas de memória falham e as aplicações podem fechar com um erro. Limpar ou esvaziar memória não a reduz; só a reduz fechar ou reiniciar a aplicação que a ocupa. Se ficar perto do limite, ajuda um ficheiro de paginação maior ou mais RAM.</value>
+    <value>Quando chega ao limite de memória comprometida e o ficheiro de paginação não pode crescer, as novas reservas de memória falham e as aplicações podem fechar com um erro. Limpar ou esvaziar memória não a reduz: uma aplicação só a devolve quando ela própria liberta memória, fecha ou reinicia. Se ficar perto do limite, ajuda um ficheiro de paginação maior ou mais RAM.</value>
   </data>
   <data name="Help_Pools_Title" xml:space="preserve">
     <value>Pools do kernel</value>
   </data>
   <data name="Help_Pools_Short" xml:space="preserve">
-    <value>Memória usada pelo próprio Windows e pelos controladores. Quando o pool não paginado cresce durante dias sem parar, normalmente há um controlador a perder memória.</value>
+    <value>Memória usada pelo próprio Windows e pelos controladores. Quando o pool não paginado cresce durante dias sem parar, normalmente há uma fuga de memória num controlador.</value>
   </data>
   <data name="Help_Pools_Rest" xml:space="preserve">
     <value>O pool não paginado nunca pode ir para o disco. Atualiza os controladores e reinicia o Windows; nenhuma aplicação o consegue libertar.</value>
@@ -579,7 +579,7 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
     <value>Memória comprimida</value>
   </data>
   <data name="Help_Compressed_Short" xml:space="preserve">
-    <value>O Windows comprime as páginas que não estão a ser usadas e guarda-as na RAM em menos espaço, em vez de as escrever no disco, porque é mais rápido.</value>
+    <value>O Windows comprime as páginas que não estão a ser usadas e guarda-as na RAM em menos espaço, para que menos páginas vão para o disco, porque é mais rápido.</value>
   </data>
   <data name="Help_Compressed_Rest" xml:space="preserve">
     <value>Faz parte da gestão normal da memória.</value>
@@ -591,7 +591,7 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
     <value>Dá às aplicações em segundo plano uma prioridade de memória baixa, para que, quando falta memória, o Windows reutilize primeiro as páginas em cache delas e a aplicação que estás a usar mantenha as suas.</value>
   </data>
   <data name="Help_Focus_Rest" xml:space="preserve">
-    <value>Também esvazia as aplicações que ficam inativas. Tudo é desfeito quando o desligas, quando o assistente termina e depois de uma falha.</value>
+    <value>Também esvazia, uma vez, as aplicações que ficam inativas durante cinco minutos; elas recuperam a memória à medida que a voltam a usar. Quando o desligas, quando o assistente termina e depois de uma falha, cada aplicação volta à sua própria prioridade de memória.</value>
   </data>
   <data name="Help_NoButton_Title" xml:space="preserve">
     <value>Porque é que não há um botão para «libertar memória»</value>
@@ -612,7 +612,7 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
     <value>Reiniciar</value>
   </data>
   <data name="Help_Restart_Short" xml:space="preserve">
-    <value>Pede à aplicação para fechar, como se fechasses as janelas dela, para que te possa pedir para guardar, e depois volta a iniciá-la.</value>
+    <value>Pede à aplicação para fechar, como se fechasses as janelas dela, para que te possa pedir para guardar, e depois volta a abri-la.</value>
   </data>
   <data name="Help_Restart_Rest" xml:space="preserve">
     <value>Se não fechar, o Clearloft propõe terminá-la, com um aviso: ao terminar uma aplicação perde-se o trabalho que não foi guardado.</value>
@@ -624,6 +624,6 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
     <value>As aplicações que arrancam quando inicias sessão usam memória desde o início. Desligar uma usa a mesma definição que o Gestor de Tarefas.</value>
   </data>
   <data name="Help_Startup_Rest" xml:space="preserve">
-    <value>Podes desfazer com o mesmo interruptor, no Clearloft ou no Gestor de Tarefas.</value>
+    <value>Podes desfazê-lo com o mesmo interruptor, no Clearloft ou no Gestor de Tarefas.</value>
   </data>
 </root>
