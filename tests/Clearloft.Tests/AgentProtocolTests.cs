@@ -30,6 +30,21 @@ public sealed class AgentProtocolTests
     }
 
     [Fact]
+    public async Task A_startup_request_round_trips()
+    {
+        var stream = new MemoryStream();
+        var request = new AgentRequest(AgentCommands.SetStartupApp, AppId: "run:user:discord", Enable: false);
+        await AgentFraming.WriteAsync(stream, request, AgentProtocol.RequestInfo, CancellationToken.None);
+        stream.Position = 0;
+        var read = await AgentFraming.ReadAsync(stream, AgentProtocol.RequestInfo, CancellationToken.None);
+        Assert.Equal(request, read);
+        Assert.Equal("setStartupApp", read!.Command);
+        Assert.Equal("run:user:discord", read.AppId);
+        Assert.False(read.Enable);
+        Assert.Equal("refreshStartup", AgentCommands.RefreshStartup);
+    }
+
+    [Fact]
     public async Task A_response_round_trips_with_nulls()
     {
         var stream = new MemoryStream();

@@ -215,6 +215,51 @@ public sealed class AgentHostTests
     }
 
     [Fact]
+    public void Set_startup_app_is_queued()
+    {
+        int queued = 0;
+        var state = new AgentState(AgentVersion, () => { }, new ViewLease(new FakeTimeProvider()), () => { }, () => queued++);
+        var request = new AgentRequest(AgentCommands.SetStartupApp, AppId: "run:user:discord", Enable: false);
+
+        AgentResponse response = state.Handle(request);
+
+        Assert.True(response.Ok);
+        Assert.Equal(1, queued);
+        Assert.True(state.Work.TryDequeue(out AgentRequest? work));
+        Assert.Same(request, work);
+    }
+
+    [Fact]
+    public void Set_startup_app_without_an_id_or_a_value_is_refused()
+    {
+        int queued = 0;
+        var state = new AgentState(AgentVersion, () => { }, new ViewLease(new FakeTimeProvider()), () => { }, () => queued++);
+
+        AgentResponse noId = state.Handle(new AgentRequest(AgentCommands.SetStartupApp, AppId: " ", Enable: true));
+        AgentResponse noValue = state.Handle(new AgentRequest(AgentCommands.SetStartupApp, AppId: "run:user:discord"));
+
+        Assert.False(noId.Ok);
+        Assert.NotNull(noId.Error);
+        Assert.False(noValue.Ok);
+        Assert.NotNull(noValue.Error);
+        Assert.Equal(0, queued);
+        Assert.True(state.Work.IsEmpty);
+    }
+
+    [Fact]
+    public void Refresh_startup_is_queued()
+    {
+        int queued = 0;
+        var state = new AgentState(AgentVersion, () => { }, new ViewLease(new FakeTimeProvider()), () => { }, () => queued++);
+        var request = new AgentRequest(AgentCommands.RefreshStartup);
+
+        Assert.True(state.Handle(request).Ok);
+        Assert.Equal(1, queued);
+        Assert.True(state.Work.TryDequeue(out AgentRequest? work));
+        Assert.Same(request, work);
+    }
+
+    [Fact]
     public void The_tray_menu_shows_focus_mode()
     {
         CultureInfo previous = CultureInfo.CurrentUICulture;

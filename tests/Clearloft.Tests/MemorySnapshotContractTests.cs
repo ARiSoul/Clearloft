@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Clearloft.Agent.Contracts;
 using Clearloft.Memory;
+using Clearloft.Memory.Startup;
 
 namespace Clearloft.Tests;
 
@@ -160,6 +161,34 @@ public sealed class MemorySnapshotContractTests
         Assert.NotNull(view);
         Assert.Null(view.Focus);
         Assert.Null(view.Action);
+    }
+
+    [Fact]
+    public void The_startup_list_round_trips_in_camel_case()
+    {
+        StartupAppView[] startup =
+        [
+            new("folder:common:b.lnk", "b", StartupScope.Machine, StartupSource.StartupFolder, "Vendor", true, 1024),
+            new("run:user:a", "A", StartupScope.User, StartupSource.Run, null, false, null),
+        ];
+        var view = new MemoryView(Now, SmallSystem(), [], 0, [], false, Startup: startup);
+
+        var json = JsonSerializer.Serialize(view, AgentJsonContext.Default.MemoryView);
+        var read = JsonSerializer.Deserialize(json, AgentJsonContext.Default.MemoryView);
+
+        Assert.Contains("\"scope\":\"machine\"", json);
+        Assert.Contains("\"source\":\"startupFolder\"", json);
+        Assert.NotNull(read);
+        Assert.Equal(startup, read.Startup);
+
+        const string old = """
+            {"atUtc":"2026-12-01T12:00:00Z",
+             "system":{"totalPhysicalBytes":1,"availablePhysicalBytes":1,"commitChargeBytes":1,"commitLimitBytes":1,
+                       "kernelPagedBytes":1,"kernelNonPagedBytes":1,"standbyBytes":null,"modifiedBytes":null,
+                       "freeBytes":null,"compressedBytes":null,"hardFaultsPerSecond":null},
+             "apps":[],"unreadableProcesses":0,"warnings":[],"hasHistory":false}
+            """;
+        Assert.Null(JsonSerializer.Deserialize(old, AgentJsonContext.Default.MemoryView)!.Startup);
     }
 
     [Fact]

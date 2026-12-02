@@ -35,6 +35,14 @@ internal sealed partial class AgentHost
             {
                 EndAndRestartApp(endId);
             }
+            else if (request.Command == AgentCommands.SetStartupApp && request.AppId is { } startupId && request.Enable is bool startupOn)
+            {
+                SetStartupApp(startupId, startupOn);
+            }
+            else if (request.Command == AgentCommands.RefreshStartup)
+            {
+                RefreshStartup();
+            }
         }
     }
 

@@ -126,6 +126,22 @@ internal sealed class AgentState(
                 workQueued?.Invoke();
                 return Answer(true);
 
+            case AgentCommands.SetStartupApp:
+                if (string.IsNullOrWhiteSpace(request.AppId) || request.Enable is null)
+                {
+                    return Answer(false, error: "The setStartupApp command needs the id of a startup entry and a value: enable true or false.");
+                }
+
+                // The window thread writes the change; the next view carries the outcome.
+                Work.Enqueue(request);
+                workQueued?.Invoke();
+                return Answer(true);
+
+            case AgentCommands.RefreshStartup:
+                Work.Enqueue(request);
+                workQueued?.Invoke();
+                return Answer(true);
+
             case AgentCommands.Exit:
                 requestExit();
                 return Answer(true);

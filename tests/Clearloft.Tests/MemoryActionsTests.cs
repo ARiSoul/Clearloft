@@ -56,6 +56,31 @@ public sealed class MemoryActionsTests
     }
 
     [Fact]
+    public async Task Set_startup_app_sends_the_id_and_the_value()
+    {
+        var pipe = NewPipeName();
+        var seen = new List<AgentRequest>();
+        await using var server = new AgentServer(pipe, "9.9.9", new FakeHandler(request =>
+        {
+            seen.Add(request);
+            return new AgentResponse(true, AgentProtocol.Version, "9.9.9");
+        }));
+        server.Start();
+        var actions = new MemoryActions(new AgentClient(pipe));
+
+        var ok = await actions.SetStartupAppAsync("run:user:discord", false, TestContext.Current.CancellationToken);
+        var refreshed = await actions.RefreshStartupAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(ok);
+        Assert.True(refreshed);
+        Assert.Equal(2, seen.Count);
+        Assert.Equal(AgentCommands.SetStartupApp, seen[0].Command);
+        Assert.Equal("run:user:discord", seen[0].AppId);
+        Assert.False(seen[0].Enable);
+        Assert.Equal(AgentCommands.RefreshStartup, seen[1].Command);
+    }
+
+    [Fact]
     public async Task A_missing_agent_gives_false_and_null()
     {
         var actions = new MemoryActions(new AgentClient(NewPipeName()));

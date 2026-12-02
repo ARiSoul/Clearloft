@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Clearloft.Memory;
+using Clearloft.Memory.Startup;
 
 namespace Clearloft.Agent.Contracts;
 
@@ -39,11 +40,13 @@ public static class AgentCommands
     public const string SetFocus = "setFocus";
     public const string RestartApp = "restartApp";
     public const string EndAndRestartApp = "endAndRestartApp";
+    public const string SetStartupApp = "setStartupApp";
+    public const string RefreshStartup = "refreshStartup";
 }
 
 /// <summary>A request from the window to the agent.</summary>
-/// <param name="AppId">The app group id from the last snapshot, for the app commands.</param>
-/// <param name="Enable">True or false for <see cref="AgentCommands.SetFocus"/>.</param>
+/// <param name="AppId">The app group id from the last snapshot, for the app commands; the startup entry id for <see cref="AgentCommands.SetStartupApp"/>.</param>
+/// <param name="Enable">True or false for <see cref="AgentCommands.SetFocus"/> and <see cref="AgentCommands.SetStartupApp"/>.</param>
 public sealed record AgentRequest(
     string Command,
     int ProtocolVersion = AgentProtocol.Version,
@@ -62,7 +65,8 @@ public sealed record AgentResponse(
     FocusStatus? Focus = null);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true,
-    Converters = [typeof(CamelCaseEnumConverter<MemoryWarningKind>), typeof(CamelCaseEnumConverter<FocusPhase>), typeof(CamelCaseEnumConverter<AppActionPhase>)])]
+    Converters = [typeof(CamelCaseEnumConverter<MemoryWarningKind>), typeof(CamelCaseEnumConverter<FocusPhase>), typeof(CamelCaseEnumConverter<AppActionPhase>),
+        typeof(CamelCaseEnumConverter<StartupScope>), typeof(CamelCaseEnumConverter<StartupSource>)])]
 [JsonSerializable(typeof(FocusStatus))]
 [JsonSerializable(typeof(FocusEffect))]
 [JsonSerializable(typeof(AppActionStatus))]
@@ -77,6 +81,10 @@ public sealed record AgentResponse(
 [JsonSerializable(typeof(MemoryWarningKind))]
 [JsonSerializable(typeof(LeakTrend))]
 [JsonSerializable(typeof(long[]))]
+[JsonSerializable(typeof(StartupAppView))]
+[JsonSerializable(typeof(StartupScope))]
+[JsonSerializable(typeof(StartupSource))]
+[JsonSerializable(typeof(IReadOnlyList<StartupAppView>))]
 internal sealed partial class AgentJsonContext : JsonSerializerContext;
 
 /// <summary>Writes an enum as a camelCase string (the built-in string converter keeps the member names as they are).</summary>
