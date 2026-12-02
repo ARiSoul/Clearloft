@@ -6,6 +6,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ### Added
 
+- **Focus mode.** Lowers the memory priority of background apps and trims the idle ones, follows the app you switch to, and undoes everything when turned off, at exit and after a crash. The Memory view shows the available memory, the committed memory and the pages read from disk before and a minute after.
+- **Restart a leaking app.** The Memory view asks the app to close and starts it again; if it does not close, it offers to end it, with a warning.
 - **Memory view.** A Disk | Memory switch. The Memory view shows memory in use, committed memory, kernel pools and the apps that use the most memory, with a 24-hour trend; it flags apps whose memory keeps growing and warns about a growing kernel pool or committed memory near its limit. The helper in the notification area notifies about a leak once a day per app.
 - Memory diagnosis library (`Clearloft.Memory`): system and per-app memory, a 24-hour history and leak detection.
 - Clearloft keeps a small helper in the notification area (`Clearloft.Agent.exe`, about 18–20 MB). It checks for updates every 6 hours and shows a notice. Start with Windows can be turned on from its menu.

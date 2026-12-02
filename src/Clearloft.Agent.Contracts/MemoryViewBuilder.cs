@@ -23,7 +23,17 @@ public static class MemoryViewBuilder
     /// while the history has not recorded since they were made; only apps new to the cache are downsampled.
     /// </summary>
     /// <param name="cache">The trends of earlier builds, or null to downsample every app.</param>
-    public static MemoryView Build(MemorySnapshot snapshot, MemoryHistory history, bool hasHistory, TrendCache? cache)
+    /// <param name="focus">The focus mode status that the view carries, or null.</param>
+    /// <param name="action">The status of the last app restart that the view carries, or null.</param>
+    /// <param name="canRestart">Tells whether the agent restarts an app; null means every app.</param>
+    public static MemoryView Build(
+        MemorySnapshot snapshot,
+        MemoryHistory history,
+        bool hasHistory,
+        TrendCache? cache,
+        FocusStatus? focus = null,
+        AppActionStatus? action = null,
+        Func<AppGroup, bool>? canRestart = null)
     {
         cache?.Prepare(history);
         Dictionary<string, LeakTrend>? leaks = null;
@@ -66,10 +76,11 @@ public static class MemoryViewBuilder
                 app.PrivateBytes,
                 app.WorkingSetBytes,
                 leak,
-                cache?.Get(app.Id, history, snapshot.AtUtc) ?? history.Downsample(app.Id, snapshot.AtUtc));
+                cache?.Get(app.Id, history, snapshot.AtUtc) ?? history.Downsample(app.Id, snapshot.AtUtc),
+                canRestart?.Invoke(app) ?? true);
         }
 
-        return new MemoryView(snapshot.AtUtc, snapshot.System, apps, snapshot.UnreadableProcesses, snapshot.Warnings, hasHistory);
+        return new MemoryView(snapshot.AtUtc, snapshot.System, apps, snapshot.UnreadableProcesses, snapshot.Warnings, hasHistory, focus, action);
     }
 }
 

@@ -33,6 +33,9 @@ public sealed partial class AppMemoryItemViewModel : ObservableObject
 
     public string Id { get; }
 
+    /// <summary>False when the agent never restarts this app.</summary>
+    public bool CanRestart { get; private set; }
+
     [ObservableProperty]
     public partial string Name { get; private set; }
 
@@ -65,6 +68,7 @@ public sealed partial class AppMemoryItemViewModel : ObservableObject
     public void Update(AppMemoryView view, DateTime? nowUtc = null)
     {
         Name = view.Name;
+        CanRestart = view.CanRestart;
         ProcessText = view.ProcessCount == 1
             ? Loc.Get("Memory_OneProcess")
             : Loc.Format("Memory_Processes", view.ProcessCount);

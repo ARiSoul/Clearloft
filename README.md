@@ -135,7 +135,7 @@ Items you pick by hand may be inside Program Files: Clearloft warns you that the
 
 ### Runs in the notification area
 
-An installed Clearloft starts a small helper, `Clearloft.Agent.exe`, in the notification area. In this version it checks for updates every 6 hours and shows a notice when one is ready. It also records the memory history for the Memory view, and notifies about an app whose memory keeps growing (once a day per app). Turn off its notices with **Notifications** in its menu. **Start with Windows** is off by default: turn it on from the helper's menu. Choose **Exit** from the same menu to close the helper. Uninstalling Clearloft stops the helper and removes its settings.
+An installed Clearloft starts a small helper, `Clearloft.Agent.exe`, in the notification area. In this version it checks for updates every 6 hours and shows a notice when one is ready. It also records the memory history for the Memory view, notifies about an app whose memory keeps growing (once a day per app) and runs focus mode (**Focus mode** in its menu). Turn off its notices with **Notifications** in its menu. **Start with Windows** is off by default: turn it on from the helper's menu. Choose **Exit** from the same menu to close the helper. Uninstalling Clearloft stops the helper and removes its settings.
 
 ### Memory
 
@@ -148,7 +148,18 @@ Choose **Memory** in the **Disk | Memory** switch at the top of the window. The 
 
 The numbers refresh every 2 seconds while the view is open. History, trends and leak detection come from the helper in the notification area. Without the helper, the view shows live numbers only.
 
-The Memory view only shows memory: it does not clean or free anything yet. Restarting or ending an app that leaks comes in a later version.
+The Memory view does not clean or free memory by itself. Two actions change other apps, and only when you ask: **Focus mode** and **Restart**. Both need the helper in the notification area.
+
+**Focus mode** helps the app you use now when memory is short. Turn it on with the **Focus mode** switch in the Memory view, or from the helper's menu in the notification area. While it is on:
+
+- Every app in the background gets a low memory priority, so Windows takes memory from them first.
+- An app that stays idle (less than 1 second of CPU time in 5 minutes) has its working set emptied once. It is emptied again only after it was active and became idle again.
+- When you switch to another app, that app gets its own priority back, and the app you left goes to the background.
+- Windows, the shell, apps of other users and Clearloft itself are never changed. Clearloft cannot change apps that run as administrator: the view lists them.
+
+Turn focus mode off to undo it: every app gets back its own memory priority. The helper also undoes it when it exits. It saves the original priorities in `focus.json` first, so after a crash it undoes them at the next start. To show the effect, the view measures available memory, committed memory and the pages read from disk for 10 seconds before the change, and again one minute after it.
+
+**Restart** is for an app whose memory keeps growing. Select the app and choose **Restart**. Clearloft asks the app to close, as if you closed its windows, so it can ask you to save your work. When the app has closed, Clearloft starts it again. If it does not close within 10 seconds, Clearloft offers **End and restart**: it ends the app and then starts it again. Ending an app loses the work it has not saved, so Clearloft warns you first and asks you to confirm. The new copy starts without the command-line options of the old one. Packaged apps, such as the new Notepad, start again as from the Start menu. Some Microsoft Store apps show their window through a Windows host process (`ApplicationFrameHost`), and Clearloft cannot ask those to close. For them, Clearloft goes straight to **End and restart**. Clearloft does not offer **Restart** for Windows, the shell, Clearloft itself or apps of other users.
 
 ### Where Clearloft keeps its files
 
@@ -156,6 +167,7 @@ The Memory view only shows memory: it does not clean or free anything yet. Resta
 |---|---|
 | Settings (language) | `%LOCALAPPDATA%\Clearloft\settings.json` |
 | Crash reports | `%LOCALAPPDATA%\Clearloft\logs` |
+| Original memory priorities, while focus mode is on | `%LOCALAPPDATA%\Clearloft\focus.json` |
 | Cleanup rules | `rules.json`, next to `Clearloft.exe` |
 | The installed app | `%LOCALAPPDATA%\Clearloft` (remove it in Windows Settings > Apps) |
 

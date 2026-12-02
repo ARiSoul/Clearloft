@@ -102,6 +102,78 @@ public sealed class MemorySnapshotContractTests
         }
     }
 
+    private static SystemMemory SmallSystem() => new(1, 1, 1, 1, 1, 1, null, null, null, null, null);
+
+    [Fact]
+    public async Task A_view_with_focus_and_action_round_trips()
+    {
+        var effect = new FocusEffect(8_000_000_000, 9_000_000_000, 1.5, null, null, null);
+        var focus = new FocusStatus(FocusPhase.On, 12, 2, ["Steam", "Café"], effect);
+        var action = new AppActionStatus("c:\\x\\é.exe", "App é", AppActionPhase.NotClosed, null);
+        var view = new MemoryView(Now, SmallSystem(), [], 0, [], false, focus, action);
+        var response = new AgentResponse(true, AgentProtocol.Version, "0.4.0", Memory: view, Focus: focus);
+
+        var stream = new MemoryStream();
+        await AgentFraming.WriteAsync(stream, response, AgentProtocol.ResponseInfo, CancellationToken.None);
+        stream.Position = 0;
+        var read = await AgentFraming.ReadAsync(stream, AgentProtocol.ResponseInfo, CancellationToken.None);
+
+        var f = read!.Memory!.Focus!;
+        Assert.Equal(FocusPhase.On, f.Phase);
+        Assert.Equal(12, f.Changed);
+        Assert.Equal(2, f.NotChanged);
+        Assert.Equal(["Steam", "Café"], f.NotChangedApps);
+        Assert.Equal(effect, f.Effect);
+        Assert.Null(f.Effect!.AfterAvailableBytes);
+        Assert.Equal(action, read.Memory.Action);
+        Assert.Equal(AppActionPhase.NotClosed, read.Memory.Action!.Phase);
+        Assert.Equal(FocusPhase.On, read.Focus!.Phase);
+        Assert.Equal(["Steam", "Café"], read.Focus.NotChangedApps);
+    }
+
+    [Fact]
+    public void Focus_and_action_phases_are_written_as_camel_case()
+    {
+        var focus = new FocusStatus(FocusPhase.MeasuringBefore, 0, 0, [], null);
+        var action = new AppActionStatus("a", "A", AppActionPhase.NotClosed, null);
+        var view = new MemoryView(Now, SmallSystem(), [], 0, [], false, focus, action);
+
+        var json = JsonSerializer.Serialize(view, AgentJsonContext.Default.MemoryView);
+
+        Assert.Contains("\"measuringBefore\"", json);
+        Assert.Contains("\"notClosed\"", json);
+    }
+
+    [Fact]
+    public void An_old_view_without_focus_reads_as_null()
+    {
+        const string json = """
+            {"atUtc":"2026-12-01T12:00:00Z",
+             "system":{"totalPhysicalBytes":1,"availablePhysicalBytes":1,"commitChargeBytes":1,"commitLimitBytes":1,
+                       "kernelPagedBytes":1,"kernelNonPagedBytes":1,"standbyBytes":null,"modifiedBytes":null,
+                       "freeBytes":null,"compressedBytes":null,"hardFaultsPerSecond":null},
+             "apps":[],"unreadableProcesses":0,"warnings":[],"hasHistory":false}
+            """;
+
+        var view = JsonSerializer.Deserialize(json, AgentJsonContext.Default.MemoryView);
+
+        Assert.NotNull(view);
+        Assert.Null(view.Focus);
+        Assert.Null(view.Action);
+    }
+
+    [Fact]
+    public void An_app_without_canRestart_in_the_json_can_be_restarted_and_the_flag_is_camel_case()
+    {
+        const string json = """{"id":"a","name":"A","path":null,"processCount":1,"privateBytes":1,"workingSetBytes":1,"leak":null,"trend":[]}""";
+
+        var app = JsonSerializer.Deserialize(json, AgentJsonContext.Default.AppMemoryView);
+
+        Assert.NotNull(app);
+        Assert.True(app.CanRestart);
+        Assert.Contains("\"canRestart\":false", JsonSerializer.Serialize(app with { CanRestart = false }, AgentJsonContext.Default.AppMemoryView));
+    }
+
     [Fact]
     public void Warning_kinds_are_written_as_strings()
     {

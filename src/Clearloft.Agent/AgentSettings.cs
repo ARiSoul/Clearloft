@@ -16,12 +16,18 @@ internal sealed record AgentSettings
     public string? LastNotifiedVersion { get; init; }
 
     public DateTime? LastUpdateCheckUtc { get; init; }
+
+    /// <summary>More image names that focus mode never changes (for example "game.exe"). Missing means none.</summary>
+    public string[]? FocusExclusions { get; init; }
 }
 
 /// <summary>Keeps the agent settings in agent.json and reads the app's UI language from settings.json, in one folder.</summary>
 internal sealed class AgentSettingsStore(string folder)
 {
     public const string FileName = "agent.json";
+
+    /// <summary>The folder of agent.json, which also holds focus.json.</summary>
+    public string Folder => folder;
 
     private const string AppSettingsFileName = "settings.json";
 
