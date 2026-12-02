@@ -293,7 +293,7 @@ For part 4 to pick up:
 - The **Restart** and **End** buttons for a leaking app, and focus mode (both moved out of this part).
 - Startup apps.
 - The README Memory screenshot: the capture script cannot show the view without real process names.
-- Not verified on this machine: a real uninstall with the agent running, and Velopack's handling of processes in the app folder during an update. Check them before the release that ships the agent.
+- Verified by hand with a local 0.1.5-test6 installer: uninstalling with the agent running closes the agent, removes the app folder and removes the `Clearloft` Run value. Not verified: Velopack's handling of processes in the app folder during an update; check it before the release that ships the agent.
 - Memory: private bytes climb about 0.15 MB a minute between the 10-minute compactions with no view; the update check keeps about 2.2 MB of native memory.
 - An agent that answers but never publishes a view keeps the view empty with no banner; `IsStale` is no longer read by the window.
 - Smaller items deferred from the reviews: a "Loading" state (the view is empty until the first reply); Ctrl+click deselect in the app list; tests for the grouper cache, host timer switching, `PendingMemoryAppId`, `UpdateApps`/`BuildPoints` and the `StartApp`-to-`CommandLine` link; `--memory ""` requests an empty id; a dispose race at exit in the view model.
