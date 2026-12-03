@@ -5,7 +5,11 @@
 
 .DESCRIPTION
     Run New-DemoTree.ps1 first. The Clearloft window stays on top of other windows while the
-    script runs (about 20 seconds). The saved language choice is not changed.
+    script runs (about 25 seconds). The saved language choice is not changed.
+
+    The last image (memory.png) shows the apps that run on this computer, not the demo folder.
+    Check it before you publish it. The startup list is not captured: it can show your user
+    name. Close any open Clearloft window first: Clearloft opens one window only.
 
 .EXAMPLE
     .\tools\screenshots\New-DemoTree.ps1
@@ -152,6 +156,12 @@ try {
     Start-Sleep -Milliseconds 600
     Invoke-Named $root 'Select safe items'
     [ScreenshotNative]::Capture($window, (Join-Path $Output 'cleanup.png'))
+
+    # The Memory view shows the apps of this computer, not the demo folder: check the images before you publish them.
+    # Trends and the startup list need the helper in the notification area to be running.
+    Select-Tab $root 'Memory'
+    Start-Sleep -Seconds 3 # the first samples
+    [ScreenshotNative]::Capture($window, (Join-Path $Output 'memory.png'))
 
     Write-Host "Saved the screenshots in $(Resolve-Path $Output)"
 }

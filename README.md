@@ -5,8 +5,8 @@
 <h1 align="center">Clearloft</h1>
 
 <p align="center">
-  <strong>See where your disk space goes, and safely clear what you don't need.</strong><br />
-  A fast, lightweight disk usage analyzer for Windows, built with .NET 11 and WinUI 3.
+  <strong>See where your disk space and memory go, and safely clear what you don't need.</strong><br />
+  A fast, lightweight disk and memory analyzer for Windows, built with .NET 11 and WinUI 3.
 </p>
 
 <p align="center">
@@ -59,8 +59,12 @@ Prefer no installation? Download `Clearloft-win-Portable.zip`, unzip it anywhere
   - Protected folders cannot be selected at all.
   - It never follows junctions or symbolic links, and never opens files during a scan, so OneDrive placeholders are not downloaded. Folders with other reparse points, such as OneDrive, are read like any folder.
   - After a cleanup, Clearloft scans the folder again, so every total stays right.
+- **Memory view.** Shows memory in use, committed memory, the kernel pools and the apps that use the most memory, with a 24-hour trend. It flags apps whose memory keeps growing, and an info button next to each number explains what it means (see [Memory](#memory)).
+- **Focus mode and Restart.** Focus mode lowers the memory priority of background apps while you work, and undoes it when you turn it off. **Restart** closes and starts again an app whose memory keeps growing.
+- **Apps that start with Windows.** Lists them with their memory and publisher, and turns them off or on again with the same setting as Task Manager.
+- **Search, filters and sorting.** Every list has a search box and sorts by any column (see [Search, filters and sorting](#search-filters-and-sorting)).
 - **English, Spanish and Portuguese.** Follows the Windows display language, or the language you choose in the app.
-- **Private.** Clearloft sends no telemetry. Its only network access is one check of this repository's GitHub releases at startup, for installed copies.
+- **Private.** Clearloft sends no telemetry. Its only network access is the check of this repository's GitHub releases, for installed copies: at startup, and every 6 hours from the helper in the notification area.
 - **Modern UI.** Windows 11 look with Mica, light and dark themes.
 
 ## Screenshots
@@ -157,7 +161,15 @@ Choose **Memory** in the **Disk | Memory** switch at the top of the window. The 
 - For each app, a trend of the last 24 hours, and a flag on apps whose memory keeps growing.
 - A warning when the non-paged kernel pool grows (a driver may be leaking), or when committed memory is near its limit.
 
+<p align="center">
+  <img src="docs/screenshots/memory.png" width="800" alt="The Memory view with its card collapsed: memory in use, the memory bar with percentages, and the apps that use the most memory" />
+</p>
+
 The numbers refresh every 2 seconds while the view is open. History, trends and leak detection come from the helper in the notification area. Without the helper, the view shows live numbers only.
+
+Click the info button (ⓘ) next to a number to see what it means. **Learn more** opens the page "How memory works", which explains every number, focus mode, **Restart**, and why Clearloft has no "free memory" button.
+
+To give the lists more room, drag the divider between the numbers and the lists up. Double-click the divider to give the numbers their natural height again. The button at the top right of the card collapses it to the main numbers, the memory bar and a short legend with percentages. Clearloft remembers both choices.
 
 The Memory view does not clean or free memory by itself. Two actions change other apps, and only when you ask: **Focus mode** and **Restart**. Both need the helper in the notification area.
 
@@ -190,7 +202,7 @@ Use the switch in the **Starts** column to turn an app off or on again. Clearlof
 
 | What | Where |
 |---|---|
-| Settings (language) | `%LOCALAPPDATA%\Clearloft\settings.json` |
+| Settings (language, Memory view layout) | `%LOCALAPPDATA%\Clearloft\settings.json` |
 | Crash reports | `%LOCALAPPDATA%\Clearloft\logs` |
 | Original memory priorities, while focus mode is on | `%LOCALAPPDATA%\Clearloft\focus.json` |
 | Cleanup rules | `rules.json`, next to `Clearloft.exe` |
@@ -215,6 +227,10 @@ Clearloft.slnx
 │  ├─ Clearloft.Scanning      Folder scanner, NTFS MFT scanner (Mft/), automatic choice, drive list.
 │  ├─ Clearloft.Cleanup       Rule catalog, analyzer, safety planner, Recycle Bin and permanent deletion.
 │  ├─ Clearloft.Localization  Interface texts (English, Spanish, Portuguese) and language selection.
+│  ├─ Clearloft.Memory        System and per-app memory, 24-hour history, leak detection, focus mode, startup apps.
+│  ├─ Clearloft.Updates       Update check with Velopack, and its schedule.
+│  ├─ Clearloft.Agent.Contracts  Messages and client of the helper's named pipe.
+│  ├─ Clearloft.Agent         The helper in the notification area (NativeAOT, about 20 MB).
 │  └─ Clearloft.App           WinUI 3 app: views, view models (MVVM), composition root.
 ├─ tests/
 │  └─ Clearloft.Tests         xUnit v3 tests on real temporary folders, fake trees and synthetic NTFS records.
@@ -222,6 +238,7 @@ Clearloft.slnx
 ```
 
 - Dependencies point inward: `App → Cleanup, Scanning, Localization → Core`.
+- The app and the helper talk through a named pipe for the current user (`Clearloft.Agent.<SID>`). The helper owns the memory history, focus mode and the changes to startup apps; the app asks it for them.
 - Scans run on background threads, report progress through `IProgress<T>`, and stop with a `CancellationToken`.
 - The view models do not reference XAML types. Dependency injection wires everything in `App.xaml.cs`.
 
@@ -282,13 +299,18 @@ Done:
 - [x] About 30% less memory after a scan
 - [x] MFT scanner for NTFS, with hard links counted once
 - [x] Treemap view
-
 - [x] Installer and automatic updates with [Velopack](https://velopack.io)
+- [x] Rule for old, unused large files
+- [x] Memory view, with a 24-hour history and leak detection
+- [x] Focus mode and Restart for a leaking app
+- [x] Apps that start with Windows
+- [x] Search, filters and sorting in every list
+- [x] In-app explanation of how memory works
 
 Next:
 
 - [ ] Code signing, so SmartScreen does not warn
-- [ ] Rule for old, unused large files
+- [ ] Packaged (Store) apps in the startup list
 
 See [CHANGELOG.md](CHANGELOG.md) for the details of each change.
 
