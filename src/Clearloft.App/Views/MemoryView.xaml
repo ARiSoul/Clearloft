@@ -19,10 +19,13 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+
+        <!-- The top pane: the numbers, focus mode and the warnings. The divider below sets its height. -->
+        <ScrollViewer x:Name="TopPane" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
+        <StackPanel Spacing="12">
 
         <!-- Header: physical memory, its composition, commit and kernel pools -->
         <StackPanel
@@ -37,7 +40,18 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Button
+                    x:Name="CollapseButton"
+                    Grid.Column="2"
+                    VerticalAlignment="Top"
+                    Padding="6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="CollapseButton_Click">
+                    <FontIcon x:Name="CollapseGlyph" Glyph="&#xE70E;" FontSize="12" />
+                </Button>
                 <Grid ColumnSpacing="4" HorizontalAlignment="Left" VerticalAlignment="Top">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -66,6 +80,7 @@
                 </StackPanel>
             </Grid>
 
+            <StackPanel x:Name="CompositionPanel" Spacing="8">
             <Grid x:Name="CompositionBar" Height="12" CornerRadius="4" Background="{ThemeResource ControlStrongFillColorDisabledBrush}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition x:Name="InUseColumn" Width="0" />
@@ -97,6 +112,7 @@
                     <TextBlock Text="{x:Bind loc:Loc.Get('Memory_Legend_Free')}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
             </StackPanel>
+            </StackPanel>
 
             <StackPanel Spacing="0">
                 <Grid ColumnSpacing="2" HorizontalAlignment="Left">
@@ -107,6 +123,7 @@
                     <TextBlock Text="{x:Bind ViewModel.CommitText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                     <controls:InfoTip Grid.Column="1" Topic="Committed" />
                 </Grid>
+                <StackPanel x:Name="MoreDetails">
                 <Grid ColumnSpacing="2" HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -133,13 +150,13 @@
                     Margin="-12,4,0,0"
                     Content="{x:Bind loc:Loc.Get('Help_Title')}"
                     Click="HowMemoryWorksLink_Click" />
+                </StackPanel>
             </StackPanel>
         </StackPanel>
 
         <!-- Focus mode: what the agent changed and the memory before and after -->
         <StackPanel
             x:Name="FocusCard"
-            Grid.Row="1"
             Padding="16,12"
             Spacing="4"
             CornerRadius="8"
@@ -172,7 +189,7 @@
         </StackPanel>
 
         <!-- Warnings and notes -->
-        <StackPanel Grid.Row="2" Spacing="8">
+        <StackPanel Spacing="8">
             <InfoBar
                 x:Name="DriverLeakBar"
                 IsOpen="{x:Bind ViewModel.HasDriverLeak, Mode=OneWay}"
@@ -199,8 +216,26 @@
                 Message="{x:Bind ViewModel.UnreadableText, Mode=OneWay}" />
         </StackPanel>
 
+        </StackPanel>
+        </ScrollViewer>
+
+        <!-- The divider: drag it to give the lists more or less height; a double-click restores the natural height. -->
+        <Border
+            x:Name="Divider"
+            Grid.Row="1"
+            Height="12"
+            Margin="0,-6"
+            Background="Transparent"
+            PointerPressed="Divider_PointerPressed"
+            PointerMoved="Divider_PointerMoved"
+            PointerReleased="Divider_PointerReleased"
+            PointerCaptureLost="Divider_PointerCaptureLost"
+            DoubleTapped="Divider_DoubleTapped">
+            <Rectangle Width="40" Height="4" RadiusX="2" RadiusY="2" Fill="{ThemeResource ControlStrongFillColorDefaultBrush}" />
+        </Border>
+
         <!-- The tabs (the choice is kept for the session) and the column headers of the apps tab -->
-        <StackPanel Grid.Row="3" Spacing="8">
+        <StackPanel Grid.Row="2" Spacing="8">
             <SelectorBar x:Name="TabsBar" SelectionChanged="TabsBar_SelectionChanged">
                 <SelectorBarItem x:Name="AppsTabItem" Text="{x:Bind loc:Loc.Get('Memory_Apps')}" IsSelected="True" />
                 <SelectorBarItem x:Name="StartupTabItem" Text="{x:Bind loc:Loc.Get('Memory_StartupTab')}" />
@@ -281,7 +316,7 @@
             </Grid>
         </StackPanel>
 
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="3">
         <!-- Apps, largest first. The selection is kept by id in the code-behind, not bound. -->
         <ListView
             x:Name="AppsList"
@@ -552,7 +587,7 @@
 
         <!-- The selected app: Restart, its progress, and End and restart when it did not close -->
         <Grid
-            Grid.Row="5"
+            Grid.Row="4"
             ColumnSpacing="12"
             Visibility="{x:Bind ViewModel.ShowsAppBar, Mode=OneWay}">
             <Grid.ColumnDefinitions>

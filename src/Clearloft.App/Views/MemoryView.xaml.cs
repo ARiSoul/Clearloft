@@ -21,7 +21,11 @@ public sealed partial class MemoryView : UserControl
     public MemoryView()
     {
         InitializeComponent();
+        InitializeLayout();
     }
+
+    /// <summary>The divider and the collapse button (MemoryView.Layout.cs).</summary>
+    partial void InitializeLayout();
 
     /// <summary>The view model. Set it once, before the view loads.</summary>
     public MemoryViewModel ViewModel
