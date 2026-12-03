@@ -21,7 +21,11 @@ public sealed partial class MemoryView : UserControl
     public MemoryView()
     {
         InitializeComponent();
+        InitializeLayout();
     }
+
+    /// <summary>The divider and the collapse button (MemoryView.Layout.cs).</summary>
+    partial void InitializeLayout();
 
     /// <summary>The view model. Set it once, before the view loads.</summary>
     public MemoryViewModel ViewModel
@@ -222,6 +226,22 @@ public sealed partial class MemoryView : UserControl
         // Without the list counters the bar shows in use and free only.
         ModifiedLegend.Visibility = Ui.VisibleIf(vm.Modified > 0);
         StandbyLegend.Visibility = Ui.VisibleIf(vm.Standby > 0);
+
+        // The collapsed card's legend: the same parts, with their share of physical memory.
+        CompactInUse.Text = Share("Memory_Legend_InUse", vm.InUse);
+        CompactModified.Text = Share("Memory_Legend_Modified", vm.Modified);
+        CompactStandby.Text = Share("Memory_Legend_Standby", vm.Standby);
+        CompactFree.Text = Share("Memory_Legend_Free", vm.Free);
+        CompactModifiedItem.Visibility = Ui.VisibleIf(vm.Modified > 0);
+        CompactStandbyItem.Visibility = Ui.VisibleIf(vm.Standby > 0);
+    }
+
+    /// <summary>"In use 45%". A part that exists but rounds to 0% shows as "&lt;1%".</summary>
+    private static string Share(string labelKey, double share)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        string percent = share > 0 && share < 0.005 ? "<" + 0.01.ToString("P0", culture) : share.ToString("P0", culture);
+        return $"{Clearloft.Localization.Loc.Get(labelKey)} {percent}";
     }
 
     private static GridLength Star(double share) =>

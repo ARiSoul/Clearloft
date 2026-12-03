@@ -7,6 +7,12 @@ public sealed record AppSettings
 {
     /// <summary>"en", "es", "pt", or null to follow the Windows display language.</summary>
     public string? Language { get; init; }
+
+    /// <summary>The height of the Memory view's top pane set with its divider, or null for its natural height.</summary>
+    public double? MemoryTopPaneHeight { get; init; }
+
+    /// <summary>True when the Memory view shows only the main numbers (the bar, its legend and the details hidden).</summary>
+    public bool MemoryDetailsCollapsed { get; init; }
 }
 
 public interface ISettingsStore

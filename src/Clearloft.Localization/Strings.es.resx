@@ -626,4 +626,10 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Help_Startup_Rest" xml:space="preserve">
     <value>Puedes deshacerlo con el mismo interruptor, en Clearloft o en el Administrador de tareas.</value>
   </data>
+  <data name="Memory_ShowLess" xml:space="preserve">
+    <value>Mostrar menos</value>
+  </data>
+  <data name="Memory_ShowMore" xml:space="preserve">
+    <value>Mostrar más</value>
+  </data>
 </root>
