@@ -4,6 +4,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-03
+
 ### Fixed
 
 - The focus mode switch showed "On" and "Off" in the Windows display language, not in the language chosen in Clearloft.
@@ -104,7 +106,8 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/ARiSoul/Clearloft/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/ARiSoul/Clearloft/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/ARiSoul/Clearloft/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ARiSoul/Clearloft/compare/v0.1.3...v0.1.4
