@@ -20,6 +20,9 @@ public sealed partial class MemoryView
     /// <summary>The lists never get less than this height from the divider.</summary>
     private const double MinListsHeight = 200;
 
+    private const double ExpandedBarHeight = 12;
+    private const double CollapsedBarHeight = 8;
+
     private const string ChevronUp = "";
     private const string ChevronDown = "";
 
@@ -50,17 +53,24 @@ public sealed partial class MemoryView
 
     private void CollapseButton_Click(object sender, RoutedEventArgs e)
     {
-        bool collapse = CompositionPanel.Visibility == Visibility.Visible;
+        bool collapse = CompactLegend.Visibility != Visibility.Visible;
         ApplyCollapsed(collapse);
         Save(s => s with { MemoryDetailsCollapsed = collapse });
     }
 
+    /// <summary>
+    /// Collapsed, the card keeps its main line, the bar (thinner) and a short legend with percentages and committed
+    /// memory; the full legend, kernel pools, compressed memory, the link and the focus description are hidden.
+    /// </summary>
     private void ApplyCollapsed(bool collapsed)
     {
         Visibility details = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        CompositionPanel.Visibility = details;
+        FullLegend.Visibility = details;
+        CommitRow.Visibility = details;
         MoreDetails.Visibility = details;
         FocusDescription.Visibility = details;
+        CompactLegend.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
+        CompositionBar.Height = collapsed ? CollapsedBarHeight : ExpandedBarHeight;
         CollapseGlyph.Glyph = collapsed ? ChevronDown : ChevronUp;
         string name = Loc.Get(collapsed ? "Memory_ShowMore" : "Memory_ShowLess");
         AutomationProperties.SetName(CollapseButton, name);
