@@ -380,6 +380,12 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Memory_LiveOnly" xml:space="preserve">
     <value>History and leak detection need the Clearloft helper in the notification area. Showing live numbers only.</value>
   </data>
+  <data name="Switch_On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Switch_Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
   <data name="Memory_Focus" xml:space="preserve">
     <value>Focus mode</value>
   </data>

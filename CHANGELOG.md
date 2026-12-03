@@ -4,6 +4,10 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Fixed
+
+- The focus mode switch showed "On" and "Off" in the Windows display language, not in the language chosen in Clearloft.
+
 ## [0.1.6] - 2026-12-03
 
 ### Added

@@ -161,6 +161,10 @@ Choose **Memory** in the **Disk | Memory** switch at the top of the window. The 
 - For each app, a trend of the last 24 hours, and a flag on apps whose memory keeps growing.
 - A warning when the non-paged kernel pool grows (a driver may be leaking), or when committed memory is near its limit.
 
+<p align="center">
+  <img src="docs/screenshots/memory.png" width="800" alt="The Memory view with its card collapsed: memory in use, the memory bar with percentages, and the apps that use the most memory" />
+</p>
+
 The numbers refresh every 2 seconds while the view is open. History, trends and leak detection come from the helper in the notification area. Without the helper, the view shows live numbers only.
 
 Click the info button (ⓘ) next to a number to see what it means. **Learn more** opens the page "How memory works", which explains every number, focus mode, **Restart**, and why Clearloft has no "free memory" button.

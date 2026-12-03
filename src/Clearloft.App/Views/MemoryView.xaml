@@ -65,6 +65,8 @@
                     <ToggleSwitch
                         x:Name="FocusSwitch"
                         Header="{x:Bind loc:Loc.Get('Memory_Focus')}"
+                        OnContent="{x:Bind loc:Loc.Get('Switch_On')}"
+                        OffContent="{x:Bind loc:Loc.Get('Switch_Off')}"
                         IsOn="{x:Bind ViewModel.FocusOn, Mode=OneWay}"
                         IsEnabled="{x:Bind ViewModel.CanToggleFocus, Mode=OneWay}"
                         AutomationProperties.HelpText="{x:Bind ViewModel.FocusDescriptionText, Mode=OneWay}"

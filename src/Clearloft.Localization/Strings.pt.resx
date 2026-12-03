@@ -380,6 +380,12 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Memory_LiveOnly" xml:space="preserve">
     <value>O histórico e a deteção de fugas precisam do assistente do Clearloft na área de notificação. Só são mostrados os valores atuais.</value>
   </data>
+  <data name="Switch_On" xml:space="preserve">
+    <value>Ligado</value>
+  </data>
+  <data name="Switch_Off" xml:space="preserve">
+    <value>Desligado</value>
+  </data>
   <data name="Memory_Focus" xml:space="preserve">
     <value>Modo foco</value>
   </data>

@@ -380,6 +380,12 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Memory_LiveOnly" xml:space="preserve">
     <value>El historial y la detección de fugas necesitan el asistente de Clearloft en el área de notificación. Solo se muestran los valores actuales.</value>
   </data>
+  <data name="Switch_On" xml:space="preserve">
+    <value>Activado</value>
+  </data>
+  <data name="Switch_Off" xml:space="preserve">
+    <value>Desactivado</value>
+  </data>
   <data name="Memory_Focus" xml:space="preserve">
     <value>Modo concentración</value>
   </data>
