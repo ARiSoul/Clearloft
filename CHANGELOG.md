@@ -4,6 +4,12 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-03
+
+### Added
+
+- **More room for the Memory view's lists.** A divider between the numbers and the lists sets their heights: drag it up to see more apps, double-click it to restore the natural height. A button collapses the top card to its main numbers, the memory bar and a short legend with percentages. Clearloft remembers both choices.
+
 ## [0.1.5] - 2026-12-02
 
 ### Added
@@ -94,7 +100,8 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/ARiSoul/Clearloft/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/ARiSoul/Clearloft/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/ARiSoul/Clearloft/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/ARiSoul/Clearloft/compare/v0.1.2...v0.1.3
