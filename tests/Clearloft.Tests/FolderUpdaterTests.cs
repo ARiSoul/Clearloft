@@ -16,7 +16,7 @@ public sealed class FolderUpdaterTests
         {
             Root = Tree();
             Updater = new FolderUpdater(
-                (_, ct) =>
+                (_, _, ct) =>
                 {
                     var read = new TaskCompletionSource<FolderRead>();
                     Reads.Add(read);
@@ -93,11 +93,11 @@ public sealed class FolderUpdaterTests
         Assert.Equal(expected, await update);
     }
 
-    private static void AssertDiscarded(Fixture fixture, Task update, long total = 150)
+    private static void AssertDiscarded(Fixture fixture, Task update)
     {
         Assert.True(update.IsCanceled);
         Assert.Equal(0, fixture.Changes);
-        Assert.Equal(total, fixture.Root?.TotalAllocatedBytes ?? total);
+        Assert.Equal(150, fixture.Root?.TotalAllocatedBytes ?? 150);
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public sealed class FolderUpdaterTests
     }
 
     [Fact]
-    public void A_folder_that_left_the_tree_during_the_read_is_discarded()
+    public async Task A_folder_that_left_the_tree_during_the_read_is_removed()
     {
         using var fixture = new Fixture();
         Task<FolderReadOutcome> update = fixture.Start();
@@ -266,7 +266,68 @@ public sealed class FolderUpdaterTests
         TreeEditor.Remove(fixture.Root!.Children.Single(c => c.Name == "a"));
         fixture.EndRead(0, Updated(30));
 
-        AssertDiscarded(fixture, update, total: 50);
+        await AssertOutcome(FolderReadOutcome.Removed, update);
+        Assert.Equal(0, fixture.Changes);
+        Assert.Equal(50, fixture.Root.TotalAllocatedBytes);
+    }
+
+    [Fact]
+    public async Task A_folder_that_is_not_in_the_tree_is_removed_without_a_read()
+    {
+        using var fixture = new Fixture();
+        TreeEditor.Remove(fixture.Root!.Children.Single(c => c.Name == "a"));
+
+        Task<FolderReadOutcome> update = fixture.Start();
+
+        await AssertOutcome(FolderReadOutcome.Removed, update);
+        Assert.Empty(fixture.Reads);
+        Assert.Equal(0, fixture.Changes);
+    }
+
+    [Fact]
+    public void A_caller_that_reads_again_inside_the_cancel_leaves_one_active_read()
+    {
+        using var fixture = new Fixture();
+        Task<FolderReadOutcome>? again = null;
+        async Task ReadTwice()
+        {
+            try
+            {
+                await fixture.Start();
+            }
+            catch (OperationCanceledException)
+            {
+                again = fixture.Start();
+            }
+        }
+
+        _ = ReadTwice();
+        Task<FolderReadOutcome> second = fixture.Start();
+
+        Assert.NotNull(again);
+        Assert.Single(fixture.Tokens, static t => !t.IsCancellationRequested);
+        Assert.True(second.IsCanceled);
+
+        // The one that is left can still be cancelled.
+        fixture.Updater.Cancel();
+        fixture.Settle();
+        Assert.True(again.IsCanceled);
+    }
+
+    [Fact]
+    public void Cancel_does_not_wait_for_a_read_that_hangs()
+    {
+        using var fixture = new Fixture();
+        Task<FolderReadOutcome> update = fixture.Start();
+
+        fixture.Updater.Cancel();
+        fixture.Settle();
+        AssertDiscarded(fixture, update);
+
+        // The read fails when nobody waits for it: nothing happens.
+        fixture.Reads[0].SetException(new IOException("The network path was not found."));
+        fixture.Settle();
+        AssertDiscarded(fixture, update);
     }
 
     [Theory]

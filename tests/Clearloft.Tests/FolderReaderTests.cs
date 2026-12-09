@@ -10,6 +10,8 @@ public sealed class FolderReaderTests
     {
         public ScanOptions? Options { get; private set; }
 
+        public string? RootPath { get; private set; }
+
         public Task<ScanResult> ScanAsync(
             string rootPath,
             ScanOptions? options = null,
@@ -17,6 +19,7 @@ public sealed class FolderReaderTests
             CancellationToken cancellationToken = default)
         {
             Options = options;
+            RootPath = rootPath;
             return Task.FromResult(result());
         }
     }
@@ -50,7 +53,7 @@ public sealed class FolderReaderTests
         tree.File(@"Watched\a.bin", 5000);
         tree.File(@"Watched\Sub\b.bin", 7000);
 
-        FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), tree.Folder("Watched"), CancellationToken.None);
+        FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), tree.Root, tree.Folder("Watched"), CancellationToken.None);
 
         Assert.Equal(FolderReadOutcome.Updated, read.Outcome);
         Assert.NotNull(read.Fresh);
@@ -63,7 +66,7 @@ public sealed class FolderReaderTests
     {
         var scanner = new FakeScanner(() => Result(DirectoryReadError.None));
 
-        await FolderReader.ReadAsync(scanner, @"C:\Folder", CancellationToken.None);
+        await FolderReader.ReadAsync(scanner, @"C:\", @"C:\Folder", CancellationToken.None);
 
         Assert.Equal(0, scanner.Options!.LargestFilesCount);
         Assert.Equal(0, scanner.Options.LargeFilesCount);
@@ -76,7 +79,7 @@ public sealed class FolderReaderTests
         string path = tree.Folder("Gone");
         Directory.Delete(path);
 
-        FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), path, CancellationToken.None);
+        FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), tree.Root, path, CancellationToken.None);
 
         Assert.Equal(FolderReadOutcome.Removed, read.Outcome);
         Assert.Null(read.Fresh);
@@ -88,7 +91,7 @@ public sealed class FolderReaderTests
         using var tree = new TempTree();
         string path = Path.Combine(tree.Root, "NoParent", "Gone");
 
-        FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), path, CancellationToken.None);
+        FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), tree.Root, path, CancellationToken.None);
 
         Assert.Equal(FolderReadOutcome.Unreadable, read.Outcome);
         Assert.Null(read.Fresh);
@@ -103,10 +106,112 @@ public sealed class FolderReaderTests
         tree.File(@"Parent\Watched\a.bin", 10);
 
         FolderRead read = await FolderReader.ReadAsync(
-            new DeletingScanner(tree.Folder(deleted)), tree.Folder(@"Parent\Watched"), CancellationToken.None);
+            new DeletingScanner(tree.Folder(deleted)), tree.Root, tree.Folder(@"Parent\Watched"), CancellationToken.None);
 
         Assert.Equal(expected, read.Outcome);
         Assert.Null(read.Fresh);
+    }
+
+    /// <summary>The scanner of the app, which picks one of the two scanners.</summary>
+    private static Task<FolderRead> ReadAsync(TempTree tree, string relativePath) => FolderReader.ReadAsync(
+        new AutoDiskScanner(new Win32DiskScanner(), new MftDiskScanner()),
+        tree.Root,
+        tree.Root + @"\" + relativePath,
+        CancellationToken.None);
+
+    [Theory]
+    [InlineData("twin.")]
+    [InlineData("twin ")]
+    [InlineData(@"twin.\sub")]
+    [InlineData(@"twin \sub.")]
+    public async Task A_name_that_ends_in_a_dot_or_a_space_is_read_exactly(string folder)
+    {
+        using var tree = new TempTree();
+        tree.File(@"twin\small.bin", 100);
+        tree.File(@"twin\sub\small.bin", 100);
+        tree.ExactFile(folder + @"\large.bin", 9000);
+
+        FolderRead read = await ReadAsync(tree, folder);
+
+        Assert.Equal(FolderReadOutcome.Updated, read.Outcome);
+        Assert.Equal(9000, read.Fresh!.TotalBytes);
+
+        tree.Dispose();
+        Assert.False(Directory.Exists(tree.Root), "The test left its folders behind.");
+    }
+
+    [Theory]
+    [InlineData("twin.")]
+    [InlineData("twin ")]
+    public async Task A_missing_folder_is_not_mistaken_for_its_twin(string folder)
+    {
+        using var tree = new TempTree();
+        tree.File(@"twin\small.bin", 100);
+
+        Assert.Equal(FolderReadOutcome.Removed, (await ReadAsync(tree, folder)).Outcome);
+        Assert.Equal(FolderReadOutcome.Unreadable, (await ReadAsync(tree, folder + @"\sub")).Outcome);
+    }
+
+    [Fact]
+    public async Task A_folder_replaced_by_a_junction_is_removed()
+    {
+        using var tree = new TempTree();
+        tree.File(@"real\data.bin", 100);
+        tree.Junction("link", "real");
+
+        FolderRead read = await ReadAsync(tree, "link");
+
+        Assert.Equal(FolderReadOutcome.Removed, read.Outcome);
+        Assert.Null(read.Fresh);
+    }
+
+    [Fact]
+    public async Task A_folder_below_a_junction_is_removed()
+    {
+        using var tree = new TempTree();
+        tree.File(@"real\a\b\data.bin", 100);
+        tree.Junction("link", "real");
+
+        Assert.Equal(FolderReadOutcome.Removed, (await ReadAsync(tree, @"link\a\b")).Outcome);
+        Assert.Equal(FolderReadOutcome.Removed, (await ReadAsync(tree, @"link\missing")).Outcome);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(@"\a")]
+    public async Task A_scanned_root_that_is_a_junction_is_read(string below)
+    {
+        using var tree = new TempTree();
+        tree.File(@"real\a\data.bin", 100);
+        tree.Junction("link", "real");
+        string root = Path.Combine(tree.Root, "link");
+
+        FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), root, root + below, CancellationToken.None);
+
+        Assert.Equal(FolderReadOutcome.Updated, read.Outcome);
+        Assert.Equal(100, read.Fresh!.TotalBytes);
+    }
+
+    [Theory]
+    [InlineData(0xA000_0003, true)] // A junction.
+    [InlineData(0xA000_000C, true)] // A symbolic link.
+    [InlineData(0x9000_701A, false)] // A OneDrive folder.
+    public void Only_a_link_to_another_name_counts_as_a_link(uint tag, bool expected)
+    {
+        Assert.Equal(expected, NativeMethods.IsNameSurrogate(0x0410, tag));
+        Assert.False(NativeMethods.IsNameSurrogate(0x0010, tag));
+    }
+
+    [Theory]
+    [InlineData(@"D:\Photos", @"\\?\D:\Photos")]
+    [InlineData(@"\\server\share\Photos.", @"\\?\UNC\server\share\Photos.")]
+    public async Task The_scanner_gets_the_exact_path(string path, string expected)
+    {
+        var scanner = new FakeScanner(() => Result(DirectoryReadError.None));
+
+        await FolderReader.ReadAsync(scanner, path, path, CancellationToken.None);
+
+        Assert.Equal(expected, scanner.RootPath);
     }
 
     [Theory]
@@ -116,7 +221,7 @@ public sealed class FolderReaderTests
     {
         var scanner = new FakeScanner(() => Result(error));
 
-        FolderRead read = await FolderReader.ReadAsync(scanner, @"C:\Folder", CancellationToken.None);
+        FolderRead read = await FolderReader.ReadAsync(scanner, @"C:\", @"C:\Folder", CancellationToken.None);
 
         Assert.Equal(FolderReadOutcome.Unreadable, read.Outcome);
         Assert.Null(read.Fresh);
@@ -127,7 +232,7 @@ public sealed class FolderReaderTests
     {
         var scanner = new FakeScanner(() => throw new IOException("The network path was not found."));
 
-        FolderRead read = await FolderReader.ReadAsync(scanner, @"C:\Folder", CancellationToken.None);
+        FolderRead read = await FolderReader.ReadAsync(scanner, @"C:\", @"C:\Folder", CancellationToken.None);
 
         Assert.Equal(FolderReadOutcome.Unreadable, read.Outcome);
     }
@@ -137,7 +242,7 @@ public sealed class FolderReaderTests
     {
         var scanner = new FakeScanner(() => throw new UnauthorizedAccessException());
 
-        FolderRead read = await FolderReader.ReadAsync(scanner, @"C:\Folder", CancellationToken.None);
+        FolderRead read = await FolderReader.ReadAsync(scanner, @"C:\", @"C:\Folder", CancellationToken.None);
 
         Assert.Equal(FolderReadOutcome.Unreadable, read.Outcome);
     }
@@ -153,7 +258,7 @@ public sealed class FolderReaderTests
         });
 
         // The scanner blocks until the gate opens. ReadAsync must still return at once, so the caller is not blocked.
-        Task<FolderRead> read = FolderReader.ReadAsync(scanner, @"C:\Folder", CancellationToken.None);
+        Task<FolderRead> read = FolderReader.ReadAsync(scanner, @"C:\", @"C:\Folder", CancellationToken.None);
         Assert.False(read.IsCompleted);
 
         gate.Set();
@@ -170,6 +275,6 @@ public sealed class FolderReaderTests
         await cts.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            FolderReader.ReadAsync(new Win32DiskScanner(), tree.Folder("Watched"), cts.Token));
+            FolderReader.ReadAsync(new Win32DiskScanner(), tree.Root, tree.Folder("Watched"), cts.Token));
     }
 }

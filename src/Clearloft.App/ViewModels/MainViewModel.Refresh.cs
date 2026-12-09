@@ -29,7 +29,8 @@ public sealed partial class MainViewModel
     /// </param>
     /// <returns>
     /// What the read found. A missing folder leaves the tree, but the scanned root stays. After an unreadable folder
-    /// the tree is the same as before.
+    /// the tree is the same as before. A folder that is not in the tree is also
+    /// <see cref="FolderReadOutcome.Removed"/>.
     /// </returns>
     /// <exception cref="OperationCanceledException">The read was discarded and changed nothing.</exception>
     public Task<FolderReadOutcome> ReadFolderAsync(string path, bool keepOrder, CancellationToken ct) =>

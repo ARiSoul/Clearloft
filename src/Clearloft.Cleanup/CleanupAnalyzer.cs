@@ -115,6 +115,35 @@ public sealed class CleanupAnalyzer(RuleCatalog catalog, ICleanupEnvironment env
         }).ToList();
     }
 
+    /// <summary>
+    /// Adds the given sizes. What is inside another folder of the list counts with that folder, and what is in the list
+    /// twice counts once, as in <see cref="CleanupPlanner.BuildPlan"/>.
+    /// </summary>
+    public static long SumWithoutNested(IEnumerable<(CleanupFinding Finding, long Bytes)> findings)
+    {
+        ArgumentNullException.ThrowIfNull(findings);
+        List<(CleanupFinding Finding, long Bytes)> all = findings.ToList();
+        var folders = new HashSet<DirectoryNode>(
+            RemoveNested(all.Where(static f => f.Finding.File is null).Select(static f => f.Finding.Node)),
+            ReferenceEqualityComparer.Instance);
+        var countedFolders = new HashSet<DirectoryNode>(ReferenceEqualityComparer.Instance);
+        var countedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        long total = 0;
+        foreach ((CleanupFinding finding, long bytes) in all)
+        {
+            bool counts = finding.File is null
+                ? folders.Contains(finding.Node) && countedFolders.Add(finding.Node)
+                : !IsUnder(finding.Node, folders) && countedFiles.Add(finding.FullPath);
+            if (counts)
+            {
+                total += bytes;
+            }
+        }
+
+        return total;
+    }
+
     private IEnumerable<DirectoryNode> Resolve(DirectoryNode root, string rootPath, string pattern)
     {
         string expanded = environment.Expand(pattern);

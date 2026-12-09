@@ -278,8 +278,9 @@ public sealed partial class CleanupViewModel : ObservableObject
     private IEnumerable<CleanupFindingViewModel> SelectedFindings() =>
         Groups.SelectMany(static g => g.Findings).Where(static f => f.CanSelect && f.IsSelected == true);
 
+    /// <summary>The sum of the sizes that the rows show.</summary>
     private static long SelectedBytes(IEnumerable<CleanupFindingViewModel> selected) =>
-        CleanupAnalyzer
-            .RemoveNested(selected.Select(static f => f.Finding).OfType<CleanupFinding>().Select(static f => f.Node))
-            .Sum(static n => n.TotalAllocatedBytes);
+        CleanupAnalyzer.SumWithoutNested(selected
+            .Where(static f => f.Finding is not null)
+            .Select(static f => (f.Finding!, f.AllocatedBytes)));
 }

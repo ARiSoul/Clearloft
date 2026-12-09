@@ -147,6 +147,37 @@ public sealed class CleanupAnalyzerTests
         Assert.Contains(b, kept);
     }
 
+    [Fact]
+    public void The_sum_uses_the_given_sizes_and_counts_everything_once()
+    {
+        var root = new DirectoryNode(@"C:\", null);
+        DirectoryNode a = root.AddChild("a");
+        DirectoryNode inner = a.AddChild("inner");
+        DirectoryNode b = root.AddChild("b");
+        CleanupRule rule = Rule("r");
+        CleanupFinding File(DirectoryNode folder, string name) =>
+            new(rule, folder, new LargestFile(folder, name, 1, 1, DateTime.UnixEpoch));
+
+        var findings = new List<(CleanupFinding, long)>
+        {
+            (new CleanupFinding(rule, inner), 10), // Inside "a".
+            (new CleanupFinding(rule, a), 100),
+            (new CleanupFinding(Rule("other"), a), 100), // Found by two rules.
+            (File(inner, "x.bin"), 5), // Inside "a".
+            (File(b, "y.bin"), 1_000),
+            (File(b, "Y.bin"), 1_000), // The same file.
+            (File(b, "z.bin"), 2_000),
+        };
+        Assert.Equal(3_100, CleanupAnalyzer.SumWithoutNested(findings));
+
+        // The folders get other numbers, and "inner" leaves the tree: the sum stays.
+        var fresh = new DirectoryNode(@"C:", null);
+        fresh.SetOwnFiles(7, 7, 1);
+        TreeAggregator.ComputeTotals(fresh);
+        TreeEditor.Replace(a, fresh);
+        Assert.Equal(3_100, CleanupAnalyzer.SumWithoutNested(findings));
+    }
+
     private static IReadOnlyList<CleanupGroup> Analyze(FakeTree tree, CleanupRule rule, FakeEnvironment? env = null) =>
         new CleanupAnalyzer(new RuleCatalog { Rules = [rule] }, env ?? new FakeEnvironment()).Analyze(tree.Build());
 

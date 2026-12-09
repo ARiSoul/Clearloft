@@ -3,6 +3,7 @@ using Clearloft.App.Services;
 using Clearloft.Core;
 using Clearloft.Core.Lists;
 using Clearloft.Localization;
+using Clearloft.Scanning;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -70,7 +71,7 @@ public sealed partial class MainViewModel : ObservableObject
         Updates = updates;
         _scanRestart = new ScanRestart<ScanRequest>(ScanCommand, RescanRequest);
         _folderUpdater = new FolderUpdater(
-            (path, ct) => FolderReader.ReadAsync(_scanner, path, ct),
+            (scannedRoot, path, ct) => FolderReader.ReadAsync(_scanner, scannedRoot, path, ct),
             () => _root,
             () => IsScanning || Operation.IsRunning,
             RunningTreeReader);

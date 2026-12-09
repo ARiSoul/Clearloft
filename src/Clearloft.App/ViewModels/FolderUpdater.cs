@@ -7,12 +7,12 @@ namespace Clearloft.App.ViewModels;
 /// One read runs at a time: a new one cancels the old one. Use it on the UI thread only. This type has no UI
 /// dependency: the tests compile it directly.
 /// </summary>
-/// <param name="read">Reads the folder with this path off the UI thread.</param>
+/// <param name="read">Reads a folder off the UI thread: the path of the scanned root, the path of the folder, a token.</param>
 /// <param name="shownRoot">The root of the shown tree, or null when there is none.</param>
 /// <param name="isBusy">True while a scan or a file operation runs: both can use the tree off the UI thread.</param>
 /// <param name="runningTreeReader">A task that reads the tree off the UI thread and has not ended, or null.</param>
 public sealed class FolderUpdater(
-    Func<string, CancellationToken, Task<FolderRead>> read,
+    Func<string, string, CancellationToken, Task<FolderRead>> read,
     Func<DirectoryNode?> shownRoot,
     Func<bool> isBusy,
     Func<Task?> runningTreeReader)
@@ -23,9 +23,13 @@ public sealed class FolderUpdater(
     public void Cancel() => _cts?.Cancel();
 
     /// <param name="changed">Runs in the same step as the change of the tree: it must show the new tree everywhere.</param>
+    /// <returns>
+    /// What the read found. A folder that is not in the tree is <see cref="FolderReadOutcome.Removed"/>, also when it is
+    /// on the disk: it is not part of this scan.
+    /// </returns>
     /// <exception cref="OperationCanceledException">
     /// The read was discarded and changed nothing: it was cancelled, a newer read, a scan or a file operation started,
-    /// the tree was replaced, or the folder exists but is not in the tree.
+    /// or the tree was replaced. It is thrown at once: a read that hangs on a lost network share ends later, unused.
     /// </exception>
     public async Task<FolderReadOutcome> UpdateAsync(string path, Action changed, CancellationToken ct)
     {
@@ -35,12 +39,23 @@ public sealed class FolderUpdater(
             throw new OperationCanceledException();
         }
 
-        _cts?.Cancel();
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        CancellationTokenSource? previous = _cts;
         _cts = cts;
         try
         {
-            FolderRead result = await read(path, cts.Token);
+            // After the new source is in place: the caller of the old read can continue inside this call and start
+            // another read, which then cancels this one.
+            previous?.Cancel();
+            cts.Token.ThrowIfCancellationRequested();
+            if (TreePath.Find(root, path) is null)
+            {
+                return FolderReadOutcome.Removed;
+            }
+
+            Task<FolderRead> reading = read(root.GetFullPath(), path, cts.Token);
+            ObserveError(reading);
+            FolderRead result = await reading.WaitAsync(cts.Token);
 
             // A loop: another reader can start during each wait.
             while (runningTreeReader() is { } reader)
@@ -56,13 +71,15 @@ public sealed class FolderUpdater(
                 throw new OperationCanceledException();
             }
 
-            switch (TreeEditor.Apply(root, path, result))
+            // By path and only now: the tree can have changed during the read.
+            if (TreePath.Find(root, path) is not { } target)
             {
-                case FolderChange.Changed:
-                    changed();
-                    break;
-                case FolderChange.NotInTree:
-                    throw new OperationCanceledException();
+                return FolderReadOutcome.Removed;
+            }
+
+            if (TreeEditor.Apply(target, result))
+            {
+                changed();
             }
 
             return result.Outcome;
@@ -75,4 +92,11 @@ public sealed class FolderUpdater(
             }
         }
     }
+
+    /// <summary>A cancelled read can fail after nobody waits for it any more. That error has no use.</summary>
+    private static void ObserveError(Task reading) => _ = reading.ContinueWith(
+        static t => _ = t.Exception,
+        CancellationToken.None,
+        TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+        TaskScheduler.Default);
 }

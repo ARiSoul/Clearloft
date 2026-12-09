@@ -1,18 +1,5 @@
 namespace Clearloft.Core;
 
-/// <summary>What <see cref="TreeEditor.Apply"/> did to the tree.</summary>
-public enum FolderChange
-{
-    /// <summary>The tree is the same as before, and that is right for this read.</summary>
-    None,
-
-    /// <summary>The folder has its new content, or it left the tree.</summary>
-    Changed,
-
-    /// <summary>The folder was read, but the tree has no folder with its path. The tree is the same as before.</summary>
-    NotInTree,
-}
-
 /// <summary>
 /// Changes a scanned tree in place, for example after one folder is read again, and keeps the
 /// totals and the child order of every ancestor correct. Iterative, so very deep trees do not
@@ -21,37 +8,33 @@ public enum FolderChange
 public static class TreeEditor
 {
     /// <summary>
-    /// Puts the result of <see cref="FolderReader.ReadAsync"/> into the tree. It finds the folder by its path, because
-    /// the tree can have changed during the read. A missing folder leaves the tree, but the root always stays.
+    /// Puts the result of a read into <paramref name="target"/>, a folder of the tree. A missing folder leaves the
+    /// tree, but the root always stays. Returns true when the tree changed.
     /// </summary>
-    public static FolderChange Apply(DirectoryNode root, string path, FolderRead read)
+    public static bool Apply(DirectoryNode target, FolderRead read)
     {
+        ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(read);
-        DirectoryNode? target = TreePath.Find(root, path);
         switch (read)
         {
             case { Outcome: FolderReadOutcome.Updated, Fresh: { } fresh }:
-                if (target is null)
-                {
-                    return FolderChange.NotInTree;
-                }
-
                 Replace(target, fresh);
-                return FolderChange.Changed;
+                return true;
 
-            case { Outcome: FolderReadOutcome.Removed } when target is { Parent: not null }:
+            case { Outcome: FolderReadOutcome.Removed } when target.Parent is not null:
                 Remove(target);
-                return FolderChange.Changed;
+                return true;
 
             default:
-                return FolderChange.None;
+                return false;
         }
     }
 
     /// <summary>
     /// Puts the content of <paramref name="fresh"/>, the root of an aggregated scan, into
     /// <paramref name="target"/>. The target keeps its identity, name and parent. It takes the own
-    /// files, the read error, the children and the totals of the fresh root.
+    /// files, the read error, the children and the totals of the fresh root. The old folders below
+    /// the target leave the tree: see <see cref="Detach"/>.
     /// </summary>
     public static void Replace(DirectoryNode target, DirectoryNode fresh)
     {
@@ -63,7 +46,7 @@ public static class TreeEditor
         long files = fresh.TotalFileCount - target.TotalFileCount;
         long directories = fresh.TotalDirectoryCount - target.TotalDirectoryCount;
 
-        // The old children keep their old parent, so a folder that was open still gives its path.
+        IReadOnlyList<DirectoryNode> old = target.Children;
         DirectoryNode[] children = SortedCopy(fresh.Children);
         foreach (DirectoryNode child in children)
         {
@@ -76,9 +59,10 @@ public static class TreeEditor
         target.SetTotals(fresh.TotalBytes, fresh.TotalAllocatedBytes, fresh.TotalFileCount, fresh.TotalDirectoryCount);
 
         CorrectAncestors(target.Parent, bytes, allocated, files, directories);
+        Detach(old);
     }
 
-    /// <summary>Takes <paramref name="node"/> out of its parent and corrects the ancestors.</summary>
+    /// <summary>Takes <paramref name="node"/> and its branch out of the tree and corrects the ancestors.</summary>
     public static void Remove(DirectoryNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
@@ -93,6 +77,26 @@ public static class TreeEditor
 
         parent.ReplaceChildren(kept);
         CorrectAncestors(parent, -node.TotalBytes, -node.TotalAllocatedBytes, -node.TotalFileCount, -(node.TotalDirectoryCount + 1));
+        Detach([node]);
+    }
+
+    /// <summary>
+    /// Clears the children of folders that left the tree, and of every folder below them. They keep their name, parent
+    /// and totals, so code that still holds one gets its path and its old size. Without the children, one held folder
+    /// keeps only its parents in memory, and not the whole old branch.
+    /// </summary>
+    private static void Detach(IReadOnlyList<DirectoryNode> nodes)
+    {
+        var pending = new Stack<DirectoryNode>(nodes);
+        while (pending.TryPop(out DirectoryNode? node))
+        {
+            foreach (DirectoryNode child in node.Children)
+            {
+                pending.Push(child);
+            }
+
+            node.ClearChildren();
+        }
     }
 
     /// <summary>Adds the change to every node from <paramref name="start"/> up to the root and sorts its children again.</summary>

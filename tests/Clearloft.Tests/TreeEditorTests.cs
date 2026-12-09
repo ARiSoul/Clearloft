@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Clearloft.Core;
 using Clearloft.Scanning;
 
@@ -208,22 +209,11 @@ public sealed class TreeEditorTests
     }
 
     [Fact]
-    public void Apply_finds_the_folder_by_path()
-    {
-        DirectoryNode root = BuildTree();
-
-        Assert.Equal(FolderChange.Changed, TreeEditor.Apply(root, @"C:\a\a1", FreshRead(@"C:\a\a1", 20)));
-
-        Assert.Equal(200, root.TotalAllocatedBytes);
-        Assert.Equal(["b", "a"], root.Children.Select(c => c.Name));
-    }
-
-    [Fact]
     public void Apply_updates_the_root()
     {
         DirectoryNode root = BuildTree();
 
-        Assert.Equal(FolderChange.Changed, TreeEditor.Apply(root, @"C:\", FreshRead(@"C:\", 20)));
+        Assert.True(TreeEditor.Apply(root, FreshRead(@"C:\", 20)));
 
         Assert.Equal(20, root.TotalAllocatedBytes);
         Assert.Empty(root.Children);
@@ -235,12 +225,10 @@ public sealed class TreeEditorTests
         DirectoryNode root = BuildTree();
         var removed = new FolderRead(FolderReadOutcome.Removed, null);
 
-        Assert.Equal(FolderChange.Changed, TreeEditor.Apply(root, @"C:\a", removed));
+        Assert.True(TreeEditor.Apply(Child(root, "a"), removed));
         Assert.Equal(120, root.TotalAllocatedBytes);
 
-        // It is gone already, or it is the root: there is nothing to take out.
-        Assert.Equal(FolderChange.None, TreeEditor.Apply(root, @"C:\a", removed));
-        Assert.Equal(FolderChange.None, TreeEditor.Apply(root, @"C:\", removed));
+        Assert.False(TreeEditor.Apply(root, removed));
         Assert.Equal(120, root.TotalAllocatedBytes);
     }
 
@@ -249,18 +237,45 @@ public sealed class TreeEditorTests
     {
         DirectoryNode root = BuildTree();
 
-        Assert.Equal(FolderChange.None, TreeEditor.Apply(root, @"C:\a", new FolderRead(FolderReadOutcome.Unreadable, null)));
+        Assert.False(TreeEditor.Apply(Child(root, "a"), new FolderRead(FolderReadOutcome.Unreadable, null)));
 
         Assert.Equal(280, root.TotalAllocatedBytes);
     }
 
-    [Fact]
-    public void Apply_reports_a_folder_that_is_not_in_the_tree()
+    [Theory]
+    [InlineData(FolderReadOutcome.Updated)]
+    [InlineData(FolderReadOutcome.Removed)]
+    public void A_held_folder_that_left_the_tree_does_not_keep_its_branch_alive(FolderReadOutcome outcome)
     {
-        DirectoryNode root = BuildTree();
+        var root = new DirectoryNode(@"C:\", null);
+        (DirectoryNode held, WeakReference[] others) = LeaveTree(root, outcome);
 
-        Assert.Equal(FolderChange.NotInTree, TreeEditor.Apply(root, @"C:\new", FreshRead(@"C:\new", 20)));
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
 
-        Assert.Equal(280, root.TotalAllocatedBytes);
+        Assert.All(others, static o => Assert.False(o.IsAlive));
+        Assert.Equal(@"C:\a\b\held", held.GetFullPath());
+        Assert.Equal(30, held.TotalAllocatedBytes);
+        Assert.Equal(1, held.TotalDirectoryCount);
+        GC.KeepAlive(root);
+    }
+
+    /// <summary>Not inlined, so no local of the test keeps the branch alive.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (DirectoryNode Held, WeakReference[] Others) LeaveTree(DirectoryNode root, FolderReadOutcome outcome)
+    {
+        DirectoryNode a = root.AddChild("a");
+        DirectoryNode uncle = a.AddChild("uncle");
+        DirectoryNode b = a.AddChild("b");
+        DirectoryNode sibling = b.AddChild("sibling");
+        DirectoryNode held = b.AddChild("held");
+        DirectoryNode below = held.AddChild("below");
+        below.SetOwnFiles(30, 30, 1);
+        TreeAggregator.ComputeTotals(root);
+
+        Assert.True(TreeEditor.Apply(
+            a, outcome == FolderReadOutcome.Updated ? FreshRead(@"C:\a", 20) : new FolderRead(outcome, null)));
+        return (held, [new WeakReference(uncle), new WeakReference(sibling), new WeakReference(below)]);
     }
 }

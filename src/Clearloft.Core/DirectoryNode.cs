@@ -25,7 +25,8 @@ public sealed class DirectoryNode
 
     /// <summary>
     /// The parent folder. Only <see cref="TreeEditor"/> changes it, when it moves the children of a
-    /// freshly read folder into the existing tree. A folder that left the tree keeps its old parent.
+    /// freshly read folder into the existing tree. A folder that left the tree keeps its old parent,
+    /// but not its children.
     /// </summary>
     public DirectoryNode? Parent { get; internal set; }
 
@@ -151,6 +152,9 @@ public sealed class DirectoryNode
 
     /// <summary>Stores an array that is already sorted. The caller passes a new array, never one that is in use.</summary>
     internal void ReplaceChildren(DirectoryNode[] sortedChildren) => _children = sortedChildren;
+
+    /// <summary>Only for a folder that left the tree. The totals stay.</summary>
+    internal void ClearChildren() => _children = null;
 }
 
 public enum DirectoryReadError

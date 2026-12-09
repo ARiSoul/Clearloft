@@ -79,7 +79,8 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
         _selectionChanged = selectionChanged;
         _openFolder = openFolder;
         Path = finding.FullPath;
-        SizeText = ByteSize.Format(finding.AllocatedBytes);
+        AllocatedBytes = finding.AllocatedBytes;
+        SizeText = ByteSize.Format(AllocatedBytes);
         DetailText = finding.File is { } file
             ? Loc.Format("Cleanup_Modified", file.LastWriteTimeUtc.ToLocalTime())
             : string.Empty;
@@ -93,6 +94,11 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
     public CleanupFinding? Finding { get; private set; }
 
     public string Path { get; }
+
+    /// <summary>
+    /// The size that the row shows. The folder of the finding can get new numbers later, when it is refreshed alone.
+    /// </summary>
+    public long AllocatedBytes { get; }
 
     public string SizeText { get; }
 
