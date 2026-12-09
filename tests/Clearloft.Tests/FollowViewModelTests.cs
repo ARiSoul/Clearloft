@@ -135,4 +135,23 @@ public sealed class FollowViewModelTests : IDisposable
         Assert.Equal(Loc.Format("Follow_Same", ByteSize.Format(5 * Gigabyte), Time(Noon.AddMinutes(5))), vm.Text);
         Assert.Equal(Loc.Get("Follow_Stop"), vm.ButtonText);
     }
+
+    [Theory]
+    [InlineData(@"C:\Users\me\OneDrive\Photos", @"C:\Users\me\OneDrive", @"\Photos")]
+    [InlineData(@"C:\Photos", "C:", @"\Photos")]
+    [InlineData(@"C:\Photos\", "C:", @"\Photos\")]
+    [InlineData(@"C:\", @"C:\", "")]
+    [InlineData(@"\\server\share", @"\\server\share", "")]
+    [InlineData(@"\\server\share\Photos", @"\\server\share", @"\Photos")]
+    public void The_title_has_the_name_apart_and_the_full_path_too(string path, string start, string name)
+    {
+        var follow = new FollowViewModel();
+
+        follow.Start(path);
+
+        Assert.Equal(Loc.Format("Follow_Title", start), follow.TitleStart);
+        Assert.Equal(name, follow.TitleName);
+        Assert.Equal(Loc.Format("Follow_Title", path), follow.Title);
+        Assert.Equal(follow.Title, follow.TitleStart + follow.TitleName);
+    }
 }

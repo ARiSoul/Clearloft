@@ -49,7 +49,9 @@ public sealed partial class MainViewModel
         AreListsOutdated = true;
         if (change is null)
         {
-            return; // The folder is the same as before.
+            // The folder is the same as before, but a follow can have left the rows unsorted.
+            CatchUpAfterFollow();
+            return;
         }
 
         _treeReaders.Clear(); // All have ended, and the result of a task can hold old folders.

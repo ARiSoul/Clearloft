@@ -61,17 +61,25 @@ public sealed class FolderFollower
         try
         {
             await follow.RunAsync(cts.Token);
+
+            // The folder is gone. The bar says so until the user closes it.
+            if (_follow == follow)
+            {
+                _bar.ReportRemoved();
+                End();
+            }
         }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
-            return;
+            // It was stopped or replaced.
         }
-
-        // The folder is gone. The bar says so until the user closes it.
-        if (_follow == follow)
+        finally
         {
-            _bar.ReportRemoved();
-            End();
+            // Only after an unexpected error, which goes on to the caller: the bar must not say that it still follows.
+            if (_follow == follow)
+            {
+                Stop();
+            }
         }
     }
 

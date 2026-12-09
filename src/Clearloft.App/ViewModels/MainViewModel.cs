@@ -78,7 +78,7 @@ public sealed partial class MainViewModel : ObservableObject
             () => IsScanning || Operation.IsRunning,
             RunningTreeReader);
         _follower = new FolderFollower(follow, TimeProvider.System, ReadFollowedFolderAsync, SpaceOnDisk);
-        _follower.Ended += OnFollowEnded;
+        _follower.Ended += CatchUpAfterFollow;
         ItemActions.RefreshFolderRequested += OnRefreshFolderRequested;
         ItemActions.FollowFolderRequested += OnFollowFolderRequested;
         Operation.Completed += OnOperationCompleted;
@@ -856,6 +856,7 @@ public sealed partial class MainViewModel : ObservableObject
         IsFolderSearchActive = true;
         IsFolderSearchRunning = true;
         _folderMatches = [];
+        _areFolderResultsOutdated = false;
         if (!keepUntilReady)
         {
             ClearFolderResults();

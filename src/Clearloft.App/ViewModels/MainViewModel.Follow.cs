@@ -12,6 +12,9 @@ public sealed partial class MainViewModel
     /// <summary>True when a follow changed the tree and kept the order of the rows: they can need a new sort.</summary>
     private bool _isRowOrderKept;
 
+    /// <summary>True when a follow changed the tree after the last search: new folders can be missing in the results.</summary>
+    private bool _areFolderResultsOutdated;
+
     /// <summary>The bar above the tabs.</summary>
     public FollowViewModel Follow { get; }
 
@@ -122,6 +125,7 @@ public sealed partial class MainViewModel
         }
 
         _folderMatches = matches;
+        _areFolderResultsOutdated = true;
         for (int i = FolderResults.Count - 1; i >= 0; i--)
         {
             FolderResultViewModel result = FolderResults[i];
@@ -140,19 +144,23 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// A follow ended: sorts the rows again, and keeps the scroll position and the selection. The search runs again: it
-    /// sorts its results and finds the new folders.
+    /// Does what the reads of a follow left out, when it ends or the user refreshes a folder. It sorts the rows again,
+    /// and keeps the scroll position and the selection. The search runs again: it sorts its results and finds the new
+    /// folders. Each of the two only when it is needed: a header click sorts the rows, but does not search.
     /// </summary>
-    private void OnFollowEnded()
+    private void CatchUpAfterFollow()
     {
-        // Without a tree a new scan has started.
-        if (!_isRowOrderKept || _root is not { } root)
+        if (_root is not { } root)
         {
-            return;
+            return; // A new scan has started.
         }
 
-        TrackTreeReader(RebuildRowsAsync(keepPlace: true));
-        if (IsFolderSearchActive)
+        if (_isRowOrderKept)
+        {
+            TrackTreeReader(RebuildRowsAsync(keepPlace: true));
+        }
+
+        if (_areFolderResultsOutdated && IsFolderSearchActive)
         {
             TrackTreeReader(RunFolderSearchAsync(root, FolderQuery, keepUntilReady: true));
         }

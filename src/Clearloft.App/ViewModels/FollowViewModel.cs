@@ -27,8 +27,17 @@ public sealed partial class FollowViewModel : ObservableObject
     [ObservableProperty]
     public partial string? Path { get; private set; }
 
+    /// <summary>The title with the full path.</summary>
     [ObservableProperty]
     public partial string Title { get; private set; } = string.Empty;
+
+    /// <summary>The title without <see cref="TitleName"/>. The bar shows the two side by side and trims this one first.</summary>
+    [ObservableProperty]
+    public partial string TitleStart { get; private set; } = string.Empty;
+
+    /// <summary>The name of the folder, with the separator before it. Empty for a path that is only a root.</summary>
+    [ObservableProperty]
+    public partial string TitleName { get; private set; } = string.Empty;
 
     [ObservableProperty]
     public partial string Text { get; private set; } = string.Empty;
@@ -46,6 +55,9 @@ public sealed partial class FollowViewModel : ObservableObject
         _baseline = null;
         Path = path;
         Title = Loc.Format("Follow_Title", path);
+        int name = NameStart(path);
+        TitleStart = Loc.Format("Follow_Title", path[..name]);
+        TitleName = path[name..];
         Text = Loc.Get("Follow_Reading");
         ButtonText = Loc.Get("Follow_Stop");
         IsRunning = true;
@@ -92,6 +104,15 @@ public sealed partial class FollowViewModel : ObservableObject
         IsVisible = false;
         Path = null;
         Stopped?.Invoke();
+    }
+
+    /// <summary>The index of the separator before the last name of the path, or the length of a path without one.</summary>
+    private static int NameStart(string path)
+    {
+        string trimmed = System.IO.Path.TrimEndingDirectorySeparator(path);
+        return System.IO.Path.GetDirectoryName(trimmed) is null
+            ? path.Length
+            : trimmed.LastIndexOf(System.IO.Path.DirectorySeparatorChar);
     }
 
     private static string Short(DateTimeOffset time) => time.ToString("t", CultureInfo.CurrentCulture);

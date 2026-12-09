@@ -310,12 +310,21 @@
                             <FontIcon Glyph="&#xE7B3;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
                             <!-- No live region: a screen reader must not read the numbers aloud after each read. -->
                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock
-                                    Text="{x:Bind ViewModel.Follow.Title, Mode=OneWay}"
-                                    Style="{StaticResource BodyStrongTextBlockStyle}"
-                                    TextWrapping="NoWrap"
-                                    TextTrimming="CharacterEllipsis"
-                                    ToolTipService.ToolTip="{x:Bind ViewModel.Follow.Path, Mode=OneWay}" />
+                                <!-- The cut of a long path is in the middle. A screen reader gets one text with the full path. -->
+                                <controls:PathPanel Background="Transparent" ToolTipService.ToolTip="{x:Bind ViewModel.Follow.Path, Mode=OneWay}">
+                                    <TextBlock
+                                        AutomationProperties.Name="{x:Bind ViewModel.Follow.Title, Mode=OneWay}"
+                                        Text="{x:Bind ViewModel.Follow.TitleStart, Mode=OneWay}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        AutomationProperties.AccessibilityView="Raw"
+                                        Text="{x:Bind ViewModel.Follow.TitleName, Mode=OneWay}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis" />
+                                </controls:PathPanel>
                                 <TextBlock
                                     Text="{x:Bind ViewModel.Follow.Text, Mode=OneWay}"
                                     Style="{StaticResource CaptionTextBlockStyle}"

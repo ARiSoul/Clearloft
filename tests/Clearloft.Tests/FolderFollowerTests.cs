@@ -203,6 +203,29 @@ public sealed class FolderFollowerTests
     }
 
     [Fact]
+    public async Task After_an_unexpected_error_the_same_folder_can_be_followed_again()
+    {
+        using var fixture = new Fixture();
+        Task follow = fixture.Start(@"C:\a");
+
+        fixture.Reads[0].Result.SetException(new InvalidOperationException("Unexpected."));
+        fixture.Settle();
+
+        Assert.True(follow.IsFaulted);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => follow);
+        Assert.False(fixture.Bar.IsVisible);
+        Assert.Equal(1, fixture.Ended);
+
+        Task again = fixture.Start(@"C:\a");
+        Assert.False(again.IsCompleted);
+        Assert.Equal(2, fixture.Reads.Count);
+        Assert.True(fixture.Bar.IsRunning);
+        fixture.Follower.Stop();
+        fixture.Settle();
+        Assert.True(again.IsCompletedSuccessfully);
+    }
+
+    [Fact]
     public void A_window_that_closes_ends_the_follow_without_a_change_of_the_bar()
     {
         using var fixture = new Fixture();
