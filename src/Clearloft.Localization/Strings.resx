@@ -638,4 +638,67 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Memory_ShowMore" xml:space="preserve">
     <value>Show more</value>
   </data>
+  <data name="Refresh_Button" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Refresh_ToolTip" xml:space="preserve">
+    <value>Scan again and keep your place (F5)</value>
+  </data>
+  <data name="Refresh_Folder" xml:space="preserve">
+    <value>Refresh this folder</value>
+  </data>
+  <data name="Refresh_Running" xml:space="preserve">
+    <value>Refreshing · {0}</value>
+  </data>
+  <data name="Refresh_Cancelled" xml:space="preserve">
+    <value>Refresh cancelled. These are the results from before.</value>
+  </data>
+  <data name="Refresh_Failed" xml:space="preserve">
+    <value>Could not refresh: {0} These are the results from before.</value>
+  </data>
+  <data name="Refresh_FolderReading" xml:space="preserve">
+    <value>Reading {0}…</value>
+  </data>
+  <data name="Refresh_FolderDone" xml:space="preserve">
+    <value>{0} refreshed · {1} on disk</value>
+  </data>
+  <data name="Refresh_FolderRemoved" xml:space="preserve">
+    <value>{0} no longer exists.</value>
+  </data>
+  <data name="Refresh_FolderUnreadable" xml:space="preserve">
+    <value>Could not read {0}. Its old numbers stay.</value>
+  </data>
+  <data name="Refresh_ListOutdated" xml:space="preserve">
+    <value>Some folders were refreshed after this list was made. Choose Refresh to update it.</value>
+  </data>
+  <data name="Follow_Folder" xml:space="preserve">
+    <value>Follow this folder</value>
+  </data>
+  <data name="Follow_Title" xml:space="preserve">
+    <value>Following: {0}</value>
+  </data>
+  <data name="Follow_Reading" xml:space="preserve">
+    <value>Reading the folder…</value>
+  </data>
+  <data name="Follow_Less" xml:space="preserve">
+    <value>{0} on disk · {1} less since {2}</value>
+  </data>
+  <data name="Follow_More" xml:space="preserve">
+    <value>{0} on disk · {1} more since {2}</value>
+  </data>
+  <data name="Follow_Same" xml:space="preserve">
+    <value>{0} on disk · no change since {1}</value>
+  </data>
+  <data name="Follow_Unreadable" xml:space="preserve">
+    <value>Could not read the folder at {0}. Clearloft keeps trying.</value>
+  </data>
+  <data name="Follow_Removed" xml:space="preserve">
+    <value>The folder no longer exists.</value>
+  </data>
+  <data name="Follow_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="Follow_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
 </root>

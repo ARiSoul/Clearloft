@@ -638,4 +638,67 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Memory_ShowMore" xml:space="preserve">
     <value>Mostrar más</value>
   </data>
+  <data name="Refresh_Button" xml:space="preserve">
+    <value>Actualizar</value>
+  </data>
+  <data name="Refresh_ToolTip" xml:space="preserve">
+    <value>Analizar de nuevo sin perder tu posición (F5)</value>
+  </data>
+  <data name="Refresh_Folder" xml:space="preserve">
+    <value>Actualizar esta carpeta</value>
+  </data>
+  <data name="Refresh_Running" xml:space="preserve">
+    <value>Actualizando · {0}</value>
+  </data>
+  <data name="Refresh_Cancelled" xml:space="preserve">
+    <value>Actualización cancelada. Estos son los resultados anteriores.</value>
+  </data>
+  <data name="Refresh_Failed" xml:space="preserve">
+    <value>No se pudo actualizar: {0} Estos son los resultados anteriores.</value>
+  </data>
+  <data name="Refresh_FolderReading" xml:space="preserve">
+    <value>Leyendo {0}…</value>
+  </data>
+  <data name="Refresh_FolderDone" xml:space="preserve">
+    <value>{0} actualizada · {1} en disco</value>
+  </data>
+  <data name="Refresh_FolderRemoved" xml:space="preserve">
+    <value>{0} ya no existe.</value>
+  </data>
+  <data name="Refresh_FolderUnreadable" xml:space="preserve">
+    <value>No se pudo leer {0}. Se mantienen sus valores anteriores.</value>
+  </data>
+  <data name="Refresh_ListOutdated" xml:space="preserve">
+    <value>Algunas carpetas se actualizaron después de crear esta lista. Elige Actualizar para ponerla al día.</value>
+  </data>
+  <data name="Follow_Folder" xml:space="preserve">
+    <value>Seguir esta carpeta</value>
+  </data>
+  <data name="Follow_Title" xml:space="preserve">
+    <value>Siguiendo: {0}</value>
+  </data>
+  <data name="Follow_Reading" xml:space="preserve">
+    <value>Leyendo la carpeta…</value>
+  </data>
+  <data name="Follow_Less" xml:space="preserve">
+    <value>{0} en disco · {1} menos desde las {2}</value>
+  </data>
+  <data name="Follow_More" xml:space="preserve">
+    <value>{0} en disco · {1} más desde las {2}</value>
+  </data>
+  <data name="Follow_Same" xml:space="preserve">
+    <value>{0} en disco · sin cambios desde las {1}</value>
+  </data>
+  <data name="Follow_Unreadable" xml:space="preserve">
+    <value>No se pudo leer la carpeta a las {0}. Clearloft lo sigue intentando.</value>
+  </data>
+  <data name="Follow_Removed" xml:space="preserve">
+    <value>La carpeta ya no existe.</value>
+  </data>
+  <data name="Follow_Stop" xml:space="preserve">
+    <value>Parar</value>
+  </data>
+  <data name="Follow_Close" xml:space="preserve">
+    <value>Cerrar</value>
+  </data>
 </root>

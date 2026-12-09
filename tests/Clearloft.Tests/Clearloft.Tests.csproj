@@ -19,6 +19,7 @@
     <Compile Include="..\..\src\Clearloft.App\ViewModels\StartupColumn.cs" Link="Linked\StartupColumn.cs" />
     <!-- The row order of the folder tree, also free of UI types. -->
     <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderTreeLayout.cs" Link="Linked\FolderTreeLayout.cs" />
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\FollowViewModel.cs" Link="Linked\FollowViewModel.cs" />
   </ItemGroup>
 
   <ItemGroup>
