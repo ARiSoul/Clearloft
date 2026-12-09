@@ -54,6 +54,15 @@ public sealed partial class CleanupGroupViewModel : ObservableObject
     public string CountText { get; }
 
     public ObservableCollection<CleanupFindingViewModel> Findings { get; } = [];
+
+    /// <summary>Call it when the group leaves the list: a hidden list can keep it, and with it the whole tree of its scan.</summary>
+    public void Release()
+    {
+        foreach (CleanupFindingViewModel finding in Findings)
+        {
+            finding.Release();
+        }
+    }
 }
 
 public sealed partial class CleanupFindingViewModel : ObservableObject
@@ -80,7 +89,8 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
 
     public CleanupGroupViewModel Group { get; }
 
-    public CleanupFinding Finding { get; }
+    /// <summary>What the rule found, or null after <see cref="Release"/>.</summary>
+    public CleanupFinding? Finding { get; private set; }
 
     public string Path { get; }
 
@@ -98,6 +108,8 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
     public partial bool? IsSelected { get; set; }
 
     partial void OnIsSelectedChanged(bool? value) => _selectionChanged?.Invoke();
+
+    public void Release() => Finding = null;
 
     [RelayCommand]
     private void Open() => _openFolder(Path);

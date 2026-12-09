@@ -380,6 +380,7 @@
                             Grid.Row="2"
                             ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
                             Visibility="{x:Bind local:Ui.CollapsedIf(ViewModel.IsFolderSearchActive), Mode=OneWay}"
+                            ContextRequested="ItemList_ContextRequested"
                             SelectionChanged="FoldersList_SelectionChanged"
                             SelectionMode="Single">
                             <ListView.ItemContainerTransitions>
@@ -395,45 +396,6 @@
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TreeRowViewModel">
                                     <Grid ColumnSpacing="12" Height="34" DoubleTapped="Row_DoubleTapped">
-                                        <Grid.ContextFlyout>
-                                            <MenuFlyout>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_ShowInExplorer')}"
-                                                    Command="{x:Bind Actions.ShowInExplorerCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE838;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_CopyPath')}"
-                                                    Command="{x:Bind Actions.CopyPathCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE8C8;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutSeparator Visibility="{x:Bind CanRemove}" />
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Cleanup_Recycle')}"
-                                                    Command="{x:Bind Actions.RecycleCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE74D;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_DeleteEllipsis')}"
-                                                    Command="{x:Bind Actions.DeleteCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE894;" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                            </MenuFlyout>
-                                        </Grid.ContextFlyout>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" MinWidth="160" />
                                             <ColumnDefinition Width="Auto" />
@@ -649,7 +611,12 @@
                                 SortRequested="FileHeader_SortRequested" />
                         </Grid>
 
-                        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.VisibleLargestFiles}" SelectionMode="Single">
+                        <ListView
+                            x:Name="FilesList"
+                            Grid.Row="2"
+                            ItemsSource="{x:Bind ViewModel.VisibleLargestFiles}"
+                            ContextRequested="ItemList_ContextRequested"
+                            SelectionMode="Single">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                     <Setter Property="Padding" Value="12,4,16,4" />
@@ -659,45 +626,6 @@
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:LargestFileViewModel">
                                     <Grid ColumnSpacing="12" Background="Transparent">
-                                        <Grid.ContextFlyout>
-                                            <MenuFlyout>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_ShowInExplorer')}"
-                                                    Command="{x:Bind Actions.ShowInExplorerCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE838;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_CopyPath')}"
-                                                    Command="{x:Bind Actions.CopyPathCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE8C8;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutSeparator Visibility="{x:Bind CanRemove}" />
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Cleanup_Recycle')}"
-                                                    Command="{x:Bind Actions.RecycleCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE74D;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_DeleteEllipsis')}"
-                                                    Command="{x:Bind Actions.DeleteCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE894;" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                            </MenuFlyout>
-                                        </Grid.ContextFlyout>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" MinWidth="160" />
                                             <ColumnDefinition Width="90" />

@@ -52,5 +52,7 @@ public static class Ui
         return copy;
     }
 
+    public static Brush CriticalForeground() => Resource("SystemFillColorCriticalBrush");
+
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 }

@@ -656,6 +656,9 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Refresh_Failed" xml:space="preserve">
     <value>Não foi possível atualizar: {0} Estes são os resultados anteriores.</value>
   </data>
+  <data name="Refresh_RootUnreadable" xml:space="preserve">
+    <value>Não é possível ler a pasta.</value>
+  </data>
   <data name="Refresh_FolderReading" xml:space="preserve">
     <value>A ler {0}…</value>
   </data>

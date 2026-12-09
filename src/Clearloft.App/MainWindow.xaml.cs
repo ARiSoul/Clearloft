@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Windows.Foundation;
 using Windows.Graphics;
 
 namespace Clearloft.App;
@@ -36,6 +37,9 @@ public sealed partial class MainWindow : Window
     private bool _folderListHadFocus;
 
     private ScrollViewer? _folderScroller;
+
+    /// <summary>The path of the file selected in Largest files before a refresh, or null.</summary>
+    private string? _selectedFilePath;
 
     public MainWindow(MainViewModel viewModel, MemoryViewModel memory, WindowContext windowContext)
     {
@@ -101,6 +105,8 @@ public sealed partial class MainWindow : Window
         ViewModel.FolderRowRevealRequested += RevealFolderRow;
         ViewModel.FolderRowsReplacing += SaveFolderPlace;
         ViewModel.FolderRowsReplaced += RestoreFolderPlace;
+        ViewModel.FolderRowsReplacing += SaveSelectedFile;
+        ViewModel.FolderRowsReplaced += RestoreSelectedFile;
         _folderColumns = (ColumnLayout)RootGrid.Resources["FolderColumns"];
         DiskContent.SizeChanged += (_, _) => UpdateFolderColumns();
 
@@ -194,63 +200,73 @@ public sealed partial class MainWindow : Window
     private void Treemap_ItemContextRequested(object? sender, TreemapItemEventArgs e)
     {
         TreemapItem item = e.Item;
-        ItemActionsViewModel actions = ViewModel.ItemActions;
         var reference = new ItemReference(item.Node.GetFullPath(), item.AllocatedBytes);
-        var menu = new MenuFlyout();
+
+        // A files block stands for the files of a folder: it can show the folder, not remove it.
+        bool canRemove = !item.IsFiles && ViewModel.ItemActions.CanRemove(reference.Path);
+        MenuFlyout menu = ItemMenu.Create(ViewModel.ItemActions, reference, canRemove);
 
         if (!item.IsFiles && item.Node.Children.Count > 0)
         {
             var zoom = new MenuFlyoutItem { Text = Loc.Get("Treemap_ZoomIn"), Icon = new FontIcon { Glyph = "\uE71E" } };
-            zoom.Click += (_, _) => ViewModel.Treemap.ZoomTo(item.Node);
-            menu.Items.Add(zoom);
-            menu.Items.Add(new MenuFlyoutSeparator());
-        }
-
-        menu.Items.Add(new MenuFlyoutItem
-        {
-            Text = Loc.Get("Item_ShowInExplorer"),
-            Icon = new FontIcon { Glyph = "\uE838" },
-            Command = actions.ShowInExplorerCommand,
-            CommandParameter = reference,
-        });
-        menu.Items.Add(new MenuFlyoutItem
-        {
-            Text = Loc.Get("Item_CopyPath"),
-            Icon = new FontIcon { Glyph = "\uE8C8" },
-            Command = actions.CopyPathCommand,
-            CommandParameter = reference,
-        });
-
-        // A files block stands for the files of a folder: it can show the folder, not remove it.
-        if (!item.IsFiles && actions.CanRemove(reference.Path))
-        {
-            menu.Items.Add(new MenuFlyoutSeparator());
-            menu.Items.Add(new MenuFlyoutItem
-            {
-                Text = Loc.Get("Cleanup_Recycle"),
-                Icon = new FontIcon { Glyph = "\uE74D" },
-                Command = actions.RecycleCommand,
-                CommandParameter = reference,
-            });
-            menu.Items.Add(new MenuFlyoutItem
-            {
-                Text = Loc.Get("Item_DeleteEllipsis"),
-                Icon = new FontIcon { Glyph = "\uE894" },
-                Command = actions.DeleteCommand,
-                CommandParameter = reference,
-            });
+            zoom.Click += (_, _) => ViewModel.Treemap.ZoomTo(reference.Path);
+            menu.Items.Insert(0, zoom);
+            menu.Items.Insert(1, new MenuFlyoutSeparator());
         }
 
         menu.ShowAt(Treemap, e.Position);
     }
 
+    /// <summary>A right-click, a long press, Shift+F10 or the Menu key on a row of Folders or Largest files.</summary>
+    private void ItemList_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        var list = (ListView)sender;
+        if (FindAncestor<ListViewItem>(args.OriginalSource) is not { } container
+            || list.ItemFromContainer(container) is not IItemRow row)
+        {
+            return; // The empty part of the list.
+        }
+
+        args.Handled = true;
+        if (args.TryGetPosition(list, out Point position))
+        {
+            ShowItemMenu(list, row, position);
+        }
+        else
+        {
+            ShowItemMenuBelow(list, row, container); // The keyboard has no position.
+        }
+    }
+
     /// <summary>The "⋯" button opens the same menu as a right-click on the row.</summary>
     private void MoreButton_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement button && VisualTreeHelper.GetParent(button) is UIElement { ContextFlyout: { } flyout })
+        if (sender is FrameworkElement { DataContext: IItemRow row } button && FindAncestor<ListView>(button) is { } list)
         {
-            flyout.ShowAt(button);
+            ShowItemMenuBelow(list, row, button);
         }
+    }
+
+    private void ShowItemMenuBelow(ListView list, IItemRow row, FrameworkElement element) =>
+        ShowItemMenu(list, row, element.TransformToVisual(list).TransformPoint(new Point(0, element.ActualHeight)));
+
+    /// <summary>
+    /// Opens the menu for the item that the row shows now. The menu belongs to the list, not to the row: the rows can
+    /// change while it is open, and it must stay open and keep its item.
+    /// </summary>
+    private void ShowItemMenu(ListView list, IItemRow row, Point position) =>
+        ItemMenu.Create(ViewModel.ItemActions, row.Item, row.CanRemove).ShowAt(list, position);
+
+    private static T? FindAncestor<T>(object? element)
+        where T : DependencyObject
+    {
+        var current = element as DependencyObject;
+        while (current is not null and not T)
+        {
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return current as T;
     }
 
     private void ViewSelector_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
@@ -274,9 +290,9 @@ public sealed partial class MainWindow : Window
 
     private void FolderResultsList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is FolderResultViewModel result)
+        if (e.ClickedItem is FolderResultViewModel { Node: { } node })
         {
-            ViewModel.RevealFolder(result.Node);
+            ViewModel.RevealFolder(node);
         }
     }
 
@@ -359,6 +375,18 @@ public sealed partial class MainWindow : Window
             // Another tab, the Memory view or the search results show: a hidden list cannot scroll.
             FoldersList.LayoutUpdated -= FoldersList_LayoutUpdated;
             FoldersList.LayoutUpdated += FoldersList_LayoutUpdated;
+        }
+    }
+
+    private void SaveSelectedFile() => _selectedFilePath = (FilesList.SelectedItem as LargestFileViewModel)?.Item.Path;
+
+    /// <summary>A file that changed has a new row, so select it again by its path.</summary>
+    private void RestoreSelectedFile()
+    {
+        if (_selectedFilePath is { } path)
+        {
+            FilesList.SelectedItem = ViewModel.VisibleLargestFiles.FirstOrDefault(
+                f => string.Equals(f.Item.Path, path, StringComparison.Ordinal));
         }
     }
 

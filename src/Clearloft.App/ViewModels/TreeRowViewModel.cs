@@ -10,7 +10,7 @@ namespace Clearloft.App.ViewModels;
 /// One row of the flattened folder tree. The tree is shown as a flat, virtualized list with
 /// indentation, because a TreeView becomes slow with many thousands of nodes.
 /// </summary>
-public sealed partial class TreeRowViewModel : ObservableObject
+public sealed partial class TreeRowViewModel : ObservableObject, IItemRow
 {
     private const string FolderGlyph = "";
     private const string FilesGlyph = "";
@@ -28,7 +28,6 @@ public sealed partial class TreeRowViewModel : ObservableObject
         ItemActionsViewModel actions)
     {
         Node = owner;
-        Actions = actions;
         IsFilesRow = isFilesRow;
         Depth = depth;
         _toggle = toggle;
@@ -59,15 +58,15 @@ public sealed partial class TreeRowViewModel : ObservableObject
         CanRemove = !isFilesRow && actions.CanRemove(Item.Path);
     }
 
-    public ItemActionsViewModel Actions { get; }
-
     /// <summary>The folder this row stands for, for the actions menu.</summary>
     public ItemReference Item { get; }
 
     public bool CanRemove { get; }
 
-    /// <summary>The folder of this row. For a files row, the folder that holds those files.</summary>
-    public DirectoryNode Node { get; }
+    /// <summary>
+    /// The folder of this row. For a files row, the folder that holds those files. Null after <see cref="Release"/>.
+    /// </summary>
+    public DirectoryNode? Node { get; private set; }
 
     public bool IsFilesRow { get; }
 
@@ -114,6 +113,12 @@ public sealed partial class TreeRowViewModel : ObservableObject
         spec.IsFilesRow
             ? ForFiles(spec.Node, spec.Depth, toggle, actions)
             : ForFolder(spec.Node, spec.Depth, spec.Node.Parent?.TotalAllocatedBytes ?? 0, toggle, actions);
+
+    /// <summary>
+    /// Call it when the row leaves the list. A list container can keep its last row for a long time, and the folder
+    /// would keep the whole tree of its scan in memory. The texts stay.
+    /// </summary>
+    public void Release() => Node = null;
 
     [RelayCommand]
     private void Toggle() => _toggle(this);

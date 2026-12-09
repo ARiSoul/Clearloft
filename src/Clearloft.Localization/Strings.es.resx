@@ -656,6 +656,9 @@ El espacio solo se libera cuando vacías la papelera.</value>
   <data name="Refresh_Failed" xml:space="preserve">
     <value>No se pudo actualizar: {0} Estos son los resultados anteriores.</value>
   </data>
+  <data name="Refresh_RootUnreadable" xml:space="preserve">
+    <value>No se puede leer la carpeta.</value>
+  </data>
   <data name="Refresh_FolderReading" xml:space="preserve">
     <value>Leyendo {0}…</value>
   </data>

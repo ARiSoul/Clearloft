@@ -29,7 +29,8 @@ public sealed partial class MainViewModel : ObservableObject
     private HashSet<DirectoryNode> _expanded = [];
 
     /// <summary>
-    /// The searches and row rebuilds that can still read the tree, also the cancelled ones that have not ended yet.
+    /// The tasks that can still read a tree off the UI thread (searches, row builds, the cleanup analysis), also the
+    /// cancelled ones that have not ended yet.
     /// </summary>
     private readonly List<Task> _treeReaders = [];
 
@@ -104,12 +105,15 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     public event Action<TreeRowViewModel, bool>? FolderRowRevealRequested;
 
-    /// <summary>Raised before a refresh swaps the folder rows, so the window can save the scroll position.</summary>
+    /// <summary>
+    /// Raised before a refresh swaps the rows of Folders and Largest files, so the window can save the scroll position
+    /// and the selection.
+    /// </summary>
     public event Action? FolderRowsReplacing;
 
     /// <summary>
-    /// Raised after a refresh swapped the folder rows. The window selects <see cref="SelectedFolderRow"/> again and
-    /// restores the scroll position.
+    /// Raised after a refresh swapped the rows of Folders and Largest files. The window selects
+    /// <see cref="SelectedFolderRow"/> and the same file again, and restores the scroll position.
     /// </summary>
     public event Action? FolderRowsReplaced;
 
@@ -298,6 +302,13 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             ScanResult result = await _scanner.ScanAsync(path, progress: progress, cancellationToken: cancellationToken);
+            if (refresh && result.Root.ReadError != DirectoryReadError.None)
+            {
+                // For example a drive that was removed. The scanner gives an empty tree: the old results are better.
+                Status = Loc.Format("Refresh_Failed", Loc.Get("Refresh_RootUnreadable"));
+                return;
+            }
+
             if (refresh)
             {
                 await ShowRefreshedResultAsync(result, cancellationToken);
@@ -307,7 +318,9 @@ public sealed partial class MainViewModel : ObservableObject
                 ShowResult(result);
             }
 
-            await Cleanup.AnalyzeAsync(result.Root, result.LargeFiles, keepUntilReady: refresh);
+            Task analysis = Cleanup.AnalyzeAsync(result.Root, result.LargeFiles, keepUntilReady: refresh);
+            TrackTreeReader(analysis);
+            await analysis;
         }
         catch (OperationCanceledException)
         {
@@ -321,6 +334,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsScanning = false;
             IsRefreshing = false;
+            _treeReaders.RemoveAll(static t => t.IsCompleted); // The result of a task can hold a tree.
             LoadDrives(); // Free space changes after a cleanup.
             MemoryTrim.ReleaseUnused();
         }
@@ -403,7 +417,18 @@ public sealed partial class MainViewModel : ObservableObject
                 return (found, BuildRows(root, FolderOrder.For(sort), found, ct));
             }
 
-            (expanded, rows) = Rows.Count <= LargeTreeRows ? Prepare() : await Task.Run(Prepare, ct);
+            if (Rows.Count <= LargeTreeRows)
+            {
+                (expanded, rows) = Prepare();
+            }
+            else
+            {
+                // It reads the paths of the open folders in the old tree.
+                Task<(HashSet<DirectoryNode>, List<TreeRowViewModel>)> prepare = Task.Run(Prepare, ct);
+                TrackTreeReader(prepare);
+                (expanded, rows) = await prepare;
+            }
+
             ct.ThrowIfCancellationRequested();
             if (version == _treeVersion && sort == FolderSort)
             {
@@ -419,6 +444,7 @@ public sealed partial class MainViewModel : ObservableObject
         _expanded = expanded;
         Title = root.GetFullPath();
         SwapRows(rows, afterSort: false);
+        ShowLargestFiles(result.LargestFiles);
         FolderRowsReplaced?.Invoke();
 
         if (IsFolderSearchActive)
@@ -426,14 +452,13 @@ public sealed partial class MainViewModel : ObservableObject
             TrackTreeReader(RunFolderSearchAsync(root, FolderQuery, keepUntilReady: true));
         }
 
-        ShowLargestFiles(result.LargestFiles);
         Treemap.ReplaceRoot(root);
         ShowStatistics(result);
     }
 
     /// <summary>
-    /// Fills the Largest files list. A file that did not change keeps its row, so the list keeps its selection and
-    /// scroll position across a refresh.
+    /// Fills the Largest files list. A file that did not change keeps its row, so the list keeps its scroll position
+    /// across a refresh.
     /// </summary>
     private void ShowLargestFiles(IReadOnlyList<LargestFile> files)
     {
@@ -490,8 +515,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Waits until no search or row rebuild reads the tree. It does not cancel them. The caller continues on the UI
-    /// thread, so no new one can start before its next await.
+    /// Waits until no background task reads a tree: no search, row build or cleanup analysis. It does not cancel
+    /// them. The caller continues on the UI thread, so no new one can start before its next await.
     /// </summary>
     private async Task WaitForTreeReadersAsync(CancellationToken ct)
     {
@@ -507,7 +532,7 @@ public sealed partial class MainViewModel : ObservableObject
     private void ToggleRow(TreeRowViewModel row)
     {
         int index = Rows.IndexOf(row);
-        if (index < 0 || !row.CanExpand)
+        if (index < 0 || !row.CanExpand || row.Node is not { } node)
         {
             return;
         }
@@ -517,18 +542,24 @@ public sealed partial class MainViewModel : ObservableObject
             // A closed folder shows its children closed when it opens again.
             while (index + 1 < Rows.Count && Rows[index + 1].Depth > row.Depth)
             {
-                _expanded.Remove(Rows[index + 1].Node);
+                TreeRowViewModel child = Rows[index + 1];
+                if (child.Node is { } closed)
+                {
+                    _expanded.Remove(closed);
+                }
+
                 Rows.RemoveAt(index + 1);
+                child.Release();
             }
 
             row.IsExpanded = false;
-            _expanded.Remove(row.Node);
+            _expanded.Remove(node);
         }
         else
         {
-            InsertChildRows(row.Node, row.Depth + 1, index + 1);
+            InsertChildRows(node, row.Depth + 1, index + 1);
             row.IsExpanded = true;
-            _expanded.Add(row.Node);
+            _expanded.Add(node);
         }
 
         _treeVersion++;
@@ -687,7 +718,9 @@ public sealed partial class MainViewModel : ObservableObject
             node = TreePath.Locate(root, node);
         }
 
+        ObservableCollection<TreeRowViewModel> old = Rows;
         Rows = new ObservableCollection<TreeRowViewModel>(rows);
+        ReleaseRows(old);
         _treeVersion++;
         SelectedFolderRow = null;
 
@@ -704,10 +737,19 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    private static void ReleaseRows(IEnumerable<TreeRowViewModel> rows)
+    {
+        foreach (TreeRowViewModel row in rows)
+        {
+            row.Release();
+        }
+    }
+
     /// <summary>A new scan: every list is empty until it ends.</summary>
     private void ClearResults()
     {
         ResetFolderTree();
+        ReleaseRows(Rows);
         Rows.Clear();
         LargestFiles.Clear();
         _fileQuery = string.Empty;
@@ -762,7 +804,7 @@ public sealed partial class MainViewModel : ObservableObject
         _folderMatches = [];
         if (!keepUntilReady)
         {
-            FolderResults.Clear();
+            ClearFolderResults();
             FolderSearchSummary = string.Empty;
         }
 
@@ -801,11 +843,21 @@ public sealed partial class MainViewModel : ObservableObject
         _searchCts?.Cancel();
         _searchCts = null;
         _folderMatches = [];
-        FolderResults.Clear();
+        ClearFolderResults();
         FolderQuery = string.Empty;
         FolderSearchSummary = string.Empty;
         IsFolderSearchRunning = false;
         IsFolderSearchActive = false;
+    }
+
+    private void ClearFolderResults()
+    {
+        foreach (FolderResultViewModel result in FolderResults)
+        {
+            result.Release();
+        }
+
+        FolderResults.Clear();
     }
 
     /// <summary>Fills the result list from the matches, in <see cref="FolderSort"/>.</summary>
@@ -820,7 +872,7 @@ public sealed partial class MainViewModel : ObservableObject
         IComparer<DirectoryNode> order = FolderOrder.For(FolderSort);
         if (!keepScroll)
         {
-            FolderResults.Clear();
+            ClearFolderResults();
         }
 
         int index = 0;
@@ -829,7 +881,9 @@ public sealed partial class MainViewModel : ObservableObject
             var result = new FolderResultViewModel(match, FolderQuery);
             if (index < FolderResults.Count)
             {
+                FolderResultViewModel old = FolderResults[index];
                 FolderResults[index] = result;
+                old.Release();
             }
             else
             {
@@ -841,7 +895,9 @@ public sealed partial class MainViewModel : ObservableObject
 
         while (FolderResults.Count > index)
         {
+            FolderResultViewModel old = FolderResults[^1];
             FolderResults.RemoveAt(FolderResults.Count - 1);
+            old.Release();
         }
 
         int count = _folderMatches.Count;

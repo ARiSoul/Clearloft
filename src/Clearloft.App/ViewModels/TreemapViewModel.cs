@@ -58,17 +58,20 @@ public sealed partial class TreemapViewModel : ObservableObject
         ZoomTo(shown is null ? root : TreePath.Nearest(root, shown));
     }
 
+    /// <summary>Shows the folder with this path, if it still exists. For a menu, which can stay open across a refresh.</summary>
+    public void ZoomTo(string path)
+    {
+        if (_scanRoot is not null && TreePath.Find(_scanRoot, path) is { } node)
+        {
+            ZoomTo(node);
+        }
+    }
+
     public void ZoomTo(DirectoryNode node)
     {
         if (_scanRoot is null)
         {
             return;
-        }
-
-        // A menu can stay open across a refresh: its folder is then one of the old tree.
-        if (!IsInScan(node))
-        {
-            node = TreePath.Nearest(_scanRoot, node);
         }
 
         var steps = new Stack<DirectoryNode>();
@@ -89,17 +92,6 @@ public sealed partial class TreemapViewModel : ObservableObject
 
         Focus = node;
         Hover(null);
-    }
-
-    private bool IsInScan(DirectoryNode node)
-    {
-        DirectoryNode top = node;
-        while (top.Parent is { } parent)
-        {
-            top = parent;
-        }
-
-        return ReferenceEquals(top, _scanRoot);
     }
 
     public void NavigateTo(int index)

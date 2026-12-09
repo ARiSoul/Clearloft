@@ -656,6 +656,9 @@ The space is freed only when you empty the Recycle Bin.</value>
   <data name="Refresh_Failed" xml:space="preserve">
     <value>Could not refresh: {0} These are the results from before.</value>
   </data>
+  <data name="Refresh_RootUnreadable" xml:space="preserve">
+    <value>The folder cannot be read.</value>
+  </data>
   <data name="Refresh_FolderReading" xml:space="preserve">
     <value>Reading {0}…</value>
   </data>

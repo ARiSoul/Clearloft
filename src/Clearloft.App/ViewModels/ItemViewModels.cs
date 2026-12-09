@@ -22,10 +22,8 @@ public sealed class DriveItemViewModel(DriveSummary drive)
 /// One row of the Largest files list. It copies what it needs from the file: a row can stay across a refresh, and the
 /// file holds the whole tree of its scan.
 /// </summary>
-public sealed partial class LargestFileViewModel(LargestFile file, ItemActionsViewModel actions) : ObservableObject
+public sealed partial class LargestFileViewModel(LargestFile file, ItemActionsViewModel actions) : ObservableObject, IItemRow
 {
-    public ItemActionsViewModel Actions => actions;
-
     /// <summary>The query of the Largest files search, for the highlight. Empty when there is none.</summary>
     [ObservableProperty]
     public partial string MatchQuery { get; set; } = string.Empty;
