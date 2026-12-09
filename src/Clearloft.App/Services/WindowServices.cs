@@ -94,8 +94,11 @@ public interface IShellService
     /// <summary>Opens a web page in the default browser.</summary>
     void OpenUrl(string url);
 
-    /// <summary>Starts a new instance of Clearloft with the arguments, and closes this one.</summary>
-    void RestartApp(params string[] arguments);
+    /// <summary>
+    /// Starts a new instance of Clearloft with the arguments, and closes this one. Returns false, and keeps this
+    /// instance, if the new one cannot start.
+    /// </summary>
+    bool RestartApp(params string[] arguments);
 
     /// <summary>
     /// Starts Clearloft as administrator with the arguments, and closes this one.
@@ -141,12 +144,15 @@ public sealed class ShellService : IShellService
         }
     }
 
-    public void RestartApp(params string[] arguments)
+    public bool RestartApp(params string[] arguments)
     {
-        if (Start(arguments, elevated: false))
+        if (!Start(arguments, elevated: false))
         {
-            Application.Current.Exit();
+            return false;
         }
+
+        Application.Current.Exit();
+        return true;
     }
 
     public bool RestartAsAdministrator(params string[] arguments)

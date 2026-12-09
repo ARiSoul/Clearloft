@@ -18,7 +18,7 @@ public sealed partial class MainViewModel : ObservableObject
     private const int LargeTreeRows = 20_000;
 
     private readonly IDiskScanner _scanner;
-    private readonly IDriveService _driveService;
+    private readonly DriveListViewModel _drives;
     private readonly IFolderPicker _folderPicker;
     private readonly ISettingsStore _settings;
     private readonly IShellService _shell;
@@ -57,10 +57,11 @@ public sealed partial class MainViewModel : ObservableObject
         OperationViewModel operation,
         ItemActionsViewModel itemActions,
         TreemapViewModel treemap,
-        UpdateViewModel updates)
+        UpdateViewModel updates,
+        FollowViewModel follow)
     {
         _scanner = scanner;
-        _driveService = driveService;
+        _drives = new DriveListViewModel(driveService);
         _folderPicker = folderPicker;
         _settings = settings;
         _shell = shell;
@@ -69,19 +70,24 @@ public sealed partial class MainViewModel : ObservableObject
         ItemActions = itemActions;
         Treemap = treemap;
         Updates = updates;
+        Follow = follow;
         _scanRestart = new ScanRestart<ScanRequest>(ScanCommand, RescanRequest);
         _folderUpdater = new FolderUpdater(
             (scannedRoot, path, ct) => FolderReader.ReadAsync(_scanner, scannedRoot, path, ct),
             () => _root,
             () => IsScanning || Operation.IsRunning,
             RunningTreeReader);
+        _follower = new FolderFollower(follow, TimeProvider.System, ReadFollowedFolderAsync, SpaceOnDisk);
+        _follower.Ended += OnFollowEnded;
         ItemActions.RefreshFolderRequested += OnRefreshFolderRequested;
+        ItemActions.FollowFolderRequested += OnFollowFolderRequested;
         Operation.Completed += OnOperationCompleted;
         Operation.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OperationViewModel.IsRunning))
             {
                 RefreshCommand.NotifyCanExecuteChanged();
+                UpdateFollowPause();
                 if (Operation.IsRunning)
                 {
                     _folderUpdater.Cancel(); // The operation changes the disk, and a full refresh follows it.
@@ -118,7 +124,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Raised before a refresh swaps the rows of Folders and Largest files, so the window can save the scroll position
-    /// and the selection. A refresh of one folder swaps only the rows of Folders.
+    /// and the selection. A refresh of one folder, and the sort after a follow, swap only the rows of Folders.
     /// </summary>
     public event Action? FolderRowsReplacing;
 
@@ -167,7 +173,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool CanRestartAsAdministrator => !_shell.IsElevated;
 
-    public ObservableCollection<DriveItemViewModel> Drives { get; } = [];
+    public ObservableCollection<DriveItemViewModel> Drives => _drives.Items;
 
     /// <summary>The visible rows of the folder tree. A re-sort swaps in a new collection.</summary>
     [ObservableProperty]
@@ -242,6 +248,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>True while the lists show a finished scan, also during a refresh of it.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyPropertyChangedFor(nameof(CanFollowRoot))]
     public partial bool HasResult { get; private set; }
 
     [ObservableProperty]
@@ -254,6 +261,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         CanSearchFolders = (!value || IsRefreshing) && _root is not null;
         ItemActions.IsScanning = value;
+        UpdateFollowPause();
         if (value)
         {
             _folderUpdater.Cancel(); // The scan reads that folder too.
@@ -272,22 +280,27 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Restart() => _shell.RestartApp(ScanArguments());
+    private void Restart()
+    {
+        if (_shell.RestartApp(ScanArguments()))
+        {
+            Close();
+        }
+    }
 
     /// <summary>Restarts as administrator, and scans the current folder again there.</summary>
     [RelayCommand]
-    private void RestartAsAdministrator() => _shell.RestartAsAdministrator(ScanArguments());
+    private void RestartAsAdministrator()
+    {
+        if (_shell.RestartAsAdministrator(ScanArguments()))
+        {
+            Close();
+        }
+    }
 
     private string[] ScanArguments() => _currentPath is null ? [] : [App.ScanArgument, _currentPath];
 
-    public void LoadDrives()
-    {
-        Drives.Clear();
-        foreach (DriveSummary drive in _driveService.GetDrives())
-        {
-            Drives.Add(new DriveItemViewModel(drive));
-        }
-    }
+    public void LoadDrives() => _drives.Load();
 
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task ScanAsync(ScanRequest? request, CancellationToken cancellationToken)
@@ -594,9 +607,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (FolderRowSpec spec in FolderTreeLayout.Children(node, depth, FolderOrder.For(FolderSort)))
         {
-            Rows.Insert(index++, TreeRowViewModel.For(spec, ToggleRow, ItemActions));
+            Rows.Insert(index++, CreateRow(spec));
         }
     }
+
+    private TreeRowViewModel CreateRow(FolderRowSpec spec) => TreeRowViewModel.For(spec, ToggleRow, ItemActions.CanRemove);
 
     /// <summary>The query of the Largest files search box changed. It matches the name and the folder.</summary>
     public void SearchFiles(string? query)
@@ -651,14 +666,15 @@ public sealed partial class MainViewModel : ObservableObject
         SortDirection first = column == FolderOrder.Name ? SortDirection.Ascending : SortDirection.Descending;
         FolderSort = FolderSort.Toggle(column, first);
         ShowFolderResults();
-        TrackTreeReader(RebuildRowsAsync());
+        TrackTreeReader(RebuildRowsAsync(keepPlace: false));
     }
 
     /// <summary>
     /// Builds the rows again from the root in the new sort, with the same folders open and the same row
     /// selected. A large tree is built off the UI thread, then swapped in.
     /// </summary>
-    private async Task RebuildRowsAsync()
+    /// <param name="keepPlace">True keeps the scroll position. False, after a header click, scrolls to the selected row.</param>
+    private async Task RebuildRowsAsync(bool keepPlace)
     {
         if (_root is not { } root)
         {
@@ -694,7 +710,17 @@ public sealed partial class MainViewModel : ObservableObject
                     }
                 }
 
-                SwapRows(rows, afterSort: true);
+                if (keepPlace)
+                {
+                    FolderRowsReplacing?.Invoke();
+                    SwapRows(rows, afterSort: false);
+                    FolderRowsReplaced?.Invoke();
+                }
+                else
+                {
+                    SwapRows(rows, afterSort: true);
+                }
+
                 return;
             }
         }
@@ -721,7 +747,7 @@ public sealed partial class MainViewModel : ObservableObject
         var rows = new List<TreeRowViewModel>(specs.Count);
         foreach (FolderRowSpec spec in specs)
         {
-            TreeRowViewModel row = TreeRowViewModel.For(spec, ToggleRow, ItemActions);
+            TreeRowViewModel row = CreateRow(spec);
             row.IsExpanded = row.CanExpand && expanded.Contains(spec.Node);
             rows.Add(row);
         }
@@ -746,6 +772,7 @@ public sealed partial class MainViewModel : ObservableObject
         Rows = new ObservableCollection<TreeRowViewModel>(rows);
         ReleaseRows(old);
         _treeVersion++;
+        _isRowOrderKept = false;
         SelectedFolderRow = null;
 
         TreeRowViewModel? same = selected is null || node is null
@@ -795,7 +822,9 @@ public sealed partial class MainViewModel : ObservableObject
         CanSearchFolders = false;
         _expanded.Clear();
         _treeVersion++;
+        _isRowOrderKept = false;
         SelectedFolderRow = null;
+        _follower.Stop(); // After the tree is gone: there are no rows to sort.
     }
 
     /// <summary>
@@ -925,6 +954,11 @@ public sealed partial class MainViewModel : ObservableObject
             old.Release();
         }
 
+        ShowFolderSearchSummary();
+    }
+
+    private void ShowFolderSearchSummary()
+    {
         int count = _folderMatches.Count;
         string summary = count == 0 ? Loc.Get("Search_NoMatch") : Loc.Format("Search_FolderCount", count);
         if (count >= FolderSearch.MaxResults)

@@ -12,7 +12,7 @@ namespace Clearloft.App.Controls;
 public static class ItemMenu
 {
     /// <param name="item">The item of every action in the menu.</param>
-    /// <param name="canRefresh">True adds the action that reads the folder again.</param>
+    /// <param name="canRefresh">True adds the actions that read the folder again: once, or until the user stops it.</param>
     /// <param name="canRemove">True adds the actions that recycle and delete the item.</param>
     public static MenuFlyout Create(ItemActionsViewModel actions, ItemReference item, bool canRefresh, bool canRemove)
     {
@@ -23,6 +23,7 @@ public static class ItemMenu
         {
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(Entry("Refresh_Folder", "\uE72C", actions.RefreshFolderCommand, item));
+            menu.Items.Add(Entry("Follow_Folder", "\uE7B3", actions.FollowFolderCommand, item));
         }
 
         if (canRemove)

@@ -26,6 +26,31 @@ public sealed class FolderResultViewModelTests
         Assert.NotEmpty(result.PercentText);
     }
 
+    [Fact]
+    public void An_update_raises_events_only_for_the_numbers_that_changed()
+    {
+        static DirectoryNode Photos(long allocated)
+        {
+            var root = new DirectoryNode(@"C:\Data", parent: null);
+            DirectoryNode photos = root.AddChild("Photos");
+            photos.SetOwnFiles(5_000, allocated, 1);
+            TreeAggregator.ComputeTotals(root);
+            return photos;
+        }
+
+        var result = new FolderResultViewModel(new FolderMatch(Photos(4_096), @"C:\Data", new MatchRange(0, 3)), "pho");
+        var events = new List<string?>();
+        result.PropertyChanged += (_, e) => events.Add(e.PropertyName);
+
+        result.Update(Photos(4_096));
+        Assert.Empty(events);
+
+        DirectoryNode now = Photos(8_192);
+        result.Update(now);
+        Assert.Equal([nameof(FolderResultViewModel.AllocatedText)], events);
+        Assert.Same(now, result.Node);
+    }
+
     /// <summary>Not inlined, so no local of the test keeps the tree alive.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (FolderResultViewModel Result, WeakReference Root) ReleasedResult()

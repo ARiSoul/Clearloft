@@ -1,22 +1,8 @@
 using System.Globalization;
 using Clearloft.Core;
-using Clearloft.Localization;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Clearloft.App.ViewModels;
-
-public sealed class DriveItemViewModel(DriveSummary drive)
-{
-    public string RootPath => drive.RootPath;
-
-    public string Title { get; } =
-        $"{(string.IsNullOrWhiteSpace(drive.Label) ? Loc.Get("Drive_LocalDisk") : drive.Label)} ({drive.RootPath.TrimEnd('\\')})";
-
-    public string Subtitle { get; } =
-        Loc.Format("Drive_Subtitle", ByteSize.Format(drive.FreeBytes), ByteSize.Format(drive.TotalBytes), drive.Format);
-
-    public double UsedPercent { get; } = drive.UsedFraction * 100;
-}
 
 /// <summary>
 /// One row of the Largest files list. It copies what it needs from the file: a row can stay across a refresh, and the

@@ -31,6 +31,49 @@ public static class TreeEditor
     }
 
     /// <summary>
+    /// True when <paramref name="fresh"/>, the root of an aggregated scan, has the same folders and numbers as
+    /// <paramref name="target"/>. The names of the two folders themselves do not count. It stops at the first difference.
+    /// </summary>
+    public static bool HasSameContent(DirectoryNode target, DirectoryNode fresh)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(fresh);
+
+        // Both sides sort their children in the same way, so the same content has the same order.
+        var pending = new Stack<(DirectoryNode Old, DirectoryNode New)>();
+        pending.Push((target, fresh));
+        while (pending.TryPop(out (DirectoryNode Old, DirectoryNode New) pair))
+        {
+            (DirectoryNode a, DirectoryNode b) = pair;
+            IReadOnlyList<DirectoryNode> before = a.Children;
+            IReadOnlyList<DirectoryNode> after = b.Children;
+            if (a.TotalAllocatedBytes != b.TotalAllocatedBytes
+                || a.TotalBytes != b.TotalBytes
+                || a.TotalFileCount != b.TotalFileCount
+                || a.OwnAllocatedBytes != b.OwnAllocatedBytes
+                || a.OwnFileBytes != b.OwnFileBytes
+                || a.OwnFileCount != b.OwnFileCount
+                || a.ReadError != b.ReadError
+                || before.Count != after.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < before.Count; i++)
+            {
+                if (!string.Equals(before[i].Name, after[i].Name, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                pending.Push((before[i], after[i]));
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Puts the content of <paramref name="fresh"/>, the root of an aggregated scan, into
     /// <paramref name="target"/>. The target keeps its identity, name and parent. It takes the own
     /// files, the read error, the children and the totals of the fresh root. The old folders below

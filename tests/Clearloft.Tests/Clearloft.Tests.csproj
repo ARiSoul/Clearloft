@@ -22,6 +22,12 @@
     <Compile Include="..\..\src\Clearloft.App\ViewModels\FollowViewModel.cs" Link="Linked\FollowViewModel.cs" />
     <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderResultViewModel.cs" Link="Linked\FolderResultViewModel.cs" />
     <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderUpdater.cs" Link="Linked\FolderUpdater.cs" />
+    <!-- The rows of the folder tree and their update in place, the follow, and the drives: free of UI types too. -->
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\ItemReference.cs" Link="Linked\ItemReference.cs" />
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\TreeRowViewModel.cs" Link="Linked\TreeRowViewModel.cs" />
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderRowSync.cs" Link="Linked\FolderRowSync.cs" />
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderFollower.cs" Link="Linked\FolderFollower.cs" />
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\DriveListViewModel.cs" Link="Linked\DriveListViewModel.cs" />
     <!-- The restart of a scan after a file operation, also free of UI types. -->
     <Compile Include="..\..\src\Clearloft.App\ViewModels\ScanRestart.cs" Link="Linked\ScanRestart.cs" />
   </ItemGroup>

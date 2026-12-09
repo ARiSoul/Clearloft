@@ -24,8 +24,7 @@ public sealed partial class MainViewModel
     /// new call cancels the one that runs.
     /// </summary>
     /// <param name="keepOrder">
-    /// True when the rows must keep their order, for a folder that is read again and again. For now the rows are
-    /// sorted again for both values.
+    /// True for a follow: the rows keep their order and are updated in place. False sorts them again.
     /// </param>
     /// <returns>
     /// What the read found. A missing folder leaves the tree, but the scanned root stays. After an unreadable folder
@@ -34,17 +33,23 @@ public sealed partial class MainViewModel
     /// </returns>
     /// <exception cref="OperationCanceledException">The read was discarded and changed nothing.</exception>
     public Task<FolderReadOutcome> ReadFolderAsync(string path, bool keepOrder, CancellationToken ct) =>
-        _folderUpdater.UpdateAsync(path, ShowChangedTree, ct);
+        _folderUpdater.UpdateAsync(path, keepOrder ? UpdateChangedTree : ShowChangedTree, ct);
 
     /// <summary>
     /// Shows the tree after a part of it changed. The folders below the changed one are new objects, so everything
     /// that points into the tree is found again by path, and nothing keeps the old folders in memory.
     /// </summary>
-    private void ShowChangedTree()
+    private void ShowChangedTree(TreeChange? change)
     {
         if (_root is not { } root)
         {
             return;
+        }
+
+        AreListsOutdated = true;
+        if (change is null)
+        {
+            return; // The folder is the same as before.
         }
 
         _treeReaders.Clear(); // All have ended, and the result of a task can hold old folders.
@@ -53,9 +58,7 @@ public sealed partial class MainViewModel
         SwapRows(BuildRows(root, FolderOrder.For(FolderSort), _expanded, CancellationToken.None), afterSort: false);
         FolderRowsReplaced?.Invoke();
 
-        Treemap.Refresh();
-        AreListsOutdated = true;
-
+        Treemap.Update(change);
         if (IsFolderSearchActive)
         {
             TrackTreeReader(RunFolderSearchAsync(root, FolderQuery, keepUntilReady: true));
@@ -78,6 +81,7 @@ public sealed partial class MainViewModel
         var refresh = new FolderRefresh(Loc.Format("Refresh_FolderReading", name), before);
         _folderRefresh = refresh;
         Status = refresh.ReadingText;
+        UpdateFollowPause(); // Before the read starts: a read of the follow would cancel it.
 
         string status = before;
         try
@@ -104,6 +108,8 @@ public sealed partial class MainViewModel
                 {
                     Status = status;
                 }
+
+                UpdateFollowPause();
             }
         }
     }

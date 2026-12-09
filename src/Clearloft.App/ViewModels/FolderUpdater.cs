@@ -22,7 +22,10 @@ public sealed class FolderUpdater(
     /// <summary>Discards the read that runs, if any. Call it when a scan or a file operation starts.</summary>
     public void Cancel() => _cts?.Cancel();
 
-    /// <param name="changed">Runs in the same step as the change of the tree: it must show the new tree everywhere.</param>
+    /// <param name="changed">
+    /// Runs in the same step as the change of the tree: it must show the new tree everywhere. The change is null when the
+    /// folder was read and is the same as before: the tree then keeps all its folders.
+    /// </param>
     /// <returns>
     /// What the read found. A folder that is not in the tree is <see cref="FolderReadOutcome.Removed"/>, also when it is
     /// on the disk: it is not part of this scan.
@@ -31,7 +34,7 @@ public sealed class FolderUpdater(
     /// The read was discarded and changed nothing: it was cancelled, a newer read, a scan or a file operation started,
     /// or the tree was replaced. It is thrown at once: a read that hangs on a lost network share ends later, unused.
     /// </exception>
-    public async Task<FolderReadOutcome> UpdateAsync(string path, Action changed, CancellationToken ct)
+    public async Task<FolderReadOutcome> UpdateAsync(string path, Action<TreeChange?> changed, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (shownRoot() is not { } root || isBusy())
@@ -77,9 +80,13 @@ public sealed class FolderUpdater(
                 return FolderReadOutcome.Removed;
             }
 
-            if (TreeEditor.Apply(target, result))
+            if (result is { Outcome: FolderReadOutcome.Updated, Fresh: { } fresh } && TreeEditor.HasSameContent(target, fresh))
             {
-                changed();
+                changed(null);
+            }
+            else if (TreeEditor.Apply(target, result))
+            {
+                changed(new TreeChange(target, isRemoved: result.Outcome == FolderReadOutcome.Removed));
             }
 
             return result.Outcome;

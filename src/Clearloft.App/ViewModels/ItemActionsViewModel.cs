@@ -7,22 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Clearloft.App.ViewModels;
 
-/// <summary>A file or folder shown in a list, with its space on disk.</summary>
-public sealed record ItemReference(string Path, long AllocatedBytes);
-
-/// <summary>A list row with an actions menu. The menu copies these values when it opens.</summary>
-public interface IItemRow
-{
-    ItemReference Item { get; }
-
-    /// <summary>True when the menu offers to recycle and delete the item.</summary>
-    bool CanRemove { get; }
-
-    /// <summary>True when the menu offers to refresh the item: a folder, not its files.</summary>
-    bool CanRefresh { get; }
-}
-
-/// <summary>The actions on one file or folder: show, copy path, refresh, recycle, delete.</summary>
+/// <summary>The actions on one file or folder: show, copy path, refresh, follow, recycle, delete.</summary>
 public sealed partial class ItemActionsViewModel : ObservableObject
 {
     private readonly CleanupPlanner _planner;
@@ -51,6 +36,7 @@ public sealed partial class ItemActionsViewModel : ObservableObject
                 RecycleCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
                 RefreshFolderCommand.NotifyCanExecuteChanged();
+                FollowFolderCommand.NotifyCanExecuteChanged();
             }
         };
     }
@@ -61,9 +47,13 @@ public sealed partial class ItemActionsViewModel : ObservableObject
     /// </summary>
     public event Action<string>? RefreshFolderRequested;
 
+    /// <summary>Raised with the path of the folder that the user wants to follow. A path, for the same reason.</summary>
+    public event Action<string>? FollowFolderRequested;
+
     /// <summary>True while a scan runs. The owner of the scan keeps it up to date.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(RefreshFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(FollowFolderCommand))]
     public partial bool IsScanning { get; set; }
 
     /// <summary>False for paths the safety check always refuses, such as Windows or a drive root.</summary>
@@ -93,6 +83,15 @@ public sealed partial class ItemActionsViewModel : ObservableObject
         if (item is not null && CanRefreshFolder(item))
         {
             RefreshFolderRequested?.Invoke(item.Path);
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRefreshFolder))]
+    private void FollowFolder(ItemReference? item)
+    {
+        if (item is not null && CanRefreshFolder(item))
+        {
+            FollowFolderRequested?.Invoke(item.Path);
         }
     }
 

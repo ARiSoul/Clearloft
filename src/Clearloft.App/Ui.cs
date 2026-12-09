@@ -18,7 +18,13 @@ public static class Ui
 
     public static Visibility VisibleUnless(bool value, bool hidden) => VisibleIf(value && !hidden);
 
-    public static Visibility CollapsedIfAny(bool first, bool second) => CollapsedIf(first || second);
+    /// <summary>Refresh as a plain button: while nothing runs, and its menu would be empty.</summary>
+    public static Visibility RefreshButton(bool hasMenu, bool isScanning, bool isOperationRunning) =>
+        VisibleIf(!hasMenu && !isScanning && !isOperationRunning);
+
+    /// <summary>Refresh as a button with a menu: while nothing runs.</summary>
+    public static Visibility RefreshMenuButton(bool hasMenu, bool isScanning, bool isOperationRunning) =>
+        VisibleIf(hasMenu && !isScanning && !isOperationRunning);
 
     public static Brush RiskBackground(CleanupRisk risk) => Resource(risk switch
     {

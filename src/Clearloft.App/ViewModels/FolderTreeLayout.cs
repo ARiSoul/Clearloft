@@ -16,10 +16,18 @@ public static class FolderTreeLayout
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(order);
 
-        var folders = new List<DirectoryNode>(node.Children);
-        folders.Sort(order);
+        DirectoryNode[] folders;
+        if (order is KeptOrder kept)
+        {
+            folders = kept.Sort(node.Children);
+        }
+        else
+        {
+            folders = [.. node.Children];
+            Array.Sort(folders, order);
+        }
 
-        var rows = new List<FolderRowSpec>(folders.Count + 1);
+        var rows = new List<FolderRowSpec>(folders.Length + 1);
         foreach (DirectoryNode child in folders)
         {
             rows.Add(new FolderRowSpec(child, IsFilesRow: false, depth));

@@ -70,15 +70,16 @@ public sealed partial class MainWindow : Window
         LegendSmallest.Text = SizeScale.SmallestShare.ToString("P2", System.Globalization.CultureInfo.CurrentCulture);
         LegendLargest.Text = 1.0.ToString("P0", System.Globalization.CultureInfo.CurrentCulture);
 
-        // The Memory view polls only while it is shown in a window that is not minimised. A minimise does
-        // not swap the presenter, so check its state on every change, and on VisibilityChanged (raised on
-        // minimise and restore). SetVisible ignores repeats.
-        AppWindow.Changed += (_, _) => UpdateMemoryVisibility();
-        VisibilityChanged += (_, _) => UpdateMemoryVisibility();
+        // The Memory view polls, and a follow in the Disk view reads, only while that view is shown in a window that
+        // is not minimised. A minimise does not swap the presenter, so check its state on every change, and on
+        // VisibilityChanged (raised on minimise and restore). Both view models ignore repeats.
+        AppWindow.Changed += (_, _) => UpdateViewVisibility();
+        VisibilityChanged += (_, _) => UpdateViewVisibility();
         Closed += (_, _) =>
         {
             _closed = true;
-            UpdateMemoryVisibility();
+            ViewModel.Close();
+            UpdateViewVisibility();
         };
 
         // The first launch asks for the Memory view before the window has loaded: show it once loaded.
@@ -138,16 +139,22 @@ public sealed partial class MainWindow : Window
         bool memory = sender.SelectedItem == MemoryMode;
         DiskContent.Visibility = Ui.CollapsedIf(memory);
         MemoryContent.Visibility = Ui.VisibleIf(memory);
-        UpdateMemoryVisibility();
+        UpdateViewVisibility();
+        UpdateMapShown();
     }
 
-    private void UpdateMemoryVisibility()
+    private void UpdateViewVisibility()
     {
         // After Closed the window is not read again: the order of the checks matters.
-        Memory.SetVisible(!_closed
-            && ModeSelector.SelectedItem == MemoryMode
-            && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized });
+        bool shown = !_closed && AppWindow.Presenter is not OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+        bool memory = shown && ModeSelector.SelectedItem == MemoryMode;
+        Memory.SetVisible(memory);
+        ViewModel.SetDiskVisible(shown && !memory);
     }
+
+    /// <summary>Tells the map if it is on screen: a hidden map does not draw.</summary>
+    private void UpdateMapShown() =>
+        Treemap.SetShown(DiskContent.Visibility == Visibility.Visible && TreemapView.Visibility == Visibility.Visible);
 
     private void DrivesList_ItemClick(object sender, ItemClickEventArgs e)
     {
@@ -276,6 +283,7 @@ public sealed partial class MainWindow : Window
         FilesView.Visibility = Ui.VisibleIf(sender.SelectedItem == FilesTab);
         TreemapView.Visibility = Ui.VisibleIf(sender.SelectedItem == TreemapTab);
         CleanupView.Visibility = Ui.VisibleIf(sender.SelectedItem == CleanupTab);
+        UpdateMapShown();
     }
 
     private void FolderSearchBox_QueryChanged(object? sender, string query) => ViewModel.SearchFolders(query);

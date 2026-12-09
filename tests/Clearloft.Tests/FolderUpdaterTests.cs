@@ -45,9 +45,12 @@ public sealed class FolderUpdaterTests
         /// <summary>How often the view was told to show a changed tree.</summary>
         public int Changes { get; private set; }
 
+        /// <summary>The last change, or null when the folder was the same as before.</summary>
+        public TreeChange? LastChange { get; private set; }
+
         public Task<FolderReadOutcome> Start()
         {
-            Task<FolderReadOutcome> update = Updater.UpdateAsync(FolderPath, () => Changes++, CallerToken);
+            Task<FolderReadOutcome> update = Updater.UpdateAsync(FolderPath, OnChanged, CallerToken);
             _pump.Settle();
             return update;
         }
@@ -65,6 +68,12 @@ public sealed class FolderUpdaterTests
         }
 
         public void Settle() => _pump.Settle();
+
+        private void OnChanged(TreeChange? change)
+        {
+            Changes++;
+            LastChange = change;
+        }
 
         public void Dispose() => _pump.Dispose();
     }
@@ -111,7 +120,28 @@ public sealed class FolderUpdaterTests
 
         await AssertOutcome(FolderReadOutcome.Updated, update);
         Assert.Equal(1, fixture.Changes);
+        Assert.NotNull(fixture.LastChange);
         Assert.Equal(80, fixture.Root!.TotalAllocatedBytes);
+    }
+
+    [Fact]
+    public async Task A_read_without_a_difference_keeps_every_folder_of_the_tree()
+    {
+        using var fixture = new Fixture();
+        DirectoryNode child = fixture.Root!.Children.Single(static c => c.Name == "a").AddChild("sub");
+        TreeAggregator.ComputeTotals(fixture.Root);
+        var fresh = new DirectoryNode(FolderPath, null);
+        fresh.SetOwnFiles(100, 100, 1);
+        fresh.AddChild("sub");
+        TreeAggregator.ComputeTotals(fresh);
+
+        Task<FolderReadOutcome> update = fixture.Start();
+        fixture.EndRead(0, new FolderRead(FolderReadOutcome.Updated, fresh));
+
+        await AssertOutcome(FolderReadOutcome.Updated, update);
+        Assert.Equal(1, fixture.Changes);
+        Assert.Null(fixture.LastChange);
+        Assert.Same(child, TreePath.Find(fixture.Root, FolderPath + @"\sub"));
     }
 
     [Fact]

@@ -68,6 +68,12 @@ public sealed partial class TreemapControl : UserControl
     private IReadOnlyList<TreemapItem> _items = [];
     private TreemapItem? _hovered;
 
+    /// <summary>True while the tab of the map is on screen. See <see cref="SetShown"/>.</summary>
+    private bool _isShown;
+
+    /// <summary>True when the drawing does not match the folder any more.</summary>
+    private bool _isOutdated = true;
+
     /// <summary>Where the pointer is over the map, or null.</summary>
     private Point? _pointer;
 
@@ -119,6 +125,22 @@ public sealed partial class TreemapControl : UserControl
         Render();
     }
 
+    /// <summary>The window says if the map is on screen. A hidden map does not draw; it draws when it shows again.</summary>
+    public void SetShown(bool shown)
+    {
+        if (_isShown == shown)
+        {
+            return;
+        }
+
+        _isShown = shown;
+        if (shown && _isOutdated)
+        {
+            UpdateLayout(); // The window can have another size since the last drawing.
+            Refresh();
+        }
+    }
+
     private void ScheduleRender()
     {
         _renderTimer.Stop();
@@ -147,6 +169,12 @@ public sealed partial class TreemapControl : UserControl
 
     private void Render()
     {
+        _isOutdated = true;
+        if (!_isShown)
+        {
+            return;
+        }
+
         double width = Surface.ActualWidth;
         double height = Surface.ActualHeight;
         DirectoryNode? root = Root;
@@ -155,6 +183,7 @@ public sealed partial class TreemapControl : UserControl
             return; // Drawn when it becomes visible: SizeChanged schedules it again.
         }
 
+        _isOutdated = false;
         EnsureVisuals();
         _container!.Children.RemoveAll();
         LabelLayer.Children.Clear();

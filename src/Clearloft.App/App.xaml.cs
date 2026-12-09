@@ -130,6 +130,7 @@ public partial class App : Application
         services.AddSingleton<OperationViewModel>();
         services.AddSingleton<ItemActionsViewModel>();
         services.AddSingleton<TreemapViewModel>();
+        services.AddSingleton<FollowViewModel>();
         services.AddSingleton<IAgentLauncher, AgentLauncher>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
         services.AddSingleton<UpdateViewModel>();
