@@ -1,6 +1,6 @@
 # Refresh and follow folders — Design
 
-Date: 2026-12-09. Status: design for review.
+Date: 2026-12-09. Status: approved by the user on 2026-12-09.
 
 ## Intent
 
@@ -84,7 +84,7 @@ Following: C:\Users\…\OneDrive\Photos                    [Stop]
 - Open folders, selection and Map folder are found again by path, with added, removed and renamed folders.
 - Follow: the wait time, pause and resume, the stop reasons, and the "less / more / no change" text, with a fake clock and scanner.
 - In the app: scroll position, an open menu during a follow, F5 in each tab, and the memory after 100 reads.
-- With the user: one real OneDrive folder, with **Free up space** in File Explorer, to prove that the number goes down. Not proven yet.
+- With the user: one real OneDrive folder, with **Free up space** in File Explorer, to see the follow bar go down. The user already confirmed that the space on disk goes down with each new scan while OneDrive frees the files.
 
 ## Left to the builder
 
