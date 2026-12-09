@@ -86,16 +86,17 @@ public sealed class FolderFollow(TimeProvider time, Func<CancellationToken, Task
             return;
         }
 
-        if (_reasons != FollowPause.None)
-        {
-            _readCts?.Cancel();
-        }
-        else
+        // The wait ends first: a cancel can run the loop at once, and the loop must not find a read that is closing.
+        if (_reasons == FollowPause.None)
         {
             _readAtOnce = true;
         }
 
         _waitCts?.Cancel();
+        if (_reasons != FollowPause.None)
+        {
+            _readCts?.Cancel();
+        }
     }
 
     /// <summary>Runs one read. The result is null when the read was cancelled and the outer token is still alive.</summary>
@@ -106,9 +107,7 @@ public sealed class FolderFollow(TimeProvider time, Func<CancellationToken, Task
         long start = time.GetTimestamp();
         try
         {
-            FolderReadOutcome outcome = await read(cts.Token);
-            _lastRead = time.GetElapsedTime(start);
-            return outcome;
+            return await read(cts.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -116,6 +115,8 @@ public sealed class FolderFollow(TimeProvider time, Func<CancellationToken, Task
         }
         finally
         {
+            // A read that was cancelled or discarded took time too: the next wait counts it.
+            _lastRead = time.GetElapsedTime(start);
             _readCts = null;
         }
     }

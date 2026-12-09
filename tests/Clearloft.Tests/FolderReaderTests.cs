@@ -113,6 +113,25 @@ public sealed class FolderReaderTests
     }
 
     [Fact]
+    public async Task The_read_does_not_block_the_caller()
+    {
+        using var gate = new ManualResetEventSlim();
+        var scanner = new FakeScanner(() =>
+        {
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return Result(DirectoryReadError.None);
+        });
+
+        // The scanner blocks until the gate opens. ReadAsync must still return at once, so the caller is not blocked.
+        Task<FolderRead> read = FolderReader.ReadAsync(scanner, @"C:\Folder", CancellationToken.None);
+        Assert.False(read.IsCompleted);
+
+        gate.Set();
+        FolderRead result = await read.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.Equal(FolderReadOutcome.Updated, result.Outcome);
+    }
+
+    [Fact]
     public async Task A_cancelled_read_throws()
     {
         using var tree = new TempTree();

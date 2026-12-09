@@ -34,47 +34,21 @@ public sealed class FolderFollowTests
             new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    /// <summary>Lets the loop run until it waits for something.</summary>
-    private static async Task Settle()
+    /// <summary>Ends the follow: cancels it, ends the reads that are still open, and checks that it ends with a cancel.</summary>
+    private static void End(PumpContext pump, Task run, CancellationTokenSource cts, FakeRead read)
     {
-        for (int i = 0; i < 100; i++)
-        {
-            await Task.Yield();
-        }
-    }
-
-    /// <summary>Cancels the follow, ends the reads that are still open, and checks that the follow ends with a cancel.</summary>
-    private static async Task End(Task run, CancellationTokenSource cts, FakeRead read)
-    {
-        await cts.CancelAsync();
+        cts.Cancel();
         foreach (Call call in read.Calls)
         {
             call.Result.TrySetException(new OperationCanceledException());
         }
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        pump.Settle();
+        Assert.True(run.IsCanceled);
     }
 
-    /// <summary>Lets the loop run until it has started its timer.</summary>
-    private static async Task WaitForTimer(ManualTimeProvider time)
-    {
-        for (int i = 0; i < 100_000 && time.TimerCount == 0; i++)
-        {
-            await Task.Yield();
-        }
-
+    private static void AssertWaiting(ManualTimeProvider time) =>
         Assert.True(time.TimerCount > 0, "The follow did not start a wait.");
-    }
-
-    private static async Task WaitForCalls(FakeRead read, int count)
-    {
-        for (int i = 0; i < 100_000 && read.Calls.Count < count; i++)
-        {
-            await Task.Yield();
-        }
-
-        Assert.Equal(count, read.Calls.Count);
-    }
 
     [Theory]
     [InlineData(0, 2000)]
@@ -84,231 +58,296 @@ public sealed class FolderFollowTests
         Assert.Equal(TimeSpan.FromMilliseconds(expectedMs), FolderFollow.NextDelay(TimeSpan.FromMilliseconds(readMs)));
 
     [Fact]
-    public async Task It_reads_at_once_and_then_after_the_wait()
+    public void It_reads_at_once_and_then_after_the_wait()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         Task run = new FolderFollow(time, read.ReadAsync).RunAsync(cts.Token);
 
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
         read.Calls[0].Result.SetResult(FolderReadOutcome.Updated);
-        await WaitForTimer(time);
+        pump.Settle();
+        AssertWaiting(time);
         time.Advance(Wait - TimeSpan.FromMilliseconds(1));
-        await Settle();
+        pump.Settle();
         Assert.Single(read.Calls);
 
         time.Advance(TimeSpan.FromMilliseconds(1));
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task A_slow_read_makes_the_wait_longer()
+    public void A_slow_read_makes_the_wait_longer()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         Task run = new FolderFollow(time, read.ReadAsync).RunAsync(cts.Token);
 
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
         time.Advance(TimeSpan.FromSeconds(3));
+        pump.Settle();
         read.Calls[0].Result.SetResult(FolderReadOutcome.Updated);
-        await WaitForTimer(time);
+        pump.Settle();
+        AssertWaiting(time);
         time.Advance(TimeSpan.FromSeconds(14));
-        await Settle();
+        pump.Settle();
         Assert.Single(read.Calls);
 
         time.Advance(TimeSpan.FromSeconds(1));
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task A_pause_cancels_the_read_and_a_resume_reads_at_once()
+    public void A_pause_cancels_the_read_and_a_resume_reads_at_once()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         var follow = new FolderFollow(time, read.ReadAsync);
         Task run = follow.RunAsync(cts.Token);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Hidden, true);
 
         Assert.True(read.Calls[0].Token.IsCancellationRequested);
-        await Settle();
+        pump.Settle();
         time.Advance(TimeSpan.FromHours(1));
-        await Settle();
+        pump.Settle();
         Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Hidden, false);
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task A_resume_waits_until_the_cancelled_read_has_ended()
+    public void A_resume_waits_until_the_cancelled_read_has_ended()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead { AutoCancel = false };
         using var cts = new CancellationTokenSource();
         var follow = new FolderFollow(time, read.ReadAsync);
         Task run = follow.RunAsync(cts.Token);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Busy, true);
         follow.SetPaused(FollowPause.Busy, false);
-        await Settle();
+        pump.Settle();
         Assert.Single(read.Calls);
 
         read.Calls[0].Result.SetCanceled(read.Calls[0].Token);
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task The_late_result_of_a_paused_read_does_not_break_the_state()
+    public void The_late_result_of_a_paused_read_does_not_break_the_state()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead { AutoCancel = false };
         using var cts = new CancellationTokenSource();
         var follow = new FolderFollow(time, read.ReadAsync);
         Task run = follow.RunAsync(cts.Token);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Hidden, true);
         read.Calls[0].Result.SetResult(FolderReadOutcome.Updated);
-        await Settle();
+        pump.Settle();
         time.Advance(TimeSpan.FromHours(1));
-        await Settle();
+        pump.Settle();
         Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Hidden, false);
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task A_pause_before_the_start_holds_the_first_read()
+    public void A_pause_before_the_start_holds_the_first_read()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         var follow = new FolderFollow(time, read.ReadAsync);
         follow.SetPaused(FollowPause.Busy, true);
         Task run = follow.RunAsync(cts.Token);
-        await Settle();
+        pump.Settle();
         Assert.Empty(read.Calls);
 
         follow.SetPaused(FollowPause.Busy, false);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task A_pause_during_the_wait_holds_the_next_read()
+    public void A_pause_during_the_wait_holds_the_next_read()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         var follow = new FolderFollow(time, read.ReadAsync);
         Task run = follow.RunAsync(cts.Token);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
         read.Calls[0].Result.SetResult(FolderReadOutcome.Updated);
-        await WaitForTimer(time);
+        pump.Settle();
+        AssertWaiting(time);
 
         follow.SetPaused(FollowPause.Hidden, true);
-        await Settle();
+        pump.Settle();
         time.Advance(TimeSpan.FromHours(1));
-        await Settle();
+        pump.Settle();
         Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Hidden, false);
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task Two_pause_reasons_must_both_end()
+    public void Two_pause_reasons_must_both_end()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         var follow = new FolderFollow(time, read.ReadAsync);
         Task run = follow.RunAsync(cts.Token);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Hidden, true);
         follow.SetPaused(FollowPause.Busy, true);
         follow.SetPaused(FollowPause.Hidden, false);
-        await Settle();
+        pump.Settle();
         time.Advance(TimeSpan.FromHours(1));
-        await Settle();
+        pump.Settle();
         Assert.Single(read.Calls);
 
         follow.SetPaused(FollowPause.Busy, false);
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task A_read_that_the_caller_discarded_is_tried_again_after_the_wait()
+    public void A_read_that_the_caller_discarded_is_tried_again_after_the_wait()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         Task run = new FolderFollow(time, read.ReadAsync).RunAsync(cts.Token);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
         read.Calls[0].Result.SetException(new OperationCanceledException());
-        await WaitForTimer(time);
+        pump.Settle();
+        AssertWaiting(time);
         Assert.False(run.IsCompleted);
         Assert.Single(read.Calls);
 
         time.Advance(Wait);
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 
     [Fact]
-    public async Task It_ends_when_the_folder_is_removed()
+    public void A_slow_discarded_read_counts_as_the_last_read()
     {
+        using var pump = new PumpContext();
+        var time = new ManualTimeProvider();
+        var read = new FakeRead();
+        using var cts = new CancellationTokenSource();
+        Task run = new FolderFollow(time, read.ReadAsync).RunAsync(cts.Token);
+        pump.Settle();
+        Assert.Single(read.Calls);
+
+        time.Advance(TimeSpan.FromSeconds(30));
+        read.Calls[0].Result.SetException(new OperationCanceledException());
+        pump.Settle();
+        AssertWaiting(time);
+
+        time.Advance(TimeSpan.FromSeconds(150) - TimeSpan.FromMilliseconds(1));
+        pump.Settle();
+        Assert.Single(read.Calls);
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
+
+        End(pump, run, cts, read);
+    }
+
+    [Fact]
+    public void It_ends_when_the_folder_is_removed()
+    {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         Task run = new FolderFollow(time, read.ReadAsync).RunAsync(CancellationToken.None);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
         read.Calls[0].Result.SetResult(FolderReadOutcome.Removed);
+        pump.Settle();
 
-        await run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Assert.True(run.IsCompletedSuccessfully);
         Assert.Single(read.Calls);
     }
 
     [Fact]
-    public async Task It_keeps_trying_when_the_folder_is_unreadable()
+    public void It_keeps_trying_when_the_folder_is_unreadable()
     {
+        using var pump = new PumpContext();
         var time = new ManualTimeProvider();
         var read = new FakeRead();
         using var cts = new CancellationTokenSource();
         Task run = new FolderFollow(time, read.ReadAsync).RunAsync(cts.Token);
-        await WaitForCalls(read, 1);
+        pump.Settle();
+        Assert.Single(read.Calls);
 
         read.Calls[0].Result.SetResult(FolderReadOutcome.Unreadable);
-        await WaitForTimer(time);
+        pump.Settle();
+        AssertWaiting(time);
         time.Advance(Wait);
-        await WaitForCalls(read, 2);
+        pump.Settle();
+        Assert.Equal(2, read.Calls.Count);
         Assert.False(run.IsCompleted);
 
-        await End(run, cts, read);
+        End(pump, run, cts, read);
     }
 }

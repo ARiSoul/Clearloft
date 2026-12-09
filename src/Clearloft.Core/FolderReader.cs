@@ -24,8 +24,15 @@ public static class FolderReader
     /// <see cref="FolderReadOutcome.Removed"/> only when its parent folder exists: a missing parent can be a drive or
     /// a network share that is away. Any other error is <see cref="FolderReadOutcome.Unreadable"/>.
     /// </summary>
+    /// <remarks>
+    /// All of the work, also the first checks of the scanner and the checks of a missing folder, runs on the thread
+    /// pool: on a network share that is away, these calls can block for seconds, and the caller is the UI thread.
+    /// </remarks>
     /// <exception cref="OperationCanceledException">The read was cancelled.</exception>
-    public static async Task<FolderRead> ReadAsync(IDiskScanner scanner, string path, CancellationToken ct)
+    public static Task<FolderRead> ReadAsync(IDiskScanner scanner, string path, CancellationToken ct) =>
+        Task.Run(() => ReadCoreAsync(scanner, path, ct), ct);
+
+    private static async Task<FolderRead> ReadCoreAsync(IDiskScanner scanner, string path, CancellationToken ct)
     {
         var options = new ScanOptions { LargestFilesCount = 0, LargeFilesCount = 0 };
         try
