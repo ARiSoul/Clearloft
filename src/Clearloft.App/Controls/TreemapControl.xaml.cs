@@ -33,7 +33,7 @@ public sealed partial class TreemapControl : UserControl
         nameof(Root),
         typeof(DirectoryNode),
         typeof(TreemapControl),
-        new PropertyMetadata(null, static (d, _) => ((TreemapControl)d).ScheduleRender()));
+        new PropertyMetadata(null, static (d, _) => ((TreemapControl)d).OnRootChanged()));
 
     private const int MaxLabels = 300;
     private const double MinLabelWidth = 44;
@@ -91,6 +91,16 @@ public sealed partial class TreemapControl : UserControl
     {
         get => (DirectoryNode?)GetValue(RootProperty);
         set => SetValue(RootProperty, value);
+    }
+
+    /// <summary>
+    /// Forgets the drawn items at once. A hidden map draws later, and until then they would keep the old tree in memory.
+    /// </summary>
+    private void OnRootChanged()
+    {
+        _items = [];
+        _hovered = null;
+        ScheduleRender();
     }
 
     private void ScheduleRender()

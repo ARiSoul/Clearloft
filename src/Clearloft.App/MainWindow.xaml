@@ -52,7 +52,11 @@
                 <SelectorBarItem x:Name="MemoryMode" Text="{x:Bind loc:Loc.Get('Mode_Memory')}" />
             </SelectorBar>
 
-            <Grid x:Name="DiskContent" Grid.Row="1">
+            <!-- The placement mode hides the "F5" tooltip that the accelerator would give the whole view. -->
+            <Grid x:Name="DiskContent" Grid.Row="1" KeyboardAcceleratorPlacementMode="Hidden">
+                <Grid.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="F5" Invoked="RefreshAccelerator_Invoked" />
+                </Grid.KeyboardAccelerators>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="300" />
                     <ColumnDefinition Width="*" />
@@ -208,12 +212,24 @@
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Command="{x:Bind ViewModel.RefreshCommand}"
+                            ToolTipService.ToolTip="{x:Bind loc:Loc.Get('Refresh_ToolTip')}"
+                            Visibility="{x:Bind local:Ui.CollapsedIfAny(ViewModel.IsScanning, ViewModel.Operation.IsRunning), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                <TextBlock Text="{x:Bind loc:Loc.Get('Refresh_Button')}" />
+                            </StackPanel>
+                        </Button>
+                        <!-- Running scan. A file operation can run during a refresh: its progress then takes this place. -->
                         <StackPanel
                             Grid.Column="1"
                             Orientation="Horizontal"
                             Spacing="12"
                             VerticalAlignment="Center"
-                            Visibility="{x:Bind ViewModel.IsScanning, Mode=OneWay}">
+                            Visibility="{x:Bind local:Ui.VisibleUnless(ViewModel.IsScanning, ViewModel.Operation.IsRunning), Mode=OneWay}">
                             <ProgressRing IsActive="{x:Bind ViewModel.IsScanning, Mode=OneWay}" Width="20" Height="20" />
                             <Button Content="{x:Bind loc:Loc.Get('App_Cancel')}" Command="{x:Bind ViewModel.ScanCancelCommand}" />
                         </StackPanel>

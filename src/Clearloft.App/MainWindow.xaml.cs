@@ -29,6 +29,14 @@ public sealed partial class MainWindow : Window
     private readonly ColumnLayout _folderColumns;
     private bool _closed;
 
+    /// <summary>The scroll position of the Folders list to restore after a refresh, or null when there is none.</summary>
+    private double? _folderOffset;
+
+    /// <summary>True when the keyboard focus was in the Folders list before a refresh swapped its rows.</summary>
+    private bool _folderListHadFocus;
+
+    private ScrollViewer? _folderScroller;
+
     public MainWindow(MainViewModel viewModel, MemoryViewModel memory, WindowContext windowContext)
     {
         ViewModel = viewModel;
@@ -83,9 +91,16 @@ public sealed partial class MainWindow : Window
             ShowMemory(ViewModel.TakePendingMemoryAppId());
         };
 
-        ViewModel.FolderSearchClearRequested += FolderSearchBox.Clear;
+        ViewModel.FolderSearchClearRequested += () =>
+        {
+            // A new scan or a reveal: a scroll position that still waits no longer counts.
+            _folderOffset = null;
+            FolderSearchBox.Clear();
+        };
         ViewModel.FileSearchClearRequested += FileSearchBox.Clear;
         ViewModel.FolderRowRevealRequested += RevealFolderRow;
+        ViewModel.FolderRowsReplacing += SaveFolderPlace;
+        ViewModel.FolderRowsReplaced += RestoreFolderPlace;
         _folderColumns = (ColumnLayout)RootGrid.Resources["FolderColumns"];
         DiskContent.SizeChanged += (_, _) => UpdateFolderColumns();
 
@@ -129,11 +144,36 @@ public sealed partial class MainWindow : Window
 
     private void DrivesList_ItemClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is DriveItemViewModel drive && ViewModel.ScanCommand.CanExecute(drive.RootPath))
+        if (e.ClickedItem is DriveItemViewModel drive)
         {
-            ViewModel.ScanCommand.Execute(drive.RootPath);
+            var request = new ScanRequest(drive.RootPath);
+            if (ViewModel.ScanCommand.CanExecute(request))
+            {
+                ViewModel.ScanCommand.Execute(request);
+            }
         }
     }
+
+    /// <summary>
+    /// F5 refreshes, in the Disk view only. An accelerator can fire for the whole window, so check that the view
+    /// shows and that no dialog is open over it.
+    /// </summary>
+    private void RefreshAccelerator_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (DiskContent.Visibility != Visibility.Visible || IsDialogOpen())
+        {
+            return;
+        }
+
+        args.Handled = true;
+        if (ViewModel.RefreshCommand.CanExecute(null))
+        {
+            ViewModel.RefreshCommand.Execute(null);
+        }
+    }
+
+    private bool IsDialogOpen() =>
+        VisualTreeHelper.GetOpenPopupsForXamlRoot(RootGrid.XamlRoot).Any(static p => p.Child is ContentDialog);
 
     private void Row_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
@@ -246,6 +286,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void RevealFolderRow(TreeRowViewModel row, bool focus)
     {
+        _folderOffset = null; // This row is the new place, also when the list is hidden now.
         FoldersList.SelectedItem = row;
 
         // The list can be shown in this same step (the search just closed): scroll once it has a layout.
@@ -268,6 +309,101 @@ public sealed partial class MainWindow : Window
                 }
             }
         });
+    }
+
+    private bool IsFoldersListShown =>
+        DiskContent.Visibility == Visibility.Visible
+        && FoldersView.Visibility == Visibility.Visible
+        && FoldersList.Visibility == Visibility.Visible;
+
+    /// <summary>The scroll viewer inside the Folders list. It exists once the list has been shown.</summary>
+    private ScrollViewer? FolderScroller => _folderScroller ??= FindScrollViewer(FoldersList);
+
+    private static ScrollViewer? FindScrollViewer(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+            if ((child as ScrollViewer ?? FindScrollViewer(child)) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Before a refresh swaps the rows: a new list of rows starts at the top, without the focus.</summary>
+    private void SaveFolderPlace()
+    {
+        // A position that still waits for the list to show is the one to keep.
+        _folderOffset ??= FolderScroller?.VerticalOffset;
+        _folderListHadFocus = IsFocusInside(FoldersList);
+    }
+
+    private void RestoreFolderPlace()
+    {
+        FoldersList.SelectedItem = ViewModel.SelectedFolderRow;
+        if (IsFoldersListShown)
+        {
+            // The new rows need a layout before the list can scroll. Doing it now avoids one frame at the top.
+            FoldersList.UpdateLayout();
+            ApplyFolderOffset();
+            if (_folderListHadFocus)
+            {
+                DispatcherQueue.TryEnqueue(FocusSelectedFolderRow);
+            }
+        }
+        else if (_folderOffset is not null)
+        {
+            // Another tab, the Memory view or the search results show: a hidden list cannot scroll.
+            FoldersList.LayoutUpdated -= FoldersList_LayoutUpdated;
+            FoldersList.LayoutUpdated += FoldersList_LayoutUpdated;
+        }
+    }
+
+    private void FoldersList_LayoutUpdated(object? sender, object e)
+    {
+        if (_folderOffset is not null && !IsFoldersListShown)
+        {
+            return;
+        }
+
+        FoldersList.LayoutUpdated -= FoldersList_LayoutUpdated;
+        ApplyFolderOffset();
+    }
+
+    private void ApplyFolderOffset()
+    {
+        if (_folderOffset is { } offset)
+        {
+            _folderOffset = null;
+            FolderScroller?.ChangeView(null, offset, null, disableAnimation: true);
+        }
+    }
+
+    /// <summary>Gives the focus back to the selected row. Only when it is in view: the focus scrolls to a row that is not.</summary>
+    private void FocusSelectedFolderRow()
+    {
+        if (FoldersList.SelectedItem is { } row && FoldersList.ContainerFromItem(row) is ListViewItem container)
+        {
+            double top = container.TransformToVisual(FoldersList).TransformPoint(default).Y;
+            if (top >= 0 && top + container.ActualHeight <= FoldersList.ActualHeight)
+            {
+                container.Focus(FocusState.Programmatic);
+            }
+        }
+    }
+
+    private bool IsFocusInside(DependencyObject parent)
+    {
+        var element = FocusManager.GetFocusedElement(RootGrid.XamlRoot) as DependencyObject;
+        while (element is not null && !ReferenceEquals(element, parent))
+        {
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return element is not null;
     }
 
     /// <summary>

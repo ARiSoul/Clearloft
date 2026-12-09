@@ -16,6 +16,10 @@ public static class Ui
 
     public static Visibility CollapsedIf(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
+    public static Visibility VisibleUnless(bool value, bool hidden) => VisibleIf(value && !hidden);
+
+    public static Visibility CollapsedIfAny(bool first, bool second) => CollapsedIf(first || second);
+
     public static Brush RiskBackground(CleanupRisk risk) => Resource(risk switch
     {
         CleanupRisk.Safe => "SystemFillColorSuccessBackgroundBrush",

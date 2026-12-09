@@ -90,10 +90,14 @@ public sealed partial class CleanupViewModel : ObservableObject
     }
 
     /// <param name="largeFiles">The large files of the scan, for the old-files rule.</param>
-    public async Task AnalyzeAsync(DirectoryNode root, IReadOnlyList<LargestFile> largeFiles)
+    /// <param name="keepUntilReady">True after a refresh: the old groups show until the new ones are ready.</param>
+    public async Task AnalyzeAsync(DirectoryNode root, IReadOnlyList<LargestFile> largeFiles, bool keepUntilReady = false)
     {
-        Groups.Clear();
-        Summary = Loc.Get("Cleanup_Searching");
+        if (!keepUntilReady)
+        {
+            Groups.Clear();
+            Summary = Loc.Get("Cleanup_Searching");
+        }
 
         try
         {
@@ -101,9 +105,12 @@ public sealed partial class CleanupViewModel : ObservableObject
             var analyzer = new CleanupAnalyzer(catalog, _environment);
             IReadOnlyList<CleanupGroup> groups = await Task.Run(() => analyzer.Analyze(root, largeFiles));
 
-            foreach (CleanupGroup group in groups)
+            List<CleanupGroupViewModel> fresh =
+                [.. groups.Select(g => new CleanupGroupViewModel(g, OnSelectionChanged, OpenInExplorer))];
+            Groups.Clear();
+            foreach (CleanupGroupViewModel group in fresh)
             {
-                Groups.Add(new CleanupGroupViewModel(group, OnSelectionChanged, OpenInExplorer));
+                Groups.Add(group);
             }
 
             long safe = groups
@@ -116,6 +123,7 @@ public sealed partial class CleanupViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
+            Groups.Clear(); // After a refresh these are still the groups of the old tree.
             Summary = Loc.Format("Cleanup_RulesError", ex.Message);
         }
         finally

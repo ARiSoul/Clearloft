@@ -63,9 +63,9 @@ public partial class App : Application
 
         string[] commandLine = Environment.GetCommandLineArgs();
         string? path = StartupScanPath(commandLine);
-        if (path is not null && main.ScanCommand.CanExecute(path))
+        if (path is not null)
         {
-            main.ScanCommand.Execute(path);
+            main.ScanCommand.Execute(new ScanRequest(path));
         }
 
         // The first launch can carry the same arguments as a redirected one. Skip the program path.

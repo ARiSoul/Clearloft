@@ -49,11 +49,26 @@ public sealed partial class TreemapViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows the new tree of a refresh: the same folder, or its nearest parent that still exists.</summary>
+    public void ReplaceRoot(DirectoryNode root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        DirectoryNode? shown = Focus;
+        _scanRoot = root;
+        ZoomTo(shown is null ? root : TreePath.Nearest(root, shown));
+    }
+
     public void ZoomTo(DirectoryNode node)
     {
         if (_scanRoot is null)
         {
             return;
+        }
+
+        // A menu can stay open across a refresh: its folder is then one of the old tree.
+        if (!IsInScan(node))
+        {
+            node = TreePath.Nearest(_scanRoot, node);
         }
 
         var steps = new Stack<DirectoryNode>();
@@ -74,6 +89,17 @@ public sealed partial class TreemapViewModel : ObservableObject
 
         Focus = node;
         Hover(null);
+    }
+
+    private bool IsInScan(DirectoryNode node)
+    {
+        DirectoryNode top = node;
+        while (top.Parent is { } parent)
+        {
+            top = parent;
+        }
+
+        return ReferenceEquals(top, _scanRoot);
     }
 
     public void NavigateTo(int index)

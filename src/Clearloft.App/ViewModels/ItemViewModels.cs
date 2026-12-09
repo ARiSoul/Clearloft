@@ -18,6 +18,10 @@ public sealed class DriveItemViewModel(DriveSummary drive)
     public double UsedPercent { get; } = drive.UsedFraction * 100;
 }
 
+/// <summary>
+/// One row of the Largest files list. It copies what it needs from the file: a row can stay across a refresh, and the
+/// file holds the whole tree of its scan.
+/// </summary>
 public sealed partial class LargestFileViewModel(LargestFile file, ItemActionsViewModel actions) : ObservableObject
 {
     public ItemActionsViewModel Actions => actions;
@@ -26,17 +30,17 @@ public sealed partial class LargestFileViewModel(LargestFile file, ItemActionsVi
     [ObservableProperty]
     public partial string MatchQuery { get; set; } = string.Empty;
 
-    public long Bytes => file.Bytes;
+    public long Bytes { get; } = file.Bytes;
 
-    public long AllocatedBytes => file.AllocatedBytes;
+    public long AllocatedBytes { get; } = file.AllocatedBytes;
 
-    public DateTime LastWriteTimeUtc => file.LastWriteTimeUtc;
+    public DateTime LastWriteTimeUtc { get; } = file.LastWriteTimeUtc;
 
     public ItemReference Item { get; } = new(file.FullPath, file.AllocatedBytes);
 
     public bool CanRemove { get; } = actions.CanRemove(file.FullPath);
 
-    public string Name => file.Name;
+    public string Name { get; } = file.Name;
 
     public string Folder { get; } = file.Directory.GetFullPath();
 
@@ -46,4 +50,8 @@ public sealed partial class LargestFileViewModel(LargestFile file, ItemActionsVi
 
     public string LastWriteText { get; } =
         file.LastWriteTimeUtc.ToLocalTime().ToString("d", CultureInfo.CurrentCulture);
+
+    /// <summary>True when this row already shows these numbers. The caller has compared the path.</summary>
+    public bool IsSameAs(LargestFile other) =>
+        Bytes == other.Bytes && AllocatedBytes == other.AllocatedBytes && LastWriteTimeUtc == other.LastWriteTimeUtc;
 }
