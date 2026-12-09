@@ -198,4 +198,69 @@ public sealed class TreeEditorTests
             }
         }
     }
+
+    private static FolderRead FreshRead(string path, long bytes)
+    {
+        var fresh = new DirectoryNode(path, null);
+        fresh.SetOwnFiles(bytes, bytes, 1);
+        TreeAggregator.ComputeTotals(fresh);
+        return new FolderRead(FolderReadOutcome.Updated, fresh);
+    }
+
+    [Fact]
+    public void Apply_finds_the_folder_by_path()
+    {
+        DirectoryNode root = BuildTree();
+
+        Assert.Equal(FolderChange.Changed, TreeEditor.Apply(root, @"C:\a\a1", FreshRead(@"C:\a\a1", 20)));
+
+        Assert.Equal(200, root.TotalAllocatedBytes);
+        Assert.Equal(["b", "a"], root.Children.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void Apply_updates_the_root()
+    {
+        DirectoryNode root = BuildTree();
+
+        Assert.Equal(FolderChange.Changed, TreeEditor.Apply(root, @"C:\", FreshRead(@"C:\", 20)));
+
+        Assert.Equal(20, root.TotalAllocatedBytes);
+        Assert.Empty(root.Children);
+    }
+
+    [Fact]
+    public void Apply_takes_a_removed_folder_out_but_keeps_the_root()
+    {
+        DirectoryNode root = BuildTree();
+        var removed = new FolderRead(FolderReadOutcome.Removed, null);
+
+        Assert.Equal(FolderChange.Changed, TreeEditor.Apply(root, @"C:\a", removed));
+        Assert.Equal(120, root.TotalAllocatedBytes);
+
+        // It is gone already, or it is the root: there is nothing to take out.
+        Assert.Equal(FolderChange.None, TreeEditor.Apply(root, @"C:\a", removed));
+        Assert.Equal(FolderChange.None, TreeEditor.Apply(root, @"C:\", removed));
+        Assert.Equal(120, root.TotalAllocatedBytes);
+    }
+
+    [Fact]
+    public void Apply_keeps_the_numbers_of_an_unreadable_folder()
+    {
+        DirectoryNode root = BuildTree();
+
+        Assert.Equal(FolderChange.None, TreeEditor.Apply(root, @"C:\a", new FolderRead(FolderReadOutcome.Unreadable, null)));
+
+        Assert.Equal(280, root.TotalAllocatedBytes);
+    }
+
+    [Fact]
+    public void Apply_reports_a_folder_that_is_not_in_the_tree()
+    {
+        DirectoryNode root = BuildTree();
+
+        Assert.Equal(FolderChange.NotInTree, TreeEditor.Apply(root, @"C:\new", FreshRead(@"C:\new", 20)));
+
+        Assert.Equal(280, root.TotalAllocatedBytes);
+    }
 }

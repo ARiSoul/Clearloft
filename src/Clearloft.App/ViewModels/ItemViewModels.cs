@@ -38,6 +38,8 @@ public sealed partial class LargestFileViewModel(LargestFile file, ItemActionsVi
 
     public bool CanRemove { get; } = actions.CanRemove(file.FullPath);
 
+    public bool CanRefresh => false;
+
     public string Name { get; } = file.Name;
 
     public string Folder { get; } = file.Directory.GetFullPath();

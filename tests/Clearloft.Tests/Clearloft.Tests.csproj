@@ -21,6 +21,7 @@
     <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderTreeLayout.cs" Link="Linked\FolderTreeLayout.cs" />
     <Compile Include="..\..\src\Clearloft.App\ViewModels\FollowViewModel.cs" Link="Linked\FollowViewModel.cs" />
     <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderResultViewModel.cs" Link="Linked\FolderResultViewModel.cs" />
+    <Compile Include="..\..\src\Clearloft.App\ViewModels\FolderUpdater.cs" Link="Linked\FolderUpdater.cs" />
     <!-- The restart of a scan after a file operation, also free of UI types. -->
     <Compile Include="..\..\src\Clearloft.App\ViewModels\ScanRestart.cs" Link="Linked\ScanRestart.cs" />
   </ItemGroup>

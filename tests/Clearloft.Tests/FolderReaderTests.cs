@@ -21,6 +21,21 @@ public sealed class FolderReaderTests
         }
     }
 
+    /// <summary>The real scanner, but a folder is deleted when everything is read.</summary>
+    private sealed class DeletingScanner(string deleted) : IDiskScanner
+    {
+        public Task<ScanResult> ScanAsync(
+            string rootPath,
+            ScanOptions? options = null,
+            IProgress<ScanProgress>? progress = null,
+            CancellationToken cancellationToken = default) =>
+            new Win32DiskScanner().ScanAsync(
+                rootPath,
+                options! with { ProgressInterval = TimeSpan.FromHours(1) },
+                new DeletingProgress(deleted),
+                cancellationToken);
+    }
+
     private static ScanResult Result(DirectoryReadError error)
     {
         var root = new DirectoryNode(@"C:\Folder", null);
@@ -76,6 +91,21 @@ public sealed class FolderReaderTests
         FolderRead read = await FolderReader.ReadAsync(new Win32DiskScanner(), path, CancellationToken.None);
 
         Assert.Equal(FolderReadOutcome.Unreadable, read.Outcome);
+        Assert.Null(read.Fresh);
+    }
+
+    [Theory]
+    [InlineData(@"Parent\Watched", FolderReadOutcome.Removed)]
+    [InlineData("Parent", FolderReadOutcome.Unreadable)]
+    public async Task A_folder_that_goes_away_during_the_read_gives_no_numbers(string deleted, FolderReadOutcome expected)
+    {
+        using var tree = new TempTree();
+        tree.File(@"Parent\Watched\a.bin", 10);
+
+        FolderRead read = await FolderReader.ReadAsync(
+            new DeletingScanner(tree.Folder(deleted)), tree.Folder(@"Parent\Watched"), CancellationToken.None);
+
+        Assert.Equal(expected, read.Outcome);
         Assert.Null(read.Fresh);
     }
 

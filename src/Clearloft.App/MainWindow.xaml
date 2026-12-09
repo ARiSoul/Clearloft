@@ -547,24 +547,33 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <Grid Margin="0,0,0,4" ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <controls:SearchBox
-                                x:Name="FileSearchBox"
-                                Width="320"
-                                PlaceholderText="{x:Bind loc:Loc.Get('Search_Files')}"
-                                QueryChanged="FileSearchBox_QueryChanged" />
-                            <TextBlock
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Text="{x:Bind ViewModel.FileSearchSummary, Mode=OneWay}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextTrimming="CharacterEllipsis" />
-                        </Grid>
+                        <StackPanel>
+                            <InfoBar
+                                Margin="0,0,0,8"
+                                IsOpen="True"
+                                IsClosable="False"
+                                Severity="Informational"
+                                Message="{x:Bind loc:Loc.Get('Refresh_ListOutdated')}"
+                                Visibility="{x:Bind ViewModel.AreListsOutdated, Mode=OneWay}" />
+                            <Grid Margin="0,0,0,4" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:SearchBox
+                                    x:Name="FileSearchBox"
+                                    Width="320"
+                                    PlaceholderText="{x:Bind loc:Loc.Get('Search_Files')}"
+                                    QueryChanged="FileSearchBox_QueryChanged" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind ViewModel.FileSearchSummary, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </StackPanel>
 
                         <Grid Grid.Row="1" Padding="12,0,16,4" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
@@ -740,34 +749,43 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid
-                            Padding="16,12"
-                            ColumnSpacing="12"
-                            CornerRadius="8"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE9F5;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind ViewModel.Cleanup.Summary, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                <TextBlock
-                                    Text="{x:Bind ViewModel.Cleanup.RecycleBinText, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Button Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.Cleanup.EmptyRecycleBinCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                                    <TextBlock Text="{x:Bind loc:Loc.Get('Cleanup_EmptyRecycleBin')}" />
+                        <StackPanel>
+                            <InfoBar
+                                Margin="0,0,0,12"
+                                IsOpen="True"
+                                IsClosable="False"
+                                Severity="Informational"
+                                Message="{x:Bind loc:Loc.Get('Refresh_ListOutdated')}"
+                                Visibility="{x:Bind ViewModel.AreListsOutdated, Mode=OneWay}" />
+                            <Grid
+                                Padding="16,12"
+                                ColumnSpacing="12"
+                                CornerRadius="8"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE9F5;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.Cleanup.Summary, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.Cleanup.RecycleBinText, Mode=OneWay}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
-                            </Button>
-                        </Grid>
+                                <Button Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.Cleanup.EmptyRecycleBinCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                        <TextBlock Text="{x:Bind loc:Loc.Get('Cleanup_EmptyRecycleBin')}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
 
                         <ScrollViewer Grid.Row="1" Padding="0,0,12,0">
                             <ItemsControl ItemsSource="{x:Bind ViewModel.Cleanup.Groups}">

@@ -107,6 +107,7 @@ public sealed partial class MainWindow : Window
         ViewModel.FolderRowsReplaced += RestoreFolderPlace;
         ViewModel.FolderRowsReplacing += SaveSelectedFile;
         ViewModel.FolderRowsReplaced += RestoreSelectedFile;
+        ViewModel.Treemap.RedrawRequested += Treemap.Refresh;
         _folderColumns = (ColumnLayout)RootGrid.Resources["FolderColumns"];
         DiskContent.SizeChanged += (_, _) => UpdateFolderColumns();
 
@@ -202,9 +203,9 @@ public sealed partial class MainWindow : Window
         TreemapItem item = e.Item;
         var reference = new ItemReference(item.Node.GetFullPath(), item.AllocatedBytes);
 
-        // A files block stands for the files of a folder: it can show the folder, not remove it.
+        // A files block stands for the files of a folder: it can show the folder, not refresh or remove it.
         bool canRemove = !item.IsFiles && ViewModel.ItemActions.CanRemove(reference.Path);
-        MenuFlyout menu = ItemMenu.Create(ViewModel.ItemActions, reference, canRemove);
+        MenuFlyout menu = ItemMenu.Create(ViewModel.ItemActions, reference, canRefresh: !item.IsFiles, canRemove);
 
         if (!item.IsFiles && item.Node.Children.Count > 0)
         {
@@ -255,7 +256,7 @@ public sealed partial class MainWindow : Window
     /// change while it is open, and it must stay open and keep its item.
     /// </summary>
     private void ShowItemMenu(ListView list, IItemRow row, Point position) =>
-        ItemMenu.Create(ViewModel.ItemActions, row.Item, row.CanRemove).ShowAt(list, position);
+        ItemMenu.Create(ViewModel.ItemActions, row.Item, row.CanRefresh, row.CanRemove).ShowAt(list, position);
 
     private static T? FindAncestor<T>(object? element)
         where T : DependencyObject

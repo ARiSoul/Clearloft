@@ -68,6 +68,9 @@ public sealed partial class TreemapControl : UserControl
     private IReadOnlyList<TreemapItem> _items = [];
     private TreemapItem? _hovered;
 
+    /// <summary>Where the pointer is over the map, or null.</summary>
+    private Point? _pointer;
+
     public TreemapControl()
     {
         InitializeComponent();
@@ -101,6 +104,19 @@ public sealed partial class TreemapControl : UserControl
         _items = [];
         _hovered = null;
         ScheduleRender();
+    }
+
+    /// <summary>
+    /// Draws the same folder again after its content changed. It draws now and not after the delay of a resize, so the
+    /// map has no moment without items under the pointer.
+    /// </summary>
+    public void Refresh()
+    {
+        // First, for a map that cannot draw yet: the items can hold folders that left the tree.
+        _items = [];
+        _hovered = null;
+        _renderTimer.Stop();
+        Render();
     }
 
     private void ScheduleRender()
@@ -142,7 +158,6 @@ public sealed partial class TreemapControl : UserControl
         EnsureVisuals();
         _container!.Children.RemoveAll();
         LabelLayer.Children.Clear();
-        _hovered = null;
         _items = root is null ? [] : TreemapBuilder.Build(root, new LayoutRect(0, 0, width, height));
 
         foreach (TreemapItem item in _items)
@@ -159,7 +174,9 @@ public sealed partial class TreemapControl : UserControl
         _container.Children.InsertAtTop(_highlight);
 
         AddLabels();
-        ItemHovered?.Invoke(this, null);
+
+        // The pointer can rest on the map while it changes: show the item that is under it now.
+        Hover(_pointer is { } pointer ? ItemAt(pointer) : null);
     }
 
     private void AddLabels()
@@ -293,20 +310,26 @@ public sealed partial class TreemapControl : UserControl
 
     private void Surface_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        TreemapItem? item = ItemAt(e.GetCurrentPoint(Surface).Position);
+        Point position = e.GetCurrentPoint(Surface).Position;
+        _pointer = position;
+        TreemapItem? item = ItemAt(position);
         if (!ReferenceEquals(item, _hovered))
         {
-            _hovered = item;
-            Highlight(item);
-            ItemHovered?.Invoke(this, item);
+            Hover(item);
         }
     }
 
     private void Surface_PointerExited(object sender, PointerRoutedEventArgs e)
     {
-        _hovered = null;
-        Highlight(null);
-        ItemHovered?.Invoke(this, null);
+        _pointer = null;
+        Hover(null);
+    }
+
+    private void Hover(TreemapItem? item)
+    {
+        _hovered = item;
+        Highlight(item);
+        ItemHovered?.Invoke(this, item);
     }
 
     private void Surface_Tapped(object sender, TappedRoutedEventArgs e)

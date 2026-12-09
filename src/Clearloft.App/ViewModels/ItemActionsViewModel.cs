@@ -17,9 +17,12 @@ public interface IItemRow
 
     /// <summary>True when the menu offers to recycle and delete the item.</summary>
     bool CanRemove { get; }
+
+    /// <summary>True when the menu offers to refresh the item: a folder, not its files.</summary>
+    bool CanRefresh { get; }
 }
 
-/// <summary>The actions on one file or folder: show, copy path, recycle, delete.</summary>
+/// <summary>The actions on one file or folder: show, copy path, refresh, recycle, delete.</summary>
 public sealed partial class ItemActionsViewModel : ObservableObject
 {
     private readonly CleanupPlanner _planner;
@@ -47,9 +50,21 @@ public sealed partial class ItemActionsViewModel : ObservableObject
             {
                 RecycleCommand.NotifyCanExecuteChanged();
                 DeleteCommand.NotifyCanExecuteChanged();
+                RefreshFolderCommand.NotifyCanExecuteChanged();
             }
         };
     }
+
+    /// <summary>
+    /// Raised when the user wants to refresh the folder with this path. It is a path and not a folder of the tree: a
+    /// menu can stay open while the tree changes.
+    /// </summary>
+    public event Action<string>? RefreshFolderRequested;
+
+    /// <summary>True while a scan runs. The owner of the scan keeps it up to date.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshFolderCommand))]
+    public partial bool IsScanning { get; set; }
 
     /// <summary>False for paths the safety check always refuses, such as Windows or a drive root.</summary>
     public bool CanRemove(string path) => _planner.IsSafeTarget(path, TargetPolicy.UserChoice);
@@ -71,6 +86,17 @@ public sealed partial class ItemActionsViewModel : ObservableObject
             _shell.CopyToClipboard(item.Path);
         }
     }
+
+    [RelayCommand(CanExecute = nameof(CanRefreshFolder))]
+    private void RefreshFolder(ItemReference? item)
+    {
+        if (item is not null && CanRefreshFolder(item))
+        {
+            RefreshFolderRequested?.Invoke(item.Path);
+        }
+    }
+
+    private bool CanRefreshFolder(ItemReference? item) => !IsScanning && !_operation.IsRunning;
 
     [RelayCommand(CanExecute = nameof(IsIdle), AllowConcurrentExecutions = true)]
     private Task RecycleAsync(ItemReference? item) => RemoveAsync(item, CleanupMode.RecycleBin);

@@ -53,7 +53,7 @@ public sealed partial class TreeRowViewModel : ObservableObject, IItemRow
         CanExpand = !isFilesRow && owner.Children.Count > 0;
         IconGlyph = isFilesRow ? FilesGlyph : FolderGlyph;
 
-        // A files row stands for the files of its folder: it can show the folder, not remove it.
+        // A files row stands for the files of its folder: it can show the folder, not refresh or remove it.
         Item = new ItemReference(owner.GetFullPath(), AllocatedBytes);
         CanRemove = !isFilesRow && actions.CanRemove(Item.Path);
     }
@@ -62,6 +62,8 @@ public sealed partial class TreeRowViewModel : ObservableObject, IItemRow
     public ItemReference Item { get; }
 
     public bool CanRemove { get; }
+
+    public bool CanRefresh => !IsFilesRow;
 
     /// <summary>
     /// The folder of this row. For a files row, the folder that holds those files. Null after <see cref="Release"/>.

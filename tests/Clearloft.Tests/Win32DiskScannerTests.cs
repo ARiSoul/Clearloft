@@ -166,6 +166,22 @@ public sealed class Win32DiskScannerTests
             () => _scanner.ScanAsync(missing, cancellationToken: Token));
     }
 
+    [Fact]
+    public async Task Throws_when_the_folder_is_gone_at_the_end()
+    {
+        using var tree = new TempTree();
+        tree.File(@"Gone\a\one.bin", 1_000);
+        string path = tree.Folder("Gone");
+
+        // With this interval only the last report comes: everything is read, and the scan has not ended.
+        var options = new ScanOptions { ProgressInterval = TimeSpan.FromHours(1) };
+        var progress = new DeletingProgress(path);
+
+        await Assert.ThrowsAsync<DirectoryNotFoundException>(
+            () => _scanner.ScanAsync(path, options, progress, Token));
+        Assert.Equal(1, progress.FilesRead);
+    }
+
     private sealed class RecordingProgress : IProgress<ScanProgress>
     {
         private readonly Lock _lock = new();

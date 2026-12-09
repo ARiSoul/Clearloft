@@ -24,6 +24,9 @@ public sealed partial class TreemapViewModel : ObservableObject
         HoverText = Loc.Get("Treemap_Empty");
     }
 
+    /// <summary>Raised when the content of the shown folder changed: the map must draw it again now.</summary>
+    public event Action? RedrawRequested;
+
     public ObservableCollection<TreemapCrumb> Path { get; } = [];
 
     [ObservableProperty]
@@ -56,6 +59,27 @@ public sealed partial class TreemapViewModel : ObservableObject
         DirectoryNode? shown = Focus;
         _scanRoot = root;
         ZoomTo(shown is null ? root : TreePath.Nearest(root, shown));
+    }
+
+    /// <summary>
+    /// Call it when a part of the tree changed in place. Draws the same folder again. When that folder left the tree,
+    /// shows the one with its path, or the nearest parent that still exists.
+    /// </summary>
+    public void Refresh()
+    {
+        if (_scanRoot is null || Focus is not { } shown)
+        {
+            return;
+        }
+
+        DirectoryNode current = TreePath.Nearest(_scanRoot, shown);
+        if (!ReferenceEquals(current, shown))
+        {
+            ZoomTo(current);
+        }
+
+        // Also after a zoom, which alone draws a moment later: until then the map would show the old folders.
+        RedrawRequested?.Invoke();
     }
 
     /// <summary>Shows the folder with this path, if it still exists. For a menu, which can stay open across a refresh.</summary>

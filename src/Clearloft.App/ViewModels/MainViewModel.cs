@@ -69,12 +69,22 @@ public sealed partial class MainViewModel : ObservableObject
         Treemap = treemap;
         Updates = updates;
         _scanRestart = new ScanRestart<ScanRequest>(ScanCommand, RescanRequest);
+        _folderUpdater = new FolderUpdater(
+            (path, ct) => FolderReader.ReadAsync(_scanner, path, ct),
+            () => _root,
+            () => IsScanning || Operation.IsRunning,
+            RunningTreeReader);
+        ItemActions.RefreshFolderRequested += OnRefreshFolderRequested;
         Operation.Completed += OnOperationCompleted;
         Operation.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OperationViewModel.IsRunning))
             {
                 RefreshCommand.NotifyCanExecuteChanged();
+                if (Operation.IsRunning)
+                {
+                    _folderUpdater.Cancel(); // The operation changes the disk, and a full refresh follows it.
+                }
             }
         };
 
@@ -107,7 +117,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Raised before a refresh swaps the rows of Folders and Largest files, so the window can save the scroll position
-    /// and the selection.
+    /// and the selection. A refresh of one folder swaps only the rows of Folders.
     /// </summary>
     public event Action? FolderRowsReplacing;
 
@@ -239,7 +249,15 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsRestartNeeded { get; set; }
 
-    partial void OnIsScanningChanged(bool value) => CanSearchFolders = (!value || IsRefreshing) && _root is not null;
+    partial void OnIsScanningChanged(bool value)
+    {
+        CanSearchFolders = (!value || IsRefreshing) && _root is not null;
+        ItemActions.IsScanning = value;
+        if (value)
+        {
+            _folderUpdater.Cancel(); // The scan reads that folder too.
+        }
+    }
 
     partial void OnSelectedLanguageIndexChanged(int value)
     {
@@ -388,6 +406,7 @@ public sealed partial class MainViewModel : ObservableObject
         InsertChildRows(root, depth: 0, index: 0);
         Treemap.SetRoot(root);
         ShowLargestFiles(result.LargestFiles);
+        AreListsOutdated = false;
         ShowStatistics(result);
 
         // The tree is final here; the Cleanup analysis after it only reads it.
@@ -445,6 +464,7 @@ public sealed partial class MainViewModel : ObservableObject
         Title = root.GetFullPath();
         SwapRows(rows, afterSort: false);
         ShowLargestFiles(result.LargestFiles);
+        AreListsOutdated = false;
         FolderRowsReplaced?.Invoke();
 
         if (IsFolderSearchActive)
@@ -514,13 +534,16 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>A task that still reads a tree off the UI thread, or null.</summary>
+    private Task? RunningTreeReader() => _treeReaders.Find(static t => !t.IsCompleted);
+
     /// <summary>
     /// Waits until no background task reads a tree: no search, row build or cleanup analysis. It does not cancel
     /// them. The caller continues on the UI thread, so no new one can start before its next await.
     /// </summary>
     private async Task WaitForTreeReadersAsync(CancellationToken ct)
     {
-        while (_treeReaders.Find(static t => !t.IsCompleted) is { } running)
+        while (RunningTreeReader() is { } running)
         {
             // WhenAny does not throw when the reader failed: that error is not one of the caller.
             await Task.WhenAny(running).WaitAsync(ct);
@@ -707,7 +730,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Shows the new rows, with the same folder selected. After a sort the list scrolls to it. After a refresh the
-    /// tree is new, so the folder is found by its path, and the window keeps the scroll position.
+    /// tree or a part of it is new, so the folder is found by its path, and the window keeps the scroll position.
     /// </summary>
     private void SwapRows(List<TreeRowViewModel> rows, bool afterSort)
     {
@@ -756,6 +779,7 @@ public sealed partial class MainViewModel : ObservableObject
         FileSearchClearRequested?.Invoke();
         ApplyFileView();
         Cleanup.Reset();
+        AreListsOutdated = false;
         Treemap.SetRoot(null);
     }
 

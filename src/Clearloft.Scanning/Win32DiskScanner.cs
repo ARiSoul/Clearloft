@@ -23,10 +23,7 @@ public sealed class Win32DiskScanner : IDiskScanner
         options ??= ScanOptions.Default;
 
         string root = PathUtil.NormalizeRoot(rootPath);
-        if (!Directory.Exists(root))
-        {
-            throw new DirectoryNotFoundException($"The folder '{root}' does not exist.");
-        }
+        ThrowIfMissing(root);
 
         var session = new ScanSession(new DirectoryNode(root, parent: null), options, cancellationToken);
         var stopwatch = Stopwatch.StartNew();
@@ -50,6 +47,10 @@ public sealed class Win32DiskScanner : IDiskScanner
         stopwatch.Stop();
         progress?.Report(session.Snapshot(stopwatch.Elapsed));
 
+        // A drive that was removed during the scan gives errors only in the folders that were not read yet. The rest
+        // looks like a good result with less space in use.
+        ThrowIfMissing(root);
+
         return new ScanResult(
             session.Root,
             session.GetLargestFiles(),
@@ -58,6 +59,14 @@ public sealed class Win32DiskScanner : IDiskScanner
         {
             LargeFiles = session.GetLargeFiles(),
         };
+    }
+
+    private static void ThrowIfMissing(string root)
+    {
+        if (!Directory.Exists(root))
+        {
+            throw new DirectoryNotFoundException($"The folder '{root}' does not exist.");
+        }
     }
 
     private static async Task ReportProgressAsync(

@@ -1,5 +1,18 @@
 namespace Clearloft.Core;
 
+/// <summary>What <see cref="TreeEditor.Apply"/> did to the tree.</summary>
+public enum FolderChange
+{
+    /// <summary>The tree is the same as before, and that is right for this read.</summary>
+    None,
+
+    /// <summary>The folder has its new content, or it left the tree.</summary>
+    Changed,
+
+    /// <summary>The folder was read, but the tree has no folder with its path. The tree is the same as before.</summary>
+    NotInTree,
+}
+
 /// <summary>
 /// Changes a scanned tree in place, for example after one folder is read again, and keeps the
 /// totals and the child order of every ancestor correct. Iterative, so very deep trees do not
@@ -7,6 +20,34 @@ namespace Clearloft.Core;
 /// </summary>
 public static class TreeEditor
 {
+    /// <summary>
+    /// Puts the result of <see cref="FolderReader.ReadAsync"/> into the tree. It finds the folder by its path, because
+    /// the tree can have changed during the read. A missing folder leaves the tree, but the root always stays.
+    /// </summary>
+    public static FolderChange Apply(DirectoryNode root, string path, FolderRead read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        DirectoryNode? target = TreePath.Find(root, path);
+        switch (read)
+        {
+            case { Outcome: FolderReadOutcome.Updated, Fresh: { } fresh }:
+                if (target is null)
+                {
+                    return FolderChange.NotInTree;
+                }
+
+                Replace(target, fresh);
+                return FolderChange.Changed;
+
+            case { Outcome: FolderReadOutcome.Removed } when target is { Parent: not null }:
+                Remove(target);
+                return FolderChange.Changed;
+
+            default:
+                return FolderChange.None;
+        }
+    }
+
     /// <summary>
     /// Puts the content of <paramref name="fresh"/>, the root of an aggregated scan, into
     /// <paramref name="target"/>. The target keeps its identity, name and parent. It takes the own
