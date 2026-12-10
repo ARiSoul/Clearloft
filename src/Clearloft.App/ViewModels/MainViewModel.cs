@@ -3,7 +3,6 @@ using Clearloft.App.Services;
 using Clearloft.Core;
 using Clearloft.Core.Lists;
 using Clearloft.Localization;
-using Clearloft.Scanning;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -47,8 +46,11 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly FilteredList<LargestFileViewModel> _visibleFiles = new();
     private string _fileQuery = string.Empty;
 
+    /// <param name="scanner">Scans a drive or a folder for a new scan and a full refresh.</param>
+    /// <param name="readFolder">Reads one folder again. See <see cref="FolderUpdater"/>.</param>
     public MainViewModel(
         IDiskScanner scanner,
+        Func<string, string, CancellationToken, Task<FolderRead>> readFolder,
         IDriveService driveService,
         IFolderPicker folderPicker,
         ISettingsStore settings,
@@ -73,7 +75,7 @@ public sealed partial class MainViewModel : ObservableObject
         Follow = follow;
         _scanRestart = new ScanRestart<ScanRequest>(ScanCommand, RescanRequest);
         _folderUpdater = new FolderUpdater(
-            (scannedRoot, path, ct) => FolderReader.ReadAsync(_scanner, scannedRoot, path, ct),
+            readFolder,
             () => _root,
             () => IsScanning || Operation.IsRunning,
             RunningTreeReader);

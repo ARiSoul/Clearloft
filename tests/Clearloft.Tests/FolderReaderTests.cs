@@ -112,9 +112,9 @@ public sealed class FolderReaderTests
         Assert.Null(read.Fresh);
     }
 
-    /// <summary>The scanner of the app, which picks one of the two scanners.</summary>
+    /// <summary>With the folder scanner, as in the app.</summary>
     private static Task<FolderRead> ReadAsync(TempTree tree, string relativePath) => FolderReader.ReadAsync(
-        new AutoDiskScanner(new Win32DiskScanner(), new MftDiskScanner()),
+        new Win32DiskScanner(),
         tree.Root,
         tree.Root + @"\" + relativePath,
         CancellationToken.None);

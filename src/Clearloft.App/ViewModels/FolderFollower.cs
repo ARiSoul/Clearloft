@@ -37,7 +37,10 @@ public sealed class FolderFollower
         _bar.Stopped += End;
     }
 
-    /// <summary>Raised when a follow ended: the user stopped it, another one replaced it, or its folder is gone.</summary>
+    /// <summary>
+    /// Raised when a follow ended: the user stopped it, another one replaced it, its folder is gone, or an unexpected
+    /// error ended it.
+    /// </summary>
     public event Action? Ended;
 
     /// <summary>

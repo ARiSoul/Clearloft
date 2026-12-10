@@ -114,6 +114,10 @@ public partial class App : Application
         services.AddSingleton<Win32DiskScanner>();
         services.AddSingleton<MftDiskScanner>();
         services.AddSingleton<IDiskScanner, AutoDiskScanner>();
+
+        // One folder is always read with the folder scanner: the MFT scanner reads a whole drive.
+        services.AddSingleton<Func<string, string, CancellationToken, Task<FolderRead>>>(provider =>
+            (scannedRoot, path, ct) => FolderReader.ReadAsync(provider.GetRequiredService<Win32DiskScanner>(), scannedRoot, path, ct));
         services.AddSingleton<IDriveService, DriveService>();
 
         services.AddSingleton<IRuleCatalogSource, DefaultRuleCatalogSource>();

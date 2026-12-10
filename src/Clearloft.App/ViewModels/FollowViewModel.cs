@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Clearloft.App.ViewModels;
 
 /// <summary>
-/// The bar above the folder tree while Clearloft follows a folder: how much space on disk it uses and how that changed
+/// The bar above the tabs while Clearloft follows a folder: how much space on disk it uses and how that changed
 /// since the first read. This type has no UI dependency: the tests compile it directly.
 /// </summary>
 public sealed partial class FollowViewModel : ObservableObject

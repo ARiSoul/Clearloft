@@ -14,7 +14,8 @@ public sealed partial class MainViewModel
     private FolderRefresh? _folderRefresh;
 
     /// <summary>
-    /// True when a folder was refreshed after the last full result. Largest files and Cleanup still show that result.
+    /// True when the refresh or the follow of a folder changed the tree after the last full result. Largest files and
+    /// Cleanup still show that result.
     /// </summary>
     [ObservableProperty]
     public partial bool AreListsOutdated { get; private set; }
@@ -46,7 +47,6 @@ public sealed partial class MainViewModel
             return;
         }
 
-        AreListsOutdated = true;
         if (change is null)
         {
             // The folder is the same as before, but a follow can have left the rows unsorted.
@@ -54,6 +54,7 @@ public sealed partial class MainViewModel
             return;
         }
 
+        AreListsOutdated = true;
         _treeReaders.Clear(); // All have ended, and the result of a task can hold old folders.
         FolderRowsReplacing?.Invoke();
         _expanded = TreePath.LocateAll(root, _expanded);

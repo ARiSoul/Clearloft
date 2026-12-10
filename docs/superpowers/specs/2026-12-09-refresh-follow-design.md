@@ -70,6 +70,7 @@ Following: C:\Users\…\OneDrive\Photos                    [Stop]
 
 - The value to watch is **On disk**. **Size** does not go down when OneDrive keeps a file in the cloud only.
 - After an MFT scan, a folder refresh uses the folder scanner, which counts every hard link. Folders such as `WinSxS` then show more than before. A full refresh corrects it. The README says this.
+- The folder scanner cannot open some folders that the MFT scan sees. After an MFT scan, a folder that holds a subfolder without access can then show less than before. This space was not freed. A full refresh corrects it. The README says this.
 
 ## Constraints
 

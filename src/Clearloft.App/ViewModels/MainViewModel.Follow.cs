@@ -79,12 +79,12 @@ public sealed partial class MainViewModel
             return;
         }
 
-        AreListsOutdated = true;
         if (change is null)
         {
             return; // The folder is the same as before.
         }
 
+        AreListsOutdated = true;
         _treeReaders.Clear(); // All have ended, and the result of a task can hold old folders.
         _expanded = FolderRowSync.Update(
             Rows,

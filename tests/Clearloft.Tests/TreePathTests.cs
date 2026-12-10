@@ -24,6 +24,23 @@ public sealed class TreePathTests
     }
 
     [Fact]
+    public void FindExact_does_not_ignore_case_below_the_root()
+    {
+        var root = new DirectoryNode(@"C:\Data", null);
+        DirectoryNode lower = root.AddChild("foo");
+        DirectoryNode sub = lower.AddChild("Sub");
+        TreeAggregator.ComputeTotals(root);
+
+        Assert.Same(lower, TreePath.Find(root, @"C:\Data\Foo"));
+        Assert.Null(TreePath.FindExact(root, @"C:\Data\Foo"));
+        Assert.Null(TreePath.FindExact(root, @"C:\Data\Foo\Sub"));
+        Assert.Null(TreePath.FindExact(root, @"C:\Data\foo\sub"));
+        Assert.Same(sub, TreePath.FindExact(root, @"C:\Data\foo\Sub"));
+        Assert.Same(sub, TreePath.FindExact(root, @"c:\data\foo\Sub"));
+        Assert.Same(root, TreePath.FindExact(root, root.GetFullPath()));
+    }
+
+    [Fact]
     public void Find_returns_null_outside_the_tree()
     {
         var folder = new DirectoryNode(@"C:\Photos", null);

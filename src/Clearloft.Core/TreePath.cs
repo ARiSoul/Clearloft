@@ -3,7 +3,7 @@ namespace Clearloft.Core;
 /// <summary>
 /// Finds folders in a scan tree by their path. After a tree changes, the old folder objects
 /// can be gone. Their path is still enough to find the same folder again.
-/// A name matches by ordinal first, then by ordinal ignoring case.
+/// A name matches by ordinal first, then by ordinal ignoring case. Only <see cref="FindExact"/> does not ignore case.
 /// </summary>
 public static class TreePath
 {
@@ -12,7 +12,18 @@ public static class TreePath
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(fullPath);
-        return Walk(root, fullPath, null, out bool complete) is { } node && complete ? node : null;
+        return Walk(root, fullPath, null, exactNames: false, out bool complete) is { } node && complete ? node : null;
+    }
+
+    /// <summary>
+    /// Like <see cref="Find"/>, but every name below the root must be equal in case too. For code that changes the
+    /// folder it finds: in a case-sensitive directory, "Foo" and "foo" are two folders.
+    /// </summary>
+    public static DirectoryNode? FindExact(DirectoryNode root, string fullPath)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(fullPath);
+        return Walk(root, fullPath, null, exactNames: true, out bool complete) is { } node && complete ? node : null;
     }
 
     /// <summary>The folder with the same path as <paramref name="old"/> below <paramref name="root"/>, or null.</summary>
@@ -27,7 +38,7 @@ public static class TreePath
     {
         ArgumentNullException.ThrowIfNull(root);
         ArgumentNullException.ThrowIfNull(old);
-        return Walk(root, old.GetFullPath(), null, out _) ?? root;
+        return Walk(root, old.GetFullPath(), null, exactNames: false, out _) ?? root;
     }
 
     /// <summary>
@@ -44,7 +55,7 @@ public static class TreePath
         var found = new HashSet<DirectoryNode>();
         foreach (DirectoryNode node in old)
         {
-            if (Walk(root, node.GetFullPath(), lookups, out bool complete) is { } match && complete)
+            if (Walk(root, node.GetFullPath(), lookups, exactNames: false, out bool complete) is { } match && complete)
             {
                 found.Add(match);
             }
@@ -57,7 +68,8 @@ public static class TreePath
     /// Goes down from the root as far as the path matches. Returns the deepest folder that matches,
     /// or null when the path is not below the root. <paramref name="complete"/> says that every name matched.
     /// </summary>
-    private static DirectoryNode? Walk(DirectoryNode root, string fullPath, Dictionary<DirectoryNode, ChildLookup>? lookups, out bool complete)
+    private static DirectoryNode? Walk(
+        DirectoryNode root, string fullPath, Dictionary<DirectoryNode, ChildLookup>? lookups, bool exactNames, out bool complete)
     {
         complete = false;
         if (!TryGetRest(root.Name, fullPath, out string rest))
@@ -69,7 +81,7 @@ public static class TreePath
         foreach (string name in rest.Split(Separators, StringSplitOptions.RemoveEmptyEntries))
         {
             DirectoryNode? child = FindChild(current, name, lookups);
-            if (child is null)
+            if (child is null || (exactNames && !string.Equals(child.Name, name, StringComparison.Ordinal)))
             {
                 return current;
             }

@@ -22,6 +22,7 @@ public sealed class FolderUpdater(
     /// <summary>Discards the read that runs, if any. Call it when a scan or a file operation starts.</summary>
     public void Cancel() => _cts?.Cancel();
 
+    /// <param name="path">The full path of a folder of the tree, with the names as the tree has them.</param>
     /// <param name="changed">
     /// Runs in the same step as the change of the tree: it must show the new tree everywhere. The change is null when the
     /// folder was read and is the same as before: the tree then keeps all its folders.
@@ -51,7 +52,7 @@ public sealed class FolderUpdater(
             // another read, which then cancels this one.
             previous?.Cancel();
             cts.Token.ThrowIfCancellationRequested();
-            if (TreePath.Find(root, path) is null)
+            if (TreePath.FindExact(root, path) is null)
             {
                 return FolderReadOutcome.Removed;
             }
@@ -74,8 +75,9 @@ public sealed class FolderUpdater(
                 throw new OperationCanceledException();
             }
 
-            // By path and only now: the tree can have changed during the read.
-            if (TreePath.Find(root, path) is not { } target)
+            // By path and only now: the tree can have changed during the read. By the exact names: the result of "Foo" must
+            // not change "foo", which can be another folder.
+            if (TreePath.FindExact(root, path) is not { } target)
             {
                 return FolderReadOutcome.Removed;
             }

@@ -144,12 +144,12 @@ Use these to see a change in space without a new scan. A new scan, from a drive 
 
 - **Refresh:** choose **Refresh** at the top, or press **F5** in the Disk view. Clearloft reads everything again. It keeps the open folders, the selection, the scroll position, the sort, the search text and the folder shown in **Map**. The old results stay on screen until the new ones are ready. If you cancel, or the refresh fails, you keep the old results.
 - **Refresh this folder:** right-click a folder in **Folders** or **Map**, then choose **Refresh this folder**. Clearloft reads only that folder and corrects the totals of the folders above it. **Largest files** and **Cleanup** keep the result of the last full scan, and show a note that says so. Choose **Refresh** to update them.
-- **Follow this folder:** right-click a folder, then choose **Follow this folder**. Clearloft reads the folder again every few seconds. A bar above the tabs shows the space on disk and how much less or more it is since the first read. Choose **Stop** to end it. The follow pauses while the window is minimised or the **Memory** view shows. It reads again when you come back. You can follow one folder at a time. You cannot follow a whole drive, but you can follow a folder that you scanned: choose it from the menu of the **Refresh** button.
+- **Follow this folder:** right-click a folder, then choose **Follow this folder**. Clearloft reads the folder again every few seconds. A bar above the tabs shows the space on disk and how much less or more it is since the first read. Choose **Stop** to end it. The follow pauses while the window is minimised or the **Memory** view shows. It also pauses during a scan, a refresh or a file operation. It reads again when the pause ends. You can follow one folder at a time. You cannot follow a whole drive, but you can follow a folder that you scanned: choose it from the menu of the **Refresh** button.
 
 Example: your photos are in OneDrive, and you choose **Free up space** in File Explorer. Follow the folder and watch **On disk** go down. **Size** stays the same, because the files stay in the cloud with their full size.
 
 > [!NOTE]
-> After a fast MFT scan, **Refresh this folder** and **Follow this folder** use the folder scan, which counts every hard link. Folders such as `WinSxS` then show more than before. Choose **Refresh** to read the whole drive again and correct them.
+> After a fast MFT scan, **Refresh this folder** and **Follow this folder** use the folder scan, which counts every hard link. Folders such as `WinSxS` then show more than before. The folder scan also cannot open some folders that the MFT scan sees. A folder that holds a subfolder without access can then show less than before: this space was not freed. Choose **Refresh** to read the whole drive again and correct them.
 
 ### Search, filters and sorting
 

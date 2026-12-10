@@ -314,6 +314,37 @@ public sealed class FolderUpdaterTests
         Assert.Equal(0, fixture.Changes);
     }
 
+    /// <summary>In a case-sensitive directory, "A" and "a" are two folders. The path is of "a".</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_folder_whose_name_differs_only_in_case_is_not_changed(bool leavesDuringRead)
+    {
+        using var fixture = new Fixture();
+        DirectoryNode other = fixture.Root!.AddChild("A");
+        other.SetOwnFiles(7, 7, 1);
+        TreeAggregator.ComputeTotals(fixture.Root);
+        DirectoryNode folder = fixture.Root.Children.Single(static c => c.Name == "a");
+
+        if (!leavesDuringRead)
+        {
+            TreeEditor.Remove(folder);
+        }
+
+        Task<FolderReadOutcome> update = fixture.Start();
+        if (leavesDuringRead)
+        {
+            TreeEditor.Remove(folder);
+            fixture.EndRead(0, new FolderRead(FolderReadOutcome.Removed, null));
+        }
+
+        await AssertOutcome(FolderReadOutcome.Removed, update);
+        Assert.Equal(leavesDuringRead ? 1 : 0, fixture.Reads.Count);
+        Assert.Equal(0, fixture.Changes);
+        Assert.Contains(other, fixture.Root.Children);
+        Assert.Equal(57, fixture.Root.TotalAllocatedBytes);
+    }
+
     [Fact]
     public void A_caller_that_reads_again_inside_the_cancel_leaves_one_active_read()
     {
