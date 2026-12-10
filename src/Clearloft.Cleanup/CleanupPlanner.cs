@@ -91,9 +91,10 @@ public sealed class CleanupPlanner(ICleanupEnvironment environment)
 
             try
             {
-                foreach (string entry in Directory.EnumerateFileSystemEntries(folder))
+                // The exact form, or a folder named "cache." would list the entries of "cache".
+                foreach (string entry in Directory.EnumerateFileSystemEntries(ExactPath.ToExtended(folder)))
                 {
-                    builder.Add(entry);
+                    builder.Add(Path.Join(folder, Path.GetFileName(entry)));
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -108,10 +109,11 @@ public sealed class CleanupPlanner(ICleanupEnvironment environment)
     /// <summary>Plans the removal of files or folders the user picked by hand.</summary>
     public CleanupPlan BuildPlanForPaths(IEnumerable<string> paths)
     {
-        // Shortest first, so a folder comes before anything inside it.
+        // Shortest first, so a folder comes before anything inside it. Only a separator at the end goes: Path.GetFullPath
+        // would also drop a dot or a space at the end of a name, and "twin." would become "twin".
         List<string> ordered = paths
             .Where(static p => !string.IsNullOrWhiteSpace(p))
-            .Select(static p => Path.IsPathFullyQualified(p) ? Normalize(p) : p)
+            .Select(static p => Path.TrimEndingDirectorySeparator(p))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(static p => p.Length)
             .ToList();
@@ -147,9 +149,13 @@ public sealed class CleanupPlanner(ICleanupEnvironment environment)
         return false;
     }
 
+    /// <summary>
+    /// True when the path may be removed. The path must be in the plain form the scan gives, because it is removed by
+    /// its exact name. The checks also use the form Windows would trim it to, so "C:\Windows.\x" is refused too.
+    /// </summary>
     public bool IsSafeTarget(string path, TargetPolicy policy = TargetPolicy.Rules)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+        if (string.IsNullOrWhiteSpace(path) || !ExactPath.IsPlain(Path.TrimEndingDirectorySeparator(path)))
         {
             return false;
         }

@@ -133,7 +133,14 @@ public sealed partial class OperationViewModel : ObservableObject
             parts.Add(Loc.Format("Op_Rejected", result.ItemsRejected));
         }
 
-        ShowMessage(string.Join(" ", parts), result.Cancelled || failed > 0 || result.ItemsRejected > 0);
+        if (result.ItemsNotRecyclable > 0)
+        {
+            parts.Add(Loc.Format("Op_NotRecyclable", result.ItemsNotRecyclable));
+        }
+
+        ShowMessage(
+            string.Join(" ", parts),
+            result.Cancelled || failed > 0 || result.ItemsRejected > 0 || result.ItemsNotRecyclable > 0);
     }
 
     private void ShowMessage(string text, bool hasProblems)

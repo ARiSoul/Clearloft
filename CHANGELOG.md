@@ -14,6 +14,10 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 - A cleanup no longer closes the open folders.
 
+### Fixed
+
+- Deleting a file or folder whose name ends in a dot or a space (for example `twin.`) could delete another one with the same name without the dot (`twin`). Clearloft now deletes the exact item. The Recycle Bin cannot take such an item, so Clearloft leaves it and says to use **Delete permanently**.
+
 ## [0.1.7] - 2026-12-03
 
 ### Fixed

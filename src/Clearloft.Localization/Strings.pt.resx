@@ -204,6 +204,9 @@ Fecha antes os browsers e as ferramentas de desenvolvimento. Os ficheiros em uso
   <data name="Op_Rejected" xml:space="preserve">
     <value>Ignorei {0:N0} caminho(s) protegido(s).</value>
   </data>
+  <data name="Op_NotRecyclable" xml:space="preserve">
+    <value>{0:N0} item(ns) ficaram, porque um nome no caminho acaba em ponto ou espaço. A Reciclagem não os aceita. Usa Eliminar definitivamente.</value>
+  </data>
   <data name="Op_Cancelled" xml:space="preserve">
     <value>Cancelado. Parte da seleção pode já ter sido removida.</value>
   </data>

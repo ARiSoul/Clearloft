@@ -204,6 +204,9 @@ Close your browsers and development tools first. Files in use stay where they ar
   <data name="Op_Rejected" xml:space="preserve">
     <value>{0:N0} protected path(s) were skipped.</value>
   </data>
+  <data name="Op_NotRecyclable" xml:space="preserve">
+    <value>{0:N0} item(s) stayed, because a name in their path ends in a dot or a space. The Recycle Bin cannot take them. Use Delete permanently.</value>
+  </data>
   <data name="Op_Cancelled" xml:space="preserve">
     <value>Cancelled. Part of the selection may already be removed.</value>
   </data>
