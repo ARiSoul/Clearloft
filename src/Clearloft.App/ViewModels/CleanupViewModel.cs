@@ -179,7 +179,7 @@ public sealed partial class CleanupViewModel : ObservableObject
     /// <summary>A folder opens in File Explorer; a file opens its folder, with the file selected.</summary>
     private void OpenInExplorer(string path)
     {
-        if (File.Exists(path))
+        if (File.Exists(ExactPath.ToExtended(path)))
         {
             _shell.ShowInExplorer(path);
         }

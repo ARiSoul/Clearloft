@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using Clearloft.Core;
 using Clearloft.Localization;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -115,18 +116,25 @@ public sealed class ShellService : IShellService
 
     public void OpenFolder(string path)
     {
-        if (Directory.Exists(path))
+        // Explorer drops a dot or a space at the end of a name, so it gets the nearest folder without one.
+        (string target, _) = ExactPath.ForExplorer(path);
+        if (Directory.Exists(ExactPath.ToExtended(path)) && Directory.Exists(target))
         {
-            StartExplorer($"\"{path}\"");
+            StartExplorer($"\"{target}\"");
         }
     }
 
     public void ShowInExplorer(string path)
     {
-        if (File.Exists(path) || Directory.Exists(path))
+        string exact = ExactPath.ToExtended(path);
+        if (!File.Exists(exact) && !Directory.Exists(exact))
         {
-            StartExplorer($"/select,\"{path}\"");
+            return;
         }
+
+        // For "twin." Explorer would select "twin": open the nearest folder without such a name, and select nothing.
+        (string target, bool select) = ExactPath.ForExplorer(path);
+        StartExplorer(select ? $"/select,\"{target}\"" : $"\"{target}\"");
     }
 
     public void CopyToClipboard(string text)

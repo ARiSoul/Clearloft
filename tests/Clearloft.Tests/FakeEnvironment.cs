@@ -42,6 +42,13 @@ internal sealed class FakeEnvironment : ICleanupEnvironment
         return result.ToString();
     }
 
+    /// <summary>This computer is "MYPC" (also "mypc.home.lan"), plus the loopback names.</summary>
+    public bool IsThisComputer(string host) =>
+        host is "." || host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
+        host.StartsWith("127.", StringComparison.Ordinal) || host is "::1" ||
+        host.Equals("MYPC", StringComparison.OrdinalIgnoreCase) ||
+        host.Equals("mypc.home.lan", StringComparison.OrdinalIgnoreCase);
+
     public bool AnyFile(string directory, string pattern) =>
         _files.TryGetValue(directory, out string[]? files) &&
         files.Any(f => FileSystemName.MatchesSimpleExpression(pattern, f));

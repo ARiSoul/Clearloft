@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using Clearloft.Core;
 
 namespace Clearloft.Cleanup;
 
@@ -22,7 +23,8 @@ public sealed record CleanupResult(
     long FilesDeleted,
     long FilesFailed,
     long BytesFreed,
-    bool Cancelled);
+    bool Cancelled,
+    int ItemsNotRecyclable = 0);
 
 public interface ICleanupExecutor
 {
@@ -127,7 +129,8 @@ public sealed class CleanupExecutor(CleanupPlanner planner) : ICleanupExecutor
             counters.FilesDeleted,
             counters.FilesFailed,
             counters.BytesFreed,
-            cancelled);
+            cancelled,
+            counters.ItemsNotRecyclable);
     }
 
     private static bool Recycle(IReadOnlyList<string> targets, nint ownerWindow, DeleteCounters counters, CancellationToken cancellationToken)
@@ -139,8 +142,16 @@ public sealed class CleanupExecutor(CleanupPlanner planner) : ICleanupExecutor
                 return true;
             }
 
+            // The shell has no exact form: it would send "twin" to the Recycle Bin for "twin.". Leave such an item.
+            if (ExactPath.HasTrimmedName(path))
+            {
+                counters.ItemNotRecyclable();
+                continue;
+            }
+
             int result = ShellOperations.RecycleOne(path, ownerWindow);
-            bool gone = !File.Exists(path) && !Directory.Exists(path);
+            string exact = ExactPath.ToExtended(path);
+            bool gone = !File.Exists(exact) && !Directory.Exists(exact);
             counters.ItemFinished(result == 0 && gone);
         }
 
@@ -168,6 +179,7 @@ internal sealed class DeleteCounters
 {
     private int _itemsDone;
     private int _itemsFailed;
+    private int _itemsNotRecyclable;
     private long _filesDeleted;
     private long _filesFailed;
     private long _bytesFreed;
@@ -175,6 +187,9 @@ internal sealed class DeleteCounters
     public int ItemsDone => Volatile.Read(ref _itemsDone);
 
     public int ItemsFailed => Volatile.Read(ref _itemsFailed);
+
+    /// <summary>Items left because a name in their path ends in a dot or a space.</summary>
+    public int ItemsNotRecyclable => Volatile.Read(ref _itemsNotRecyclable);
 
     public long FilesDeleted => Interlocked.Read(ref _filesDeleted);
 
@@ -194,6 +209,8 @@ internal sealed class DeleteCounters
         }
     }
 
+    public void ItemNotRecyclable() => Interlocked.Increment(ref _itemsNotRecyclable);
+
     public void FileDeleted(long bytes)
     {
         Interlocked.Increment(ref _filesDeleted);
@@ -203,7 +220,7 @@ internal sealed class DeleteCounters
     public void FileFailed() => Interlocked.Increment(ref _filesFailed);
 
     public CleanupProgress Snapshot(int total) =>
-        new(ItemsDone + ItemsFailed, total, FilesDeleted, BytesFreed);
+        new(ItemsDone + ItemsFailed + ItemsNotRecyclable, total, FilesDeleted, BytesFreed);
 }
 
 /// <summary>
@@ -223,6 +240,8 @@ internal static class PermanentDeleter
     /// <returns>True if the path no longer exists.</returns>
     public static bool Delete(string path, DeleteCounters counters, CancellationToken cancellationToken)
     {
+        // The exact form, or "twin." would delete "twin". Entries listed below it keep the form.
+        path = ExactPath.ToExtended(path);
         FileSystemInfo? item = GetInfo(path);
         if (item is null)
         {

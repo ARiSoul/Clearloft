@@ -204,6 +204,9 @@ Cierra antes los navegadores y las herramientas de desarrollo. Los archivos en u
   <data name="Op_Rejected" xml:space="preserve">
     <value>Se omitieron {0:N0} ruta(s) protegida(s).</value>
   </data>
+  <data name="Op_NotRecyclable" xml:space="preserve">
+    <value>{0:N0} elemento(s) se quedaron, porque un nombre de su ruta termina en un punto o un espacio. La papelera no los acepta. Usa Eliminar definitivamente.</value>
+  </data>
   <data name="Op_Cancelled" xml:space="preserve">
     <value>Cancelado. Parte de la selección puede estar ya eliminada.</value>
   </data>
