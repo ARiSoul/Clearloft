@@ -47,7 +47,7 @@ For the follow, Clearloft reads the folder again at intervals. Change notificati
 - **Refresh this folder** in the menu of a folder, in Folders and in Map. Not on the "N files" row.
 - Clearloft reads only that folder with the folder scanner, replaces its part of the tree, and corrects the totals of every folder above it.
 - If the folder no longer exists, it leaves the tree. If it cannot be read (access denied), the old numbers stay. The status line says which of the two happened.
-- Folders and Map update. **Largest files** and **Cleanup** keep the data of the last full scan and show a note: "Some folders were refreshed after this list was made. Choose Refresh to update it."
+- Folders and Map update. **Largest files** and **Cleanup** keep the data of the last full scan. When the read changed the tree, they show a note: "Some folders were refreshed after this list was made. Choose Refresh to update it."
 
 ## Follow this folder
 
