@@ -85,6 +85,28 @@ public static class ExactPath
         return false;
     }
 
+    /// <summary>
+    /// What to show in File Explorer for a path. Explorer has no exact form: for "twin." it would show "twin". When a
+    /// name in the path would be trimmed, this gives the nearest folder above it with no such name, to open without
+    /// selecting anything.
+    /// </summary>
+    public static (string Path, bool Select) ForExplorer(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        if (!HasTrimmedName(path))
+        {
+            return (path, true);
+        }
+
+        string? current = Path.GetDirectoryName(path);
+        while (current is not null && HasTrimmedName(current))
+        {
+            current = Path.GetDirectoryName(current);
+        }
+
+        return (current ?? Path.GetPathRoot(path) ?? path, false);
+    }
+
     private static bool IsPrefixed(string path) =>
         path.StartsWith(ExtendedPrefix, StringComparison.Ordinal) ||
         path.StartsWith(DevicePrefix, StringComparison.Ordinal) ||

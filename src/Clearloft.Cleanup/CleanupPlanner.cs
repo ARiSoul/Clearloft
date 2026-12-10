@@ -160,6 +160,11 @@ public sealed class CleanupPlanner(ICleanupEnvironment environment)
             return false;
         }
 
+        if (IsShareOnThisComputer(path))
+        {
+            return false; // \\localhost\C$\Windows is C:\Windows, out of sight of the checks below.
+        }
+
         string full = Normalize(path);
         string? root = Path.GetPathRoot(full);
         if (root is null || full.Length <= Normalize(root).Length)
@@ -191,6 +196,26 @@ public sealed class CleanupPlanner(ICleanupEnvironment environment)
             .Select(environment.Expand)
             .Where(static p => !p.Contains('%', StringComparison.Ordinal) && Path.IsPathFullyQualified(p))
             .Select(Normalize);
+
+    private bool IsShareOnThisComputer(string path)
+    {
+        if (!path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        int end = path.IndexOf('\\', 2);
+        string host = end < 0 ? path[2..] : path[2..end];
+
+        // Windows also takes decorated hosts, such as "localhost$NOCSC$" or "server@SSL@443", and they can lead back
+        // here. Refuse them all, and a host with no name. A dot at the end of a name changes nothing.
+        if (host.Length == 0 || host.Contains('$') || host.Contains('@'))
+        {
+            return true;
+        }
+
+        return environment.IsThisComputer(host.TrimEnd('.') is { Length: > 0 } trimmed ? trimmed : host);
+    }
 
     private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 

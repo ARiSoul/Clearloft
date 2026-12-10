@@ -17,6 +17,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 ### Fixed
 
 - Deleting a file or folder whose name ends in a dot or a space (for example `twin.`) could delete another one with the same name without the dot (`twin`). Clearloft now deletes the exact item. The Recycle Bin cannot take such an item, so Clearloft leaves it and says to use **Delete permanently**.
+- **Show in File Explorer** on such an item could select the other one. Clearloft now opens the folder that holds it.
+- Clearloft could remove items through a share on this computer, such as `\\localhost\C$\Windows`, which the checks for protected folders did not see. It now refuses that.
 
 ## [0.1.7] - 2026-12-03
 

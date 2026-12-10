@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.NetworkInformation;
 using Clearloft.Core;
 
 namespace Clearloft.Cleanup;
@@ -13,11 +15,61 @@ public interface ICleanupEnvironment
 
     /// <summary>The current time, to measure how old a file is.</summary>
     DateTime UtcNow => DateTime.UtcNow;
+
+    /// <summary>
+    /// True when the host of a UNC path is this computer: a loopback name or address, the computer name, or one of its
+    /// own addresses. A share there leads to a local folder, such as \\localhost\C$\Windows.
+    /// </summary>
+    bool IsThisComputer(string host);
 }
 
 public sealed class SystemCleanupEnvironment : ICleanupEnvironment
 {
+    private const string Ipv6LiteralSuffix = ".ipv6-literal.net";
+
     public string Expand(string path) => Environment.ExpandEnvironmentVariables(path);
+
+    public bool IsThisComputer(string host)
+    {
+        if (string.IsNullOrEmpty(host))
+        {
+            return false;
+        }
+
+        if (host is "." || Same(host, "localhost"))
+        {
+            return true;
+        }
+
+        // Windows writes an IPv6 address in a UNC path as "fe80--1s4.ipv6-literal.net".
+        string name = host.EndsWith(Ipv6LiteralSuffix, StringComparison.OrdinalIgnoreCase)
+            ? host[..^Ipv6LiteralSuffix.Length].ToLowerInvariant().Replace('-', ':').Replace('s', '%')
+            : host;
+        if (IPAddress.TryParse(name, out IPAddress? address))
+        {
+            return IsOwnAddress(address);
+        }
+
+        if (Same(host, Environment.MachineName))
+        {
+            return true;
+        }
+
+        try
+        {
+            if (Same(host, Dns.GetHostName()))
+            {
+                return true;
+            }
+
+            IPGlobalProperties properties = IPGlobalProperties.GetIPGlobalProperties();
+            return properties.DomainName.Length > 0 && Same(host, $"{properties.HostName}.{properties.DomainName}");
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or NetworkInformationException)
+        {
+            return true; // Unknown: treat it as this computer, so nothing is removed through it.
+        }
+    }
 
     public bool AnyFile(string directory, string pattern)
     {
@@ -30,6 +82,33 @@ public sealed class SystemCleanupEnvironment : ICleanupEnvironment
             return false;
         }
     }
+
+    private static bool IsOwnAddress(IPAddress address)
+    {
+        if (address.IsIPv4MappedToIPv6)
+        {
+            address = address.MapToIPv4();
+        }
+
+        if (IPAddress.IsLoopback(address) || address.Equals(IPAddress.Any) || address.Equals(IPAddress.IPv6Any))
+        {
+            return true;
+        }
+
+        byte[] bytes = address.GetAddressBytes();
+        try
+        {
+            return NetworkInterface.GetAllNetworkInterfaces()
+                .SelectMany(static n => n.GetIPProperties().UnicastAddresses)
+                .Any(u => u.Address.GetAddressBytes().AsSpan().SequenceEqual(bytes));
+        }
+        catch (NetworkInformationException)
+        {
+            return true; // Unknown: treat it as this computer, so nothing is removed through it.
+        }
+    }
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>A folder, or for an old-files rule a file (then <see cref="Node"/> is the folder that holds it).</summary>
