@@ -23,7 +23,12 @@ public sealed class DirectoryNode
     /// <summary>Folder name. For the scan root, this is the full root path.</summary>
     public string Name { get; }
 
-    public DirectoryNode? Parent { get; }
+    /// <summary>
+    /// The parent folder. Only <see cref="TreeEditor"/> changes it, when it moves the children of a
+    /// freshly read folder into the existing tree. A folder that left the tree keeps its old parent,
+    /// but not its children.
+    /// </summary>
+    public DirectoryNode? Parent { get; internal set; }
 
     /// <summary>Subfolders. After <see cref="TreeAggregator.ComputeTotals"/>, sorted by space on disk, largest first.</summary>
     public IReadOnlyList<DirectoryNode> Children => _children switch
@@ -134,13 +139,22 @@ public sealed class DirectoryNode
             return;
         }
 
-        Array.Sort(array, static (a, b) =>
-        {
-            int bySize = b.TotalAllocatedBytes.CompareTo(a.TotalAllocatedBytes);
-            return bySize != 0 ? bySize : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
-        });
+        Array.Sort(array, CompareBySpaceOnDisk);
         _children = array;
     }
+
+    /// <summary>Largest space on disk first, then by name.</summary>
+    internal static int CompareBySpaceOnDisk(DirectoryNode a, DirectoryNode b)
+    {
+        int bySize = b.TotalAllocatedBytes.CompareTo(a.TotalAllocatedBytes);
+        return bySize != 0 ? bySize : StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name);
+    }
+
+    /// <summary>Stores an array that is already sorted. The caller passes a new array, never one that is in use.</summary>
+    internal void ReplaceChildren(DirectoryNode[] sortedChildren) => _children = sortedChildren;
+
+    /// <summary>Only for a folder that left the tree. The totals stay.</summary>
+    internal void ClearChildren() => _children = null;
 }
 
 public enum DirectoryReadError

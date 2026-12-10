@@ -84,16 +84,20 @@ public sealed partial class CleanupViewModel : ObservableObject
 
     public void Reset()
     {
-        Groups.Clear();
+        ClearGroups();
         Summary = Loc.Get("Cleanup_Idle");
         UpdateSelection();
     }
 
     /// <param name="largeFiles">The large files of the scan, for the old-files rule.</param>
-    public async Task AnalyzeAsync(DirectoryNode root, IReadOnlyList<LargestFile> largeFiles)
+    /// <param name="keepUntilReady">True after a refresh: the old groups show until the new ones are ready.</param>
+    public async Task AnalyzeAsync(DirectoryNode root, IReadOnlyList<LargestFile> largeFiles, bool keepUntilReady = false)
     {
-        Groups.Clear();
-        Summary = Loc.Get("Cleanup_Searching");
+        if (!keepUntilReady)
+        {
+            ClearGroups();
+            Summary = Loc.Get("Cleanup_Searching");
+        }
 
         try
         {
@@ -101,9 +105,12 @@ public sealed partial class CleanupViewModel : ObservableObject
             var analyzer = new CleanupAnalyzer(catalog, _environment);
             IReadOnlyList<CleanupGroup> groups = await Task.Run(() => analyzer.Analyze(root, largeFiles));
 
-            foreach (CleanupGroup group in groups)
+            List<CleanupGroupViewModel> fresh =
+                [.. groups.Select(g => new CleanupGroupViewModel(g, OnSelectionChanged, OpenInExplorer))];
+            ClearGroups();
+            foreach (CleanupGroupViewModel group in fresh)
             {
-                Groups.Add(new CleanupGroupViewModel(group, OnSelectionChanged, OpenInExplorer));
+                Groups.Add(group);
             }
 
             long safe = groups
@@ -116,6 +123,7 @@ public sealed partial class CleanupViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
+            ClearGroups(); // After a refresh these are still the groups of the old tree.
             Summary = Loc.Format("Cleanup_RulesError", ex.Message);
         }
         finally
@@ -123,6 +131,16 @@ public sealed partial class CleanupViewModel : ObservableObject
             UpdateSelection();
             RefreshRecycleBin();
         }
+    }
+
+    private void ClearGroups()
+    {
+        foreach (CleanupGroupViewModel group in Groups)
+        {
+            group.Release();
+        }
+
+        Groups.Clear();
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
@@ -185,6 +203,8 @@ public sealed partial class CleanupViewModel : ObservableObject
             return;
         }
 
+        // Taken before the dialog: a refresh can replace the groups while it is open.
+        List<CleanupFinding> findings = selected.Select(static f => f.Finding).OfType<CleanupFinding>().ToList();
         string size = ByteSize.Format(SelectedBytes(selected));
         bool confirmed = mode == CleanupMode.RecycleBin
             ? await _dialogs.ConfirmAsync(
@@ -202,7 +222,6 @@ public sealed partial class CleanupViewModel : ObservableObject
             return;
         }
 
-        List<CleanupFinding> findings = selected.Select(static f => f.Finding).ToList();
         await _operation.RunAsync(
             mode,
             (owner, progress, token) => _executor.RunAsync(findings, mode, owner, progress, token));
@@ -259,6 +278,9 @@ public sealed partial class CleanupViewModel : ObservableObject
     private IEnumerable<CleanupFindingViewModel> SelectedFindings() =>
         Groups.SelectMany(static g => g.Findings).Where(static f => f.CanSelect && f.IsSelected == true);
 
+    /// <summary>The sum of the sizes that the rows show.</summary>
     private static long SelectedBytes(IEnumerable<CleanupFindingViewModel> selected) =>
-        CleanupAnalyzer.RemoveNested(selected.Select(static f => f.Finding.Node)).Sum(static n => n.TotalAllocatedBytes);
+        CleanupAnalyzer.SumWithoutNested(selected
+            .Where(static f => f.Finding is not null)
+            .Select(static f => (f.Finding!, f.AllocatedBytes)));
 }

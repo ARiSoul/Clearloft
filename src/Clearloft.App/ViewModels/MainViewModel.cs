@@ -8,21 +8,31 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Clearloft.App.ViewModels;
 
+/// <summary>What to scan. <paramref name="KeepPlace"/> makes it a refresh: the old results stay until the new ones are ready.</summary>
+public sealed record ScanRequest(string Path, bool KeepPlace = false);
+
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>A tree with more visible rows than this is re-sorted off the UI thread.</summary>
     private const int LargeTreeRows = 20_000;
 
     private readonly IDiskScanner _scanner;
-    private readonly IDriveService _driveService;
+    private readonly DriveListViewModel _drives;
     private readonly IFolderPicker _folderPicker;
     private readonly ISettingsStore _settings;
     private readonly IShellService _shell;
     private readonly int _startupLanguageIndex;
+    private readonly ScanRestart<ScanRequest> _scanRestart;
     private string? _currentPath;
 
-    /// <summary>The folders that show their children, kept across a re-sort.</summary>
-    private readonly HashSet<DirectoryNode> _expanded = [];
+    /// <summary>The folders that show their children, kept across a re-sort and a refresh.</summary>
+    private HashSet<DirectoryNode> _expanded = [];
+
+    /// <summary>
+    /// The tasks that can still read a tree off the UI thread (searches, row builds, the cleanup analysis), also the
+    /// cancelled ones that have not ended yet.
+    /// </summary>
+    private readonly List<Task> _treeReaders = [];
 
     /// <summary>The root of the last finished scan, or null.</summary>
     private DirectoryNode? _root;
@@ -36,8 +46,11 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly FilteredList<LargestFileViewModel> _visibleFiles = new();
     private string _fileQuery = string.Empty;
 
+    /// <param name="scanner">Scans a drive or a folder for a new scan and a full refresh.</param>
+    /// <param name="readFolder">Reads one folder again. See <see cref="FolderUpdater"/>.</param>
     public MainViewModel(
         IDiskScanner scanner,
+        Func<string, string, CancellationToken, Task<FolderRead>> readFolder,
         IDriveService driveService,
         IFolderPicker folderPicker,
         ISettingsStore settings,
@@ -46,10 +59,11 @@ public sealed partial class MainViewModel : ObservableObject
         OperationViewModel operation,
         ItemActionsViewModel itemActions,
         TreemapViewModel treemap,
-        UpdateViewModel updates)
+        UpdateViewModel updates,
+        FollowViewModel follow)
     {
         _scanner = scanner;
-        _driveService = driveService;
+        _drives = new DriveListViewModel(driveService);
         _folderPicker = folderPicker;
         _settings = settings;
         _shell = shell;
@@ -58,7 +72,30 @@ public sealed partial class MainViewModel : ObservableObject
         ItemActions = itemActions;
         Treemap = treemap;
         Updates = updates;
+        Follow = follow;
+        _scanRestart = new ScanRestart<ScanRequest>(ScanCommand, RescanRequest);
+        _folderUpdater = new FolderUpdater(
+            readFolder,
+            () => _root,
+            () => IsScanning || Operation.IsRunning,
+            RunningTreeReader);
+        _follower = new FolderFollower(follow, TimeProvider.System, ReadFollowedFolderAsync, SpaceOnDisk);
+        _follower.Ended += CatchUpAfterFollow;
+        ItemActions.RefreshFolderRequested += OnRefreshFolderRequested;
+        ItemActions.FollowFolderRequested += OnFollowFolderRequested;
         Operation.Completed += OnOperationCompleted;
+        Operation.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(OperationViewModel.IsRunning))
+            {
+                RefreshCommand.NotifyCanExecuteChanged();
+                UpdateFollowPause();
+                if (Operation.IsRunning)
+                {
+                    _folderUpdater.Cancel(); // The operation changes the disk, and a full refresh follows it.
+                }
+            }
+        };
 
         Rows = [];
         FolderSort = new SortState(FolderOrder.OnDisk, SortDirection.Descending);
@@ -86,6 +123,18 @@ public sealed partial class MainViewModel : ObservableObject
     /// search, where the row also takes the keyboard focus; false for the selection kept across a sort.
     /// </summary>
     public event Action<TreeRowViewModel, bool>? FolderRowRevealRequested;
+
+    /// <summary>
+    /// Raised before a refresh swaps the rows of Folders and Largest files, so the window can save the scroll position
+    /// and the selection. A refresh of one folder, and the sort after a follow, swap only the rows of Folders.
+    /// </summary>
+    public event Action? FolderRowsReplacing;
+
+    /// <summary>
+    /// Raised after a refresh swapped the rows of Folders and Largest files. The window selects
+    /// <see cref="SelectedFolderRow"/> and the same file again, and restores the scroll position.
+    /// </summary>
+    public event Action? FolderRowsReplaced;
 
     /// <summary>Raised on the UI thread when a start asks to open the Memory view on an app id.</summary>
     public event Action<string>? MemoryRequested;
@@ -126,7 +175,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool CanRestartAsAdministrator => !_shell.IsElevated;
 
-    public ObservableCollection<DriveItemViewModel> Drives { get; } = [];
+    public ObservableCollection<DriveItemViewModel> Drives => _drives.Items;
 
     /// <summary>The visible rows of the folder tree. A re-sort swaps in a new collection.</summary>
     [ObservableProperty]
@@ -157,7 +206,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial string FolderSearchSummary { get; private set; }
 
-    /// <summary>The Folders search runs only on a finished scan: the scan builds the tree on another thread.</summary>
+    /// <summary>
+    /// The Folders search runs only on a finished scan: the scan builds the tree on another thread. During a refresh
+    /// it runs on the old results.
+    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FolderSearchToolTip))]
     public partial bool CanSearchFolders { get; private set; }
@@ -188,7 +240,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(ScanFolderCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     public partial bool IsScanning { get; set; }
+
+    /// <summary>True while the running scan is a refresh: <see cref="IsScanning"/> is true too.</summary>
+    [ObservableProperty]
+    public partial bool IsRefreshing { get; private set; }
+
+    /// <summary>True while the lists show a finished scan, also during a refresh of it.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyPropertyChangedFor(nameof(CanFollowRoot))]
+    public partial bool HasResult { get; private set; }
 
     [ObservableProperty]
     public partial int SelectedLanguageIndex { get; set; }
@@ -196,7 +259,16 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsRestartNeeded { get; set; }
 
-    partial void OnIsScanningChanged(bool value) => CanSearchFolders = !value && _root is not null;
+    partial void OnIsScanningChanged(bool value)
+    {
+        CanSearchFolders = (!value || IsRefreshing) && _root is not null;
+        ItemActions.IsScanning = value;
+        UpdateFollowPause();
+        if (value)
+        {
+            _folderUpdater.Cancel(); // The scan reads that folder too.
+        }
+    }
 
     partial void OnSelectedLanguageIndexChanged(int value)
     {
@@ -210,65 +282,93 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Restart() => _shell.RestartApp(ScanArguments());
-
-    /// <summary>Restarts as administrator, and scans the current folder again there.</summary>
-    [RelayCommand]
-    private void RestartAsAdministrator() => _shell.RestartAsAdministrator(ScanArguments());
-
-    private string[] ScanArguments() => _currentPath is null ? [] : [App.ScanArgument, _currentPath];
-
-    public void LoadDrives()
+    private void Restart()
     {
-        Drives.Clear();
-        foreach (DriveSummary drive in _driveService.GetDrives())
+        if (_shell.RestartApp(ScanArguments()))
         {
-            Drives.Add(new DriveItemViewModel(drive));
+            Close();
         }
     }
 
-    [RelayCommand(IncludeCancelCommand = true)]
-    private async Task ScanAsync(string? path, CancellationToken cancellationToken)
+    /// <summary>Restarts as administrator, and scans the current folder again there.</summary>
+    [RelayCommand]
+    private void RestartAsAdministrator()
     {
-        if (string.IsNullOrWhiteSpace(path))
+        if (_shell.RestartAsAdministrator(ScanArguments()))
+        {
+            Close();
+        }
+    }
+
+    private string[] ScanArguments() => _currentPath is null ? [] : [App.ScanArgument, _currentPath];
+
+    public void LoadDrives() => _drives.Load();
+
+    [RelayCommand(IncludeCancelCommand = true)]
+    private async Task ScanAsync(ScanRequest? request, CancellationToken cancellationToken)
+    {
+        if (request is null || string.IsNullOrWhiteSpace(request.Path))
         {
             return;
         }
 
+        // Without results of the same path there is no place to keep: that is a new scan.
+        string path = request.Path;
+        bool refresh = request.KeepPlace && HasResult && path == _currentPath;
+
+        // IsRefreshing first: the Folders search looks at it when IsScanning changes.
+        IsRefreshing = refresh;
         IsScanning = true;
         _currentPath = path;
-        ResetFolderTree();
-        Rows.Clear();
-        LargestFiles.Clear();
-        _fileQuery = string.Empty;
-        FileSearchClearRequested?.Invoke();
-        ApplyFileView();
-        Cleanup.Reset();
-        Treemap.SetRoot(null);
-        Title = path;
-        Status = Loc.Get("Main_Preparing");
+        if (!refresh)
+        {
+            ClearResults();
+            Title = path;
+        }
+
+        string Running(string text) => refresh ? Loc.Format("Refresh_Running", text) : text;
+        Status = Running(Loc.Get("Main_Preparing"));
 
         // Progress<T> runs the callback on the UI thread, because it is created here.
-        var progress = new Progress<ScanProgress>(p => Status = Loc.Format(
-            "Main_Progress", p.Files, p.Directories, ByteSize.Format(p.AllocatedBytes), p.Elapsed));
+        var progress = new Progress<ScanProgress>(p => Status = Running(Loc.Format(
+            "Main_Progress", p.Files, p.Directories, ByteSize.Format(p.AllocatedBytes), p.Elapsed)));
 
         try
         {
             ScanResult result = await _scanner.ScanAsync(path, progress: progress, cancellationToken: cancellationToken);
-            ShowResult(result);
-            await Cleanup.AnalyzeAsync(result.Root, result.LargeFiles);
+            if (refresh && result.Root.ReadError != DirectoryReadError.None)
+            {
+                // For example a drive that was removed. The scanner gives an empty tree: the old results are better.
+                Status = Loc.Format("Refresh_Failed", Loc.Get("Refresh_RootUnreadable"));
+                return;
+            }
+
+            if (refresh)
+            {
+                await ShowRefreshedResultAsync(result, cancellationToken);
+            }
+            else
+            {
+                ShowResult(result);
+            }
+
+            Task analysis = Cleanup.AnalyzeAsync(result.Root, result.LargeFiles, keepUntilReady: refresh);
+            TrackTreeReader(analysis);
+            await analysis;
         }
         catch (OperationCanceledException)
         {
-            Status = Loc.Get("Main_Cancelled");
+            Status = Loc.Get(refresh ? "Refresh_Cancelled" : "Main_Cancelled");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Status = Loc.Format("Main_Failed", ex.Message);
+            Status = Loc.Format(refresh ? "Refresh_Failed" : "Main_Failed", ex.Message);
         }
         finally
         {
             IsScanning = false;
+            IsRefreshing = false;
+            _treeReaders.RemoveAll(static t => t.IsCompleted); // The result of a task can hold a tree.
             LoadDrives(); // Free space changes after a cleanup.
             MemoryTrim.ReleaseUnused();
         }
@@ -278,42 +378,150 @@ public sealed partial class MainViewModel : ObservableObject
     private async Task ScanFolderAsync()
     {
         string? path = await _folderPicker.PickFolderAsync();
-        if (path is not null && ScanCommand.CanExecute(path))
+        if (path is null)
         {
-            await ScanCommand.ExecuteAsync(path);
+            return;
+        }
+
+        var request = new ScanRequest(path);
+        if (ScanCommand.CanExecute(request))
+        {
+            await ScanCommand.ExecuteAsync(request);
         }
     }
 
     private bool CanScanFolder() => !IsScanning;
 
-    /// <summary>After files were removed, scan the same folder again so every total is right.</summary>
-    private async void OnOperationCompleted(object? sender, EventArgs e)
+    /// <summary>Scans the same path again. The results and the user's place in them stay.</summary>
+    [RelayCommand(CanExecute = nameof(CanRefresh))]
+    private void Refresh()
     {
-        if (_currentPath is not null && ScanCommand.CanExecute(_currentPath))
+        if (RescanRequest() is { } request && ScanCommand.CanExecute(request))
         {
-            await ScanCommand.ExecuteAsync(_currentPath);
+            ScanCommand.Execute(request);
         }
     }
+
+    private bool CanRefresh() => HasResult && !IsScanning && !Operation.IsRunning;
+
+    /// <summary>The current path again: a refresh, or a new scan when the last one gave no result.</summary>
+    private ScanRequest? RescanRequest() => _currentPath is null ? null : new ScanRequest(_currentPath, KeepPlace: HasResult);
+
+    /// <summary>
+    /// After files were removed, scan the same folder again so every total is right. A scan that runs can have
+    /// read the removed files already, so it is cancelled first.
+    /// </summary>
+    private async void OnOperationCompleted(object? sender, EventArgs e) => await _scanRestart.RequestAsync();
 
     private void ShowResult(ScanResult result)
     {
         DirectoryNode root = result.Root;
         _root = root;
+        HasResult = true;
         Title = root.GetFullPath();
         InsertChildRows(root, depth: 0, index: 0);
         Treemap.SetRoot(root);
+        ShowLargestFiles(result.LargestFiles);
+        AreListsOutdated = false;
+        ShowStatistics(result);
 
-        foreach (LargestFile file in result.LargestFiles)
+        // The tree is final here; the Cleanup analysis after it only reads it.
+        CanSearchFolders = true;
+    }
+
+    /// <summary>
+    /// Puts the result of a refresh in place of the old one. First it prepares the new rows, while the old results
+    /// stay usable. Then it swaps everything in one step, so no list is ever empty and a cancel changes nothing.
+    /// </summary>
+    private async Task ShowRefreshedResultAsync(ScanResult result, CancellationToken ct)
+    {
+        DirectoryNode root = result.Root;
+        HashSet<DirectoryNode> expanded;
+        List<TreeRowViewModel> rows;
+        while (true)
         {
-            LargestFiles.Add(new LargestFileViewModel(file, ItemActions));
+            await WaitForTreeReadersAsync(ct);
+
+            int version = _treeVersion;
+            SortState sort = FolderSort;
+            DirectoryNode[] open = [.. _expanded];
+
+            (HashSet<DirectoryNode>, List<TreeRowViewModel>) Prepare()
+            {
+                HashSet<DirectoryNode> found = TreePath.LocateAll(root, open);
+                return (found, BuildRows(root, FolderOrder.For(sort), found, ct));
+            }
+
+            if (Rows.Count <= LargeTreeRows)
+            {
+                (expanded, rows) = Prepare();
+            }
+            else
+            {
+                // It reads the paths of the open folders in the old tree.
+                Task<(HashSet<DirectoryNode>, List<TreeRowViewModel>)> prepare = Task.Run(Prepare, ct);
+                TrackTreeReader(prepare);
+                (expanded, rows) = await prepare;
+            }
+
+            ct.ThrowIfCancellationRequested();
+            if (version == _treeVersion && sort == FolderSort)
+            {
+                break;
+            }
+
+            // A folder opened or closed, or the sort changed meanwhile: prepare again with it.
+        }
+
+        // From here to the end there is no await: the user never sees a mix of old and new.
+        FolderRowsReplacing?.Invoke();
+        _root = root;
+        _expanded = expanded;
+        Title = root.GetFullPath();
+        SwapRows(rows, afterSort: false);
+        ShowLargestFiles(result.LargestFiles);
+        AreListsOutdated = false;
+        FolderRowsReplaced?.Invoke();
+
+        if (IsFolderSearchActive)
+        {
+            TrackTreeReader(RunFolderSearchAsync(root, FolderQuery, keepUntilReady: true));
+        }
+
+        Treemap.ReplaceRoot(root);
+        ShowStatistics(result);
+    }
+
+    /// <summary>
+    /// Fills the Largest files list. A file that did not change keeps its row, so the list keeps its scroll position
+    /// across a refresh.
+    /// </summary>
+    private void ShowLargestFiles(IReadOnlyList<LargestFile> files)
+    {
+        var old = new Dictionary<string, LargestFileViewModel>(LargestFiles.Count, StringComparer.Ordinal);
+        foreach (LargestFileViewModel file in LargestFiles)
+        {
+            old.TryAdd(file.Item.Path, file);
+        }
+
+        LargestFiles.Clear();
+        foreach (LargestFile file in files)
+        {
+            LargestFiles.Add(old.TryGetValue(file.FullPath, out LargestFileViewModel? same) && same.IsSameAs(file)
+                ? same
+                : new LargestFileViewModel(file, ItemActions));
         }
 
         ApplyFileView();
+    }
 
+    /// <summary>Shows the totals of a finished scan in the status line.</summary>
+    private void ShowStatistics(ScanResult result)
+    {
         ScanStatistics stats = result.Statistics;
         string status = Loc.Format(
             "Main_Done",
-            ByteSize.Format(root.TotalAllocatedBytes),
+            ByteSize.Format(result.Root.TotalAllocatedBytes),
             stats.Files,
             stats.Directories,
             result.Duration.TotalSeconds);
@@ -330,15 +538,40 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         Status = status;
+    }
 
-        // The tree is final here; the Cleanup analysis after it only reads it.
-        CanSearchFolders = true;
+    /// <summary>Remembers a task that reads the tree off the UI thread, until it has ended.</summary>
+    private void TrackTreeReader(Task reader)
+    {
+        _treeReaders.RemoveAll(static t => t.IsCompleted);
+        if (!reader.IsCompleted)
+        {
+            _treeReaders.Add(reader);
+        }
+    }
+
+    /// <summary>A task that still reads a tree off the UI thread, or null.</summary>
+    private Task? RunningTreeReader() => _treeReaders.Find(static t => !t.IsCompleted);
+
+    /// <summary>
+    /// Waits until no background task reads a tree: no search, row build or cleanup analysis. It does not cancel
+    /// them. The caller continues on the UI thread, so no new one can start before its next await.
+    /// </summary>
+    private async Task WaitForTreeReadersAsync(CancellationToken ct)
+    {
+        while (RunningTreeReader() is { } running)
+        {
+            // WhenAny does not throw when the reader failed: that error is not one of the caller.
+            await Task.WhenAny(running).WaitAsync(ct);
+        }
+
+        _treeReaders.Clear();
     }
 
     private void ToggleRow(TreeRowViewModel row)
     {
         int index = Rows.IndexOf(row);
-        if (index < 0 || !row.CanExpand)
+        if (index < 0 || !row.CanExpand || row.Node is not { } node)
         {
             return;
         }
@@ -348,18 +581,24 @@ public sealed partial class MainViewModel : ObservableObject
             // A closed folder shows its children closed when it opens again.
             while (index + 1 < Rows.Count && Rows[index + 1].Depth > row.Depth)
             {
-                _expanded.Remove(Rows[index + 1].Node);
+                TreeRowViewModel child = Rows[index + 1];
+                if (child.Node is { } closed)
+                {
+                    _expanded.Remove(closed);
+                }
+
                 Rows.RemoveAt(index + 1);
+                child.Release();
             }
 
             row.IsExpanded = false;
-            _expanded.Remove(row.Node);
+            _expanded.Remove(node);
         }
         else
         {
-            InsertChildRows(row.Node, row.Depth + 1, index + 1);
+            InsertChildRows(node, row.Depth + 1, index + 1);
             row.IsExpanded = true;
-            _expanded.Add(row.Node);
+            _expanded.Add(node);
         }
 
         _treeVersion++;
@@ -370,9 +609,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (FolderRowSpec spec in FolderTreeLayout.Children(node, depth, FolderOrder.For(FolderSort)))
         {
-            Rows.Insert(index++, TreeRowViewModel.For(spec, ToggleRow, ItemActions));
+            Rows.Insert(index++, CreateRow(spec));
         }
     }
+
+    private TreeRowViewModel CreateRow(FolderRowSpec spec) => TreeRowViewModel.For(spec, ToggleRow, ItemActions.CanRemove);
 
     /// <summary>The query of the Largest files search box changed. It matches the name and the folder.</summary>
     public void SearchFiles(string? query)
@@ -427,14 +668,15 @@ public sealed partial class MainViewModel : ObservableObject
         SortDirection first = column == FolderOrder.Name ? SortDirection.Ascending : SortDirection.Descending;
         FolderSort = FolderSort.Toggle(column, first);
         ShowFolderResults();
-        _ = RebuildRowsAsync();
+        TrackTreeReader(RebuildRowsAsync(keepPlace: false));
     }
 
     /// <summary>
     /// Builds the rows again from the root in the new sort, with the same folders open and the same row
     /// selected. A large tree is built off the UI thread, then swapped in.
     /// </summary>
-    private async Task RebuildRowsAsync()
+    /// <param name="keepPlace">True keeps the scroll position. False, after a header click, scrolls to the selected row.</param>
+    private async Task RebuildRowsAsync(bool keepPlace)
     {
         if (_root is not { } root)
         {
@@ -470,7 +712,17 @@ public sealed partial class MainViewModel : ObservableObject
                     }
                 }
 
-                SwapRows(rows);
+                if (keepPlace)
+                {
+                    FolderRowsReplacing?.Invoke();
+                    SwapRows(rows, afterSort: false);
+                    FolderRowsReplaced?.Invoke();
+                }
+                else
+                {
+                    SwapRows(rows, afterSort: true);
+                }
+
                 return;
             }
         }
@@ -497,7 +749,7 @@ public sealed partial class MainViewModel : ObservableObject
         var rows = new List<TreeRowViewModel>(specs.Count);
         foreach (FolderRowSpec spec in specs)
         {
-            TreeRowViewModel row = TreeRowViewModel.For(spec, ToggleRow, ItemActions);
+            TreeRowViewModel row = CreateRow(spec);
             row.IsExpanded = row.CanExpand && expanded.Contains(spec.Node);
             rows.Add(row);
         }
@@ -505,21 +757,60 @@ public sealed partial class MainViewModel : ObservableObject
         return rows;
     }
 
-    private void SwapRows(List<TreeRowViewModel> rows)
+    /// <summary>
+    /// Shows the new rows, with the same folder selected. After a sort the list scrolls to it. After a refresh the
+    /// tree or a part of it is new, so the folder is found by its path, and the window keeps the scroll position.
+    /// </summary>
+    private void SwapRows(List<TreeRowViewModel> rows, bool afterSort)
     {
         TreeRowViewModel? selected = SelectedFolderRow;
+        DirectoryNode? node = selected?.Node;
+        if (!afterSort && node is not null && _root is { } root)
+        {
+            node = TreePath.Locate(root, node);
+        }
+
+        ObservableCollection<TreeRowViewModel> old = Rows;
         Rows = new ObservableCollection<TreeRowViewModel>(rows);
+        ReleaseRows(old);
         _treeVersion++;
+        _isRowOrderKept = false;
         SelectedFolderRow = null;
 
-        TreeRowViewModel? same = selected is null
+        TreeRowViewModel? same = selected is null || node is null
             ? null
-            : rows.Find(r => r.Node == selected.Node && r.IsFilesRow == selected.IsFilesRow);
+            : rows.Find(r => r.Node == node && r.IsFilesRow == selected.IsFilesRow);
         if (same is not null)
         {
             SelectedFolderRow = same;
-            FolderRowRevealRequested?.Invoke(same, false);
+            if (afterSort)
+            {
+                FolderRowRevealRequested?.Invoke(same, false);
+            }
         }
+    }
+
+    private static void ReleaseRows(IEnumerable<TreeRowViewModel> rows)
+    {
+        foreach (TreeRowViewModel row in rows)
+        {
+            row.Release();
+        }
+    }
+
+    /// <summary>A new scan: every list is empty until it ends.</summary>
+    private void ClearResults()
+    {
+        ResetFolderTree();
+        ReleaseRows(Rows);
+        Rows.Clear();
+        LargestFiles.Clear();
+        _fileQuery = string.Empty;
+        FileSearchClearRequested?.Invoke();
+        ApplyFileView();
+        Cleanup.Reset();
+        AreListsOutdated = false;
+        Treemap.SetRoot(null);
     }
 
     /// <summary>A new scan: no search, no open folders, no rows. The sort stays.</summary>
@@ -529,10 +820,13 @@ public sealed partial class MainViewModel : ObservableObject
         EndFolderSearch();
         FolderSearchClearRequested?.Invoke();
         _root = null;
+        HasResult = false;
         CanSearchFolders = false;
         _expanded.Clear();
         _treeVersion++;
+        _isRowOrderKept = false;
         SelectedFolderRow = null;
+        _follower.Stop(); // After the tree is gone: there are no rows to sort.
     }
 
     /// <summary>
@@ -548,10 +842,13 @@ public sealed partial class MainViewModel : ObservableObject
             return;
         }
 
-        _ = RunFolderSearchAsync(root, text);
+        TrackTreeReader(RunFolderSearchAsync(root, text, keepUntilReady: false));
     }
 
-    private async Task RunFolderSearchAsync(DirectoryNode root, string query)
+    /// <param name="keepUntilReady">
+    /// True after a refresh: the same query runs on the new tree, and the old results show until the new ones are ready.
+    /// </param>
+    private async Task RunFolderSearchAsync(DirectoryNode root, string query, bool keepUntilReady)
     {
         _searchCts?.Cancel();
         var cts = new CancellationTokenSource();
@@ -561,8 +858,13 @@ public sealed partial class MainViewModel : ObservableObject
         IsFolderSearchActive = true;
         IsFolderSearchRunning = true;
         _folderMatches = [];
-        FolderResults.Clear();
-        FolderSearchSummary = string.Empty;
+        _areFolderResultsOutdated = false;
+        if (!keepUntilReady)
+        {
+            ClearFolderResults();
+            FolderSearchSummary = string.Empty;
+        }
+
         try
         {
             IReadOnlyList<FolderMatch> found = await Task.Run(() => FolderSearch.Run(root, query, cts.Token), cts.Token);
@@ -575,7 +877,7 @@ public sealed partial class MainViewModel : ObservableObject
 
             _folderMatches = [.. found];
             IsFolderSearchRunning = false;
-            ShowFolderResults();
+            ShowFolderResults(keepScroll: keepUntilReady);
         }
         catch (OperationCanceledException)
         {
@@ -598,15 +900,26 @@ public sealed partial class MainViewModel : ObservableObject
         _searchCts?.Cancel();
         _searchCts = null;
         _folderMatches = [];
-        FolderResults.Clear();
+        ClearFolderResults();
         FolderQuery = string.Empty;
         FolderSearchSummary = string.Empty;
         IsFolderSearchRunning = false;
         IsFolderSearchActive = false;
     }
 
+    private void ClearFolderResults()
+    {
+        foreach (FolderResultViewModel result in FolderResults)
+        {
+            result.Release();
+        }
+
+        FolderResults.Clear();
+    }
+
     /// <summary>Fills the result list from the matches, in <see cref="FolderSort"/>.</summary>
-    private void ShowFolderResults()
+    /// <param name="keepScroll">True replaces the rows one by one, so the list does not jump to the top.</param>
+    private void ShowFolderResults(bool keepScroll = false)
     {
         if (!IsFolderSearchActive || IsFolderSearchRunning)
         {
@@ -614,12 +927,41 @@ public sealed partial class MainViewModel : ObservableObject
         }
 
         IComparer<DirectoryNode> order = FolderOrder.For(FolderSort);
-        FolderResults.Clear();
-        foreach (FolderMatch match in _folderMatches.OrderBy(m => m.Node, order))
+        if (!keepScroll)
         {
-            FolderResults.Add(new FolderResultViewModel(match, FolderQuery));
+            ClearFolderResults();
         }
 
+        int index = 0;
+        foreach (FolderMatch match in _folderMatches.OrderBy(m => m.Node, order))
+        {
+            var result = new FolderResultViewModel(match, FolderQuery);
+            if (index < FolderResults.Count)
+            {
+                FolderResultViewModel old = FolderResults[index];
+                FolderResults[index] = result;
+                old.Release();
+            }
+            else
+            {
+                FolderResults.Add(result);
+            }
+
+            index++;
+        }
+
+        while (FolderResults.Count > index)
+        {
+            FolderResultViewModel old = FolderResults[^1];
+            FolderResults.RemoveAt(FolderResults.Count - 1);
+            old.Release();
+        }
+
+        ShowFolderSearchSummary();
+    }
+
+    private void ShowFolderSearchSummary()
+    {
         int count = _folderMatches.Count;
         string summary = count == 0 ? Loc.Get("Search_NoMatch") : Loc.Format("Search_FolderCount", count);
         if (count >= FolderSearch.MaxResults)
@@ -637,7 +979,9 @@ public sealed partial class MainViewModel : ObservableObject
     public void RevealFolder(DirectoryNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        if (_root is not { } root)
+
+        // Right after a refresh the result list can still show folders of the old tree.
+        if (_root is not { } root || TreePath.Locate(root, node) is not { } target)
         {
             return;
         }
@@ -646,17 +990,12 @@ public sealed partial class MainViewModel : ObservableObject
         EndFolderSearch();
 
         var path = new List<DirectoryNode>();
-        for (DirectoryNode? n = node; n is not null && n != root; n = n.Parent)
+        for (DirectoryNode? n = target; n is not null && n != root; n = n.Parent)
         {
             path.Add(n);
         }
 
         path.Reverse();
-        if (path.Count == 0 || path[0].Parent != root)
-        {
-            return; // Not a folder of this scan.
-        }
-
         TreeRowViewModel? row = null;
         int start = 0;
         for (int depth = 0; depth < path.Count; depth++)

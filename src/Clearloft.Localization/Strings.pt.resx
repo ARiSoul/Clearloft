@@ -638,4 +638,70 @@ O espaço só fica livre quando esvaziares a Reciclagem.</value>
   <data name="Memory_ShowMore" xml:space="preserve">
     <value>Mostrar mais</value>
   </data>
+  <data name="Refresh_Button" xml:space="preserve">
+    <value>Atualizar</value>
+  </data>
+  <data name="Refresh_ToolTip" xml:space="preserve">
+    <value>Analisar de novo sem perderes o teu sítio (F5)</value>
+  </data>
+  <data name="Refresh_Folder" xml:space="preserve">
+    <value>Atualizar esta pasta</value>
+  </data>
+  <data name="Refresh_Running" xml:space="preserve">
+    <value>A atualizar · {0}</value>
+  </data>
+  <data name="Refresh_Cancelled" xml:space="preserve">
+    <value>Atualização cancelada. Estes são os resultados anteriores.</value>
+  </data>
+  <data name="Refresh_Failed" xml:space="preserve">
+    <value>Não foi possível atualizar: {0} Estes são os resultados anteriores.</value>
+  </data>
+  <data name="Refresh_RootUnreadable" xml:space="preserve">
+    <value>Não é possível ler a pasta.</value>
+  </data>
+  <data name="Refresh_FolderReading" xml:space="preserve">
+    <value>A ler {0}…</value>
+  </data>
+  <data name="Refresh_FolderDone" xml:space="preserve">
+    <value>{0} atualizada · {1} em disco</value>
+  </data>
+  <data name="Refresh_FolderRemoved" xml:space="preserve">
+    <value>{0} já não existe.</value>
+  </data>
+  <data name="Refresh_FolderUnreadable" xml:space="preserve">
+    <value>Não foi possível ler {0}. Os valores anteriores mantêm-se.</value>
+  </data>
+  <data name="Refresh_ListOutdated" xml:space="preserve">
+    <value>Algumas pastas foram atualizadas depois de esta lista ser criada. Escolhe Atualizar para a pores em dia.</value>
+  </data>
+  <data name="Follow_Folder" xml:space="preserve">
+    <value>Seguir esta pasta</value>
+  </data>
+  <data name="Follow_Title" xml:space="preserve">
+    <value>A seguir: {0}</value>
+  </data>
+  <data name="Follow_Reading" xml:space="preserve">
+    <value>A ler a pasta…</value>
+  </data>
+  <data name="Follow_Less" xml:space="preserve">
+    <value>{0} em disco · menos {1} desde as {2}</value>
+  </data>
+  <data name="Follow_More" xml:space="preserve">
+    <value>{0} em disco · mais {1} desde as {2}</value>
+  </data>
+  <data name="Follow_Same" xml:space="preserve">
+    <value>{0} em disco · sem alterações desde as {1}</value>
+  </data>
+  <data name="Follow_Unreadable" xml:space="preserve">
+    <value>Não foi possível ler a pasta às {0}. O Clearloft continua a tentar.</value>
+  </data>
+  <data name="Follow_Removed" xml:space="preserve">
+    <value>A pasta já não existe.</value>
+  </data>
+  <data name="Follow_Stop" xml:space="preserve">
+    <value>Parar</value>
+  </data>
+  <data name="Follow_Close" xml:space="preserve">
+    <value>Fechar</value>
+  </data>
 </root>

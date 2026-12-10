@@ -4,6 +4,16 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Refresh.** A **Refresh** button and **F5** in the Disk view read everything again and keep the open folders, selection, scroll position, sort, search and the Map folder. The old results stay until the new ones are ready.
+- **Refresh this folder.** In the menu of a folder in **Folders** or **Map**: reads only that folder. **Largest files** and **Cleanup** keep the last full result and say so.
+- **Follow this folder.** Reads a folder again every few seconds and shows how much space on disk it gained or freed. It pauses while the window is minimised or the Memory view shows.
+
+### Changed
+
+- A cleanup no longer closes the open folders.
+
 ## [0.1.7] - 2026-12-03
 
 ### Fixed

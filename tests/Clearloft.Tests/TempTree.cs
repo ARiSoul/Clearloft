@@ -28,6 +28,18 @@ internal sealed class TempTree : IDisposable
         return path;
     }
 
+    /// <summary>
+    /// Creates a file with its exact path. Without the \\?\ form, Windows drops a dot or a space at the end of a name.
+    /// </summary>
+    public void ExactFile(string relativePath, int bytes)
+    {
+        string path = ExactRoot + @"\" + relativePath;
+        Directory.CreateDirectory(path[..path.LastIndexOf('\\')]);
+        System.IO.File.WriteAllBytes(path, new byte[bytes]);
+    }
+
+    private string ExactRoot => @"\\?\" + Root;
+
     /// <summary>Creates an NTFS junction. Junctions do not need administrator rights.</summary>
     public void Junction(string relativeLink, string relativeTarget)
     {
@@ -47,7 +59,8 @@ internal sealed class TempTree : IDisposable
     {
         try
         {
-            Directory.Delete(Root, recursive: true);
+            // The exact form, or a folder whose name ends in a dot or a space would stay.
+            Directory.Delete(ExactRoot, recursive: true);
         }
         catch (IOException)
         {

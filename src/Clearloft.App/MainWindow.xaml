@@ -52,7 +52,11 @@
                 <SelectorBarItem x:Name="MemoryMode" Text="{x:Bind loc:Loc.Get('Mode_Memory')}" />
             </SelectorBar>
 
-            <Grid x:Name="DiskContent" Grid.Row="1">
+            <!-- The placement mode hides the "F5" tooltip that the accelerator would give the whole view. -->
+            <Grid x:Name="DiskContent" Grid.Row="1" KeyboardAcceleratorPlacementMode="Hidden">
+                <Grid.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="F5" Invoked="RefreshAccelerator_Invoked" />
+                </Grid.KeyboardAccelerators>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="300" />
                     <ColumnDefinition Width="*" />
@@ -100,12 +104,12 @@
                                     </Grid.RowDefinitions>
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <FontIcon Glyph="&#xEDA2;" FontSize="18" />
-                                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{x:Bind Title, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <ProgressBar Grid.Row="1" Value="{x:Bind UsedPercent}" Maximum="100" />
+                                    <ProgressBar Grid.Row="1" Value="{x:Bind UsedPercent, Mode=OneWay}" Maximum="100" />
                                     <TextBlock
                                         Grid.Row="2"
-                                        Text="{x:Bind Subtitle}"
+                                        Text="{x:Bind Subtitle, Mode=OneWay}"
                                         Style="{StaticResource CaptionTextBlockStyle}"
                                         Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                 </Grid>
@@ -208,12 +212,47 @@
                                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 TextTrimming="CharacterEllipsis" />
                         </StackPanel>
+                        <!-- Refresh: a plain button for a whole drive, which has nothing to offer in a menu. -->
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Bind loc:Loc.Get('Refresh_Button')}"
+                            Command="{x:Bind ViewModel.RefreshCommand}"
+                            ToolTipService.ToolTip="{x:Bind loc:Loc.Get('Refresh_ToolTip')}"
+                            Visibility="{x:Bind local:Ui.RefreshButton(ViewModel.CanFollowRoot, ViewModel.IsScanning, ViewModel.Operation.IsRunning), Mode=OneWay}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                <TextBlock Text="{x:Bind loc:Loc.Get('Refresh_Button')}" />
+                            </StackPanel>
+                        </Button>
+                        <SplitButton
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="{x:Bind loc:Loc.Get('Refresh_Button')}"
+                            Command="{x:Bind ViewModel.RefreshCommand}"
+                            ToolTipService.ToolTip="{x:Bind loc:Loc.Get('Refresh_ToolTip')}"
+                            Visibility="{x:Bind local:Ui.RefreshMenuButton(ViewModel.CanFollowRoot, ViewModel.IsScanning, ViewModel.Operation.IsRunning), Mode=OneWay}">
+                            <SplitButton.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem Text="{x:Bind loc:Loc.Get('Follow_Folder')}" Command="{x:Bind ViewModel.FollowRootCommand}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE7B3;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </SplitButton.Flyout>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon Glyph="&#xE72C;" FontSize="14" />
+                                <TextBlock Text="{x:Bind loc:Loc.Get('Refresh_Button')}" />
+                            </StackPanel>
+                        </SplitButton>
+                        <!-- Running scan. A file operation can run during a refresh: its progress then takes this place. -->
                         <StackPanel
                             Grid.Column="1"
                             Orientation="Horizontal"
                             Spacing="12"
                             VerticalAlignment="Center"
-                            Visibility="{x:Bind ViewModel.IsScanning, Mode=OneWay}">
+                            Visibility="{x:Bind local:Ui.VisibleUnless(ViewModel.IsScanning, ViewModel.Operation.IsRunning), Mode=OneWay}">
                             <ProgressRing IsActive="{x:Bind ViewModel.IsScanning, Mode=OneWay}" Width="20" Height="20" />
                             <Button Content="{x:Bind loc:Loc.Get('App_Cancel')}" Command="{x:Bind ViewModel.ScanCancelCommand}" />
                         </StackPanel>
@@ -252,12 +291,62 @@
                         </InfoBar.ActionButton>
                     </InfoBar>
 
-                    <SelectorBar x:Name="ViewSelector" Grid.Row="2" SelectionChanged="ViewSelector_SelectionChanged">
-                        <SelectorBarItem x:Name="FoldersTab" Text="{x:Bind loc:Loc.Get('Tab_Folders')}" IsSelected="True" />
-                        <SelectorBarItem x:Name="FilesTab" Text="{x:Bind loc:Loc.Get('Tab_LargestFiles')}" />
-                        <SelectorBarItem x:Name="TreemapTab" Text="{x:Bind loc:Loc.Get('Tab_Treemap')}" />
-                        <SelectorBarItem x:Name="CleanupTab" Text="{x:Bind loc:Loc.Get('Tab_Cleanup')}" />
-                    </SelectorBar>
+                    <!-- The followed folder, then the tabs. In one row: a hidden bar then leaves no gap. -->
+                    <StackPanel Grid.Row="2" Spacing="12">
+                        <Grid
+                            Padding="16,10"
+                            ColumnSpacing="12"
+                            CornerRadius="8"
+                            AutomationProperties.Name="{x:Bind ViewModel.Follow.Title, Mode=OneWay}"
+                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            Visibility="{x:Bind ViewModel.Follow.IsVisible, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon Glyph="&#xE7B3;" FontSize="16" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                            <!-- No live region: a screen reader must not read the numbers aloud after each read. -->
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <!-- The cut of a long path is in the middle. A screen reader gets one text with the full path. -->
+                                <controls:PathPanel Background="Transparent" ToolTipService.ToolTip="{x:Bind ViewModel.Follow.Path, Mode=OneWay}">
+                                    <TextBlock
+                                        AutomationProperties.Name="{x:Bind ViewModel.Follow.Title, Mode=OneWay}"
+                                        Text="{x:Bind ViewModel.Follow.TitleStart, Mode=OneWay}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        AutomationProperties.AccessibilityView="Raw"
+                                        Text="{x:Bind ViewModel.Follow.TitleName, Mode=OneWay}"
+                                        Style="{StaticResource BodyStrongTextBlockStyle}"
+                                        TextWrapping="NoWrap"
+                                        TextTrimming="CharacterEllipsis" />
+                                </controls:PathPanel>
+                                <TextBlock
+                                    Text="{x:Bind ViewModel.Follow.Text, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextWrapping="NoWrap"
+                                    TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <Button
+                                Grid.Column="2"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{x:Bind ViewModel.Follow.ButtonText, Mode=OneWay}"
+                                AutomationProperties.HelpText="{x:Bind ViewModel.Follow.Title, Mode=OneWay}"
+                                Content="{x:Bind ViewModel.Follow.ButtonText, Mode=OneWay}"
+                                Command="{x:Bind ViewModel.Follow.StopCommand}" />
+                        </Grid>
+                        <SelectorBar x:Name="ViewSelector" SelectionChanged="ViewSelector_SelectionChanged">
+                            <SelectorBarItem x:Name="FoldersTab" Text="{x:Bind loc:Loc.Get('Tab_Folders')}" IsSelected="True" />
+                            <SelectorBarItem x:Name="FilesTab" Text="{x:Bind loc:Loc.Get('Tab_LargestFiles')}" />
+                            <SelectorBarItem x:Name="TreemapTab" Text="{x:Bind loc:Loc.Get('Tab_Treemap')}" />
+                            <SelectorBarItem x:Name="CleanupTab" Text="{x:Bind loc:Loc.Get('Tab_Cleanup')}" />
+                        </SelectorBar>
+                    </StackPanel>
 
                     <!-- Folder tree -->
                     <Grid x:Name="FoldersView" Grid.Row="3" RowSpacing="4">
@@ -364,6 +453,7 @@
                             Grid.Row="2"
                             ItemsSource="{x:Bind ViewModel.Rows, Mode=OneWay}"
                             Visibility="{x:Bind local:Ui.CollapsedIf(ViewModel.IsFolderSearchActive), Mode=OneWay}"
+                            ContextRequested="ItemList_ContextRequested"
                             SelectionChanged="FoldersList_SelectionChanged"
                             SelectionMode="Single">
                             <ListView.ItemContainerTransitions>
@@ -379,45 +469,6 @@
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TreeRowViewModel">
                                     <Grid ColumnSpacing="12" Height="34" DoubleTapped="Row_DoubleTapped">
-                                        <Grid.ContextFlyout>
-                                            <MenuFlyout>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_ShowInExplorer')}"
-                                                    Command="{x:Bind Actions.ShowInExplorerCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE838;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_CopyPath')}"
-                                                    Command="{x:Bind Actions.CopyPathCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE8C8;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutSeparator Visibility="{x:Bind CanRemove}" />
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Cleanup_Recycle')}"
-                                                    Command="{x:Bind Actions.RecycleCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE74D;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_DeleteEllipsis')}"
-                                                    Command="{x:Bind Actions.DeleteCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE894;" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                            </MenuFlyout>
-                                        </Grid.ContextFlyout>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" MinWidth="160" />
                                             <ColumnDefinition Width="Auto" />
@@ -441,7 +492,7 @@
                                                 Background="Transparent"
                                                 BorderThickness="0"
                                                 Command="{x:Bind ToggleCommand}"
-                                                Visibility="{x:Bind CanExpand}">
+                                                Visibility="{x:Bind CanExpand, Mode=OneWay}">
                                                 <FontIcon Glyph="{x:Bind ChevronGlyph, Mode=OneWay}" FontSize="10" />
                                             </Button>
                                             <FontIcon
@@ -451,7 +502,7 @@
                                                 Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
                                             <TextBlock
                                                 Grid.Column="2"
-                                                Text="{x:Bind Name}"
+                                                Text="{x:Bind Name, Mode=OneWay}"
                                                 VerticalAlignment="Center"
                                                 TextTrimming="CharacterEllipsis" />
                                         </Grid>
@@ -459,19 +510,19 @@
                                         <ProgressBar
                                             Grid.Column="1"
                                             Width="140"
-                                            Value="{x:Bind PercentOfParent}"
+                                            Value="{x:Bind PercentOfParent, Mode=OneWay}"
                                             Maximum="100"
                                             VerticalAlignment="Center"
                                             Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
                                         <TextBlock
                                             Grid.Column="2"
                                             Width="64"
-                                            Text="{x:Bind PercentText}"
+                                            Text="{x:Bind PercentText, Mode=OneWay}"
                                             Style="{StaticResource NumberCellTextStyle}"
                                             Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
-                                        <TextBlock Grid.Column="3" Text="{x:Bind AllocatedText}" Style="{StaticResource NumberCellTextStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Grid.Column="4" Text="{x:Bind SizeText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Grid.Column="5" Text="{x:Bind FilesText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="3" Text="{x:Bind AllocatedText, Mode=OneWay}" Style="{StaticResource NumberCellTextStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="4" Text="{x:Bind SizeText, Mode=OneWay}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="5" Text="{x:Bind FilesText, Mode=OneWay}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <Button
                                             Grid.Column="6"
                                             Width="28"
@@ -542,19 +593,19 @@
                                         <ProgressBar
                                             Grid.Column="1"
                                             Width="140"
-                                            Value="{x:Bind PercentOfParent}"
+                                            Value="{x:Bind PercentOfParent, Mode=OneWay}"
                                             Maximum="100"
                                             VerticalAlignment="Center"
                                             Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
                                         <TextBlock
                                             Grid.Column="2"
                                             Width="64"
-                                            Text="{x:Bind PercentText}"
+                                            Text="{x:Bind PercentText, Mode=OneWay}"
                                             Style="{StaticResource NumberCellTextStyle}"
                                             Visibility="{Binding BarVisibility, Source={StaticResource FolderColumns}}" />
-                                        <TextBlock Grid.Column="3" Text="{x:Bind AllocatedText}" Style="{StaticResource NumberCellTextStyle}" FontWeight="SemiBold" />
-                                        <TextBlock Grid.Column="4" Text="{x:Bind SizeText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Grid.Column="5" Text="{x:Bind FilesText}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="3" Text="{x:Bind AllocatedText, Mode=OneWay}" Style="{StaticResource NumberCellTextStyle}" FontWeight="SemiBold" />
+                                        <TextBlock Grid.Column="4" Text="{x:Bind SizeText, Mode=OneWay}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Grid.Column="5" Text="{x:Bind FilesText, Mode=OneWay}" Style="{StaticResource NumberCellTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                     </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
@@ -569,24 +620,33 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
 
-                        <Grid Margin="0,0,0,4" ColumnSpacing="12">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <controls:SearchBox
-                                x:Name="FileSearchBox"
-                                Width="320"
-                                PlaceholderText="{x:Bind loc:Loc.Get('Search_Files')}"
-                                QueryChanged="FileSearchBox_QueryChanged" />
-                            <TextBlock
-                                Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Text="{x:Bind ViewModel.FileSearchSummary, Mode=OneWay}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                TextTrimming="CharacterEllipsis" />
-                        </Grid>
+                        <StackPanel>
+                            <InfoBar
+                                Margin="0,0,0,8"
+                                IsOpen="True"
+                                IsClosable="False"
+                                Severity="Informational"
+                                Message="{x:Bind loc:Loc.Get('Refresh_ListOutdated')}"
+                                Visibility="{x:Bind ViewModel.AreListsOutdated, Mode=OneWay}" />
+                            <Grid Margin="0,0,0,4" ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <controls:SearchBox
+                                    x:Name="FileSearchBox"
+                                    Width="320"
+                                    PlaceholderText="{x:Bind loc:Loc.Get('Search_Files')}"
+                                    QueryChanged="FileSearchBox_QueryChanged" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    Text="{x:Bind ViewModel.FileSearchSummary, Mode=OneWay}"
+                                    Style="{StaticResource CaptionTextBlockStyle}"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </StackPanel>
 
                         <Grid Grid.Row="1" Padding="12,0,16,4" ColumnSpacing="12">
                             <Grid.ColumnDefinitions>
@@ -633,7 +693,12 @@
                                 SortRequested="FileHeader_SortRequested" />
                         </Grid>
 
-                        <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.VisibleLargestFiles}" SelectionMode="Single">
+                        <ListView
+                            x:Name="FilesList"
+                            Grid.Row="2"
+                            ItemsSource="{x:Bind ViewModel.VisibleLargestFiles}"
+                            ContextRequested="ItemList_ContextRequested"
+                            SelectionMode="Single">
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                     <Setter Property="Padding" Value="12,4,16,4" />
@@ -643,45 +708,6 @@
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="vm:LargestFileViewModel">
                                     <Grid ColumnSpacing="12" Background="Transparent">
-                                        <Grid.ContextFlyout>
-                                            <MenuFlyout>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_ShowInExplorer')}"
-                                                    Command="{x:Bind Actions.ShowInExplorerCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE838;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_CopyPath')}"
-                                                    Command="{x:Bind Actions.CopyPathCommand}"
-                                                    CommandParameter="{x:Bind Item}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE8C8;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutSeparator Visibility="{x:Bind CanRemove}" />
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Cleanup_Recycle')}"
-                                                    Command="{x:Bind Actions.RecycleCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE74D;" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                                <MenuFlyoutItem
-                                                    Text="{x:Bind loc:Loc.Get('Item_DeleteEllipsis')}"
-                                                    Command="{x:Bind Actions.DeleteCommand}"
-                                                    CommandParameter="{x:Bind Item}"
-                                                    Visibility="{x:Bind CanRemove}">
-                                                    <MenuFlyoutItem.Icon>
-                                                        <FontIcon Glyph="&#xE894;" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
-                                                    </MenuFlyoutItem.Icon>
-                                                </MenuFlyoutItem>
-                                            </MenuFlyout>
-                                        </Grid.ContextFlyout>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" MinWidth="160" />
                                             <ColumnDefinition Width="90" />
@@ -796,34 +822,43 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Grid
-                            Padding="16,12"
-                            ColumnSpacing="12"
-                            CornerRadius="8"
-                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                            BorderThickness="1">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="&#xE9F5;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
-                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="{x:Bind ViewModel.Cleanup.Summary, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
-                                <TextBlock
-                                    Text="{x:Bind ViewModel.Cleanup.RecycleBinText, Mode=OneWay}"
-                                    Style="{StaticResource CaptionTextBlockStyle}"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    TextWrapping="Wrap" />
-                            </StackPanel>
-                            <Button Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.Cleanup.EmptyRecycleBinCommand}">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                                    <TextBlock Text="{x:Bind loc:Loc.Get('Cleanup_EmptyRecycleBin')}" />
+                        <StackPanel>
+                            <InfoBar
+                                Margin="0,0,0,12"
+                                IsOpen="True"
+                                IsClosable="False"
+                                Severity="Informational"
+                                Message="{x:Bind loc:Loc.Get('Refresh_ListOutdated')}"
+                                Visibility="{x:Bind ViewModel.AreListsOutdated, Mode=OneWay}" />
+                            <Grid
+                                Padding="16,12"
+                                ColumnSpacing="12"
+                                CornerRadius="8"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                BorderThickness="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Glyph="&#xE9F5;" FontSize="20" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind ViewModel.Cleanup.Summary, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                    <TextBlock
+                                        Text="{x:Bind ViewModel.Cleanup.RecycleBinText, Mode=OneWay}"
+                                        Style="{StaticResource CaptionTextBlockStyle}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                        TextWrapping="Wrap" />
                                 </StackPanel>
-                            </Button>
-                        </Grid>
+                                <Button Grid.Column="2" VerticalAlignment="Center" Command="{x:Bind ViewModel.Cleanup.EmptyRecycleBinCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <FontIcon Glyph="&#xE74D;" FontSize="14" />
+                                        <TextBlock Text="{x:Bind loc:Loc.Get('Cleanup_EmptyRecycleBin')}" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
 
                         <ScrollViewer Grid.Row="1" Padding="0,0,12,0">
                             <ItemsControl ItemsSource="{x:Bind ViewModel.Cleanup.Groups}">

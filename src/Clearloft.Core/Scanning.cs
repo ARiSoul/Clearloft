@@ -3,7 +3,7 @@ namespace Clearloft.Core;
 /// <summary>Reads a folder tree from disk.</summary>
 public interface IDiskScanner
 {
-    /// <exception cref="DirectoryNotFoundException">The root folder does not exist.</exception>
+    /// <exception cref="DirectoryNotFoundException">The root folder does not exist, or it was gone at the end of the scan.</exception>
     /// <exception cref="OperationCanceledException">The scan was cancelled.</exception>
     Task<ScanResult> ScanAsync(
         string rootPath,

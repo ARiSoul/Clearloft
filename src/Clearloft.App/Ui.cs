@@ -16,6 +16,16 @@ public static class Ui
 
     public static Visibility CollapsedIf(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
+    public static Visibility VisibleUnless(bool value, bool hidden) => VisibleIf(value && !hidden);
+
+    /// <summary>Refresh as a plain button: while nothing runs, and its menu would be empty.</summary>
+    public static Visibility RefreshButton(bool hasMenu, bool isScanning, bool isOperationRunning) =>
+        VisibleIf(!hasMenu && !isScanning && !isOperationRunning);
+
+    /// <summary>Refresh as a button with a menu: while nothing runs.</summary>
+    public static Visibility RefreshMenuButton(bool hasMenu, bool isScanning, bool isOperationRunning) =>
+        VisibleIf(hasMenu && !isScanning && !isOperationRunning);
+
     public static Brush RiskBackground(CleanupRisk risk) => Resource(risk switch
     {
         CleanupRisk.Safe => "SystemFillColorSuccessBackgroundBrush",
@@ -47,6 +57,8 @@ public static class Ui
 
         return copy;
     }
+
+    public static Brush CriticalForeground() => Resource("SystemFillColorCriticalBrush");
 
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 }

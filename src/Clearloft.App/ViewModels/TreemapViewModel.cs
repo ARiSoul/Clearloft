@@ -8,8 +8,11 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Clearloft.App.ViewModels;
 
-/// <summary>One step of the path from the scanned folder to the folder the treemap shows.</summary>
-public sealed record TreemapCrumb(DirectoryNode Node, string Name)
+/// <summary>
+/// One step of the path from the scanned folder to the folder the treemap shows. Only a name: the bar can keep an old
+/// step for a long time, and a folder would keep the whole tree of its scan in memory.
+/// </summary>
+public sealed record TreemapCrumb(string Name)
 {
     public override string ToString() => Name;
 }
@@ -23,6 +26,9 @@ public sealed partial class TreemapViewModel : ObservableObject
     {
         HoverText = Loc.Get("Treemap_Empty");
     }
+
+    /// <summary>Raised when the content of the shown folder changed: the map must draw it again now.</summary>
+    public event Action? RedrawRequested;
 
     public ObservableCollection<TreemapCrumb> Path { get; } = [];
 
@@ -49,6 +55,50 @@ public sealed partial class TreemapViewModel : ObservableObject
         }
     }
 
+    /// <summary>Shows the new tree of a refresh: the same folder, or its nearest parent that still exists.</summary>
+    public void ReplaceRoot(DirectoryNode root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        DirectoryNode? shown = Focus;
+        _scanRoot = root;
+        ZoomTo(shown is null ? root : TreePath.Nearest(root, shown));
+    }
+
+    /// <summary>
+    /// Call it when a part of the tree changed in place. Draws the same folder again if the change is in it. When that
+    /// folder left the tree, shows the one with its path, or the nearest parent that still exists.
+    /// </summary>
+    public void Update(TreeChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        if (_scanRoot is null || Focus is not { } shown)
+        {
+            return;
+        }
+
+        DirectoryNode current = TreePath.Nearest(_scanRoot, shown);
+        if (!ReferenceEquals(current, shown))
+        {
+            ZoomTo(current);
+        }
+        else if (!change.IsIn(shown))
+        {
+            return;
+        }
+
+        // Also after a zoom, which alone draws a moment later: until then the map would show the old folders.
+        RedrawRequested?.Invoke();
+    }
+
+    /// <summary>Shows the folder with this path, if it still exists. For a menu, which can stay open across a refresh.</summary>
+    public void ZoomTo(string path)
+    {
+        if (_scanRoot is not null && TreePath.Find(_scanRoot, path) is { } node)
+        {
+            ZoomTo(node);
+        }
+    }
+
     public void ZoomTo(DirectoryNode node)
     {
         if (_scanRoot is null)
@@ -66,10 +116,16 @@ public sealed partial class TreemapViewModel : ObservableObject
             }
         }
 
-        Path.Clear();
-        foreach (DirectoryNode step in steps)
+        // The same path stays as it is: a follow comes here after each change, and the bar must keep its focus.
+        List<TreemapCrumb> path =
+            [.. steps.Select(step => new TreemapCrumb(ReferenceEquals(step, _scanRoot) ? step.GetFullPath() : step.Name))];
+        if (!Path.SequenceEqual(path))
         {
-            Path.Add(new TreemapCrumb(step, ReferenceEquals(step, _scanRoot) ? step.GetFullPath() : step.Name));
+            Path.Clear();
+            foreach (TreemapCrumb step in path)
+            {
+                Path.Add(step);
+            }
         }
 
         Focus = node;
@@ -78,9 +134,21 @@ public sealed partial class TreemapViewModel : ObservableObject
 
     public void NavigateTo(int index)
     {
-        if (index >= 0 && index < Path.Count)
+        if (index < 0 || index >= Path.Count)
         {
-            ZoomTo(Path[index].Node);
+            return;
+        }
+
+        // The last step is the shown folder, and each step before it is one parent up.
+        DirectoryNode? node = Focus;
+        for (int i = Path.Count - 1; i > index; i--)
+        {
+            node = node?.Parent;
+        }
+
+        if (node is not null)
+        {
+            ZoomTo(node);
         }
     }
 

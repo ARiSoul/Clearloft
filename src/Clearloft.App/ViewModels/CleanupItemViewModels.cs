@@ -54,6 +54,15 @@ public sealed partial class CleanupGroupViewModel : ObservableObject
     public string CountText { get; }
 
     public ObservableCollection<CleanupFindingViewModel> Findings { get; } = [];
+
+    /// <summary>Call it when the group leaves the list: a hidden list can keep it, and with it the whole tree of its scan.</summary>
+    public void Release()
+    {
+        foreach (CleanupFindingViewModel finding in Findings)
+        {
+            finding.Release();
+        }
+    }
 }
 
 public sealed partial class CleanupFindingViewModel : ObservableObject
@@ -70,7 +79,8 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
         _selectionChanged = selectionChanged;
         _openFolder = openFolder;
         Path = finding.FullPath;
-        SizeText = ByteSize.Format(finding.AllocatedBytes);
+        AllocatedBytes = finding.AllocatedBytes;
+        SizeText = ByteSize.Format(AllocatedBytes);
         DetailText = finding.File is { } file
             ? Loc.Format("Cleanup_Modified", file.LastWriteTimeUtc.ToLocalTime())
             : string.Empty;
@@ -80,9 +90,15 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
 
     public CleanupGroupViewModel Group { get; }
 
-    public CleanupFinding Finding { get; }
+    /// <summary>What the rule found, or null after <see cref="Release"/>.</summary>
+    public CleanupFinding? Finding { get; private set; }
 
     public string Path { get; }
+
+    /// <summary>
+    /// The size that the row shows. The folder of the finding can get new numbers later, when it is refreshed alone.
+    /// </summary>
+    public long AllocatedBytes { get; }
 
     public string SizeText { get; }
 
@@ -98,6 +114,8 @@ public sealed partial class CleanupFindingViewModel : ObservableObject
     public partial bool? IsSelected { get; set; }
 
     partial void OnIsSelectedChanged(bool? value) => _selectionChanged?.Invoke();
+
+    public void Release() => Finding = null;
 
     [RelayCommand]
     private void Open() => _openFolder(Path);

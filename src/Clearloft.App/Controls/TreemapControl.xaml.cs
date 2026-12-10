@@ -33,7 +33,7 @@ public sealed partial class TreemapControl : UserControl
         nameof(Root),
         typeof(DirectoryNode),
         typeof(TreemapControl),
-        new PropertyMetadata(null, static (d, _) => ((TreemapControl)d).ScheduleRender()));
+        new PropertyMetadata(null, static (d, _) => ((TreemapControl)d).OnRootChanged()));
 
     private const int MaxLabels = 300;
     private const double MinLabelWidth = 44;
@@ -68,6 +68,15 @@ public sealed partial class TreemapControl : UserControl
     private IReadOnlyList<TreemapItem> _items = [];
     private TreemapItem? _hovered;
 
+    /// <summary>True while the tab of the map is on screen. See <see cref="SetShown"/>.</summary>
+    private bool _isShown;
+
+    /// <summary>True when the drawing does not match the folder any more.</summary>
+    private bool _isOutdated = true;
+
+    /// <summary>Where the pointer is over the map, or null.</summary>
+    private Point? _pointer;
+
     public TreemapControl()
     {
         InitializeComponent();
@@ -91,6 +100,45 @@ public sealed partial class TreemapControl : UserControl
     {
         get => (DirectoryNode?)GetValue(RootProperty);
         set => SetValue(RootProperty, value);
+    }
+
+    /// <summary>
+    /// Forgets the drawn items at once. A hidden map draws later, and until then they would keep the old tree in memory.
+    /// </summary>
+    private void OnRootChanged()
+    {
+        _items = [];
+        _hovered = null;
+        ScheduleRender();
+    }
+
+    /// <summary>
+    /// Draws the same folder again after its content changed. It draws now and not after the delay of a resize, so the
+    /// map has no moment without items under the pointer.
+    /// </summary>
+    public void Refresh()
+    {
+        // First, for a map that cannot draw yet: the items can hold folders that left the tree.
+        _items = [];
+        _hovered = null;
+        _renderTimer.Stop();
+        Render();
+    }
+
+    /// <summary>The window says if the map is on screen. A hidden map does not draw; it draws when it shows again.</summary>
+    public void SetShown(bool shown)
+    {
+        if (_isShown == shown)
+        {
+            return;
+        }
+
+        _isShown = shown;
+        if (shown && _isOutdated)
+        {
+            UpdateLayout(); // The window can have another size since the last drawing.
+            Refresh();
+        }
     }
 
     private void ScheduleRender()
@@ -121,6 +169,12 @@ public sealed partial class TreemapControl : UserControl
 
     private void Render()
     {
+        _isOutdated = true;
+        if (!_isShown)
+        {
+            return;
+        }
+
         double width = Surface.ActualWidth;
         double height = Surface.ActualHeight;
         DirectoryNode? root = Root;
@@ -129,10 +183,10 @@ public sealed partial class TreemapControl : UserControl
             return; // Drawn when it becomes visible: SizeChanged schedules it again.
         }
 
+        _isOutdated = false;
         EnsureVisuals();
         _container!.Children.RemoveAll();
         LabelLayer.Children.Clear();
-        _hovered = null;
         _items = root is null ? [] : TreemapBuilder.Build(root, new LayoutRect(0, 0, width, height));
 
         foreach (TreemapItem item in _items)
@@ -149,7 +203,9 @@ public sealed partial class TreemapControl : UserControl
         _container.Children.InsertAtTop(_highlight);
 
         AddLabels();
-        ItemHovered?.Invoke(this, null);
+
+        // The pointer can rest on the map while it changes: show the item that is under it now.
+        Hover(_pointer is { } pointer ? ItemAt(pointer) : null);
     }
 
     private void AddLabels()
@@ -283,20 +339,26 @@ public sealed partial class TreemapControl : UserControl
 
     private void Surface_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        TreemapItem? item = ItemAt(e.GetCurrentPoint(Surface).Position);
+        Point position = e.GetCurrentPoint(Surface).Position;
+        _pointer = position;
+        TreemapItem? item = ItemAt(position);
         if (!ReferenceEquals(item, _hovered))
         {
-            _hovered = item;
-            Highlight(item);
-            ItemHovered?.Invoke(this, item);
+            Hover(item);
         }
     }
 
     private void Surface_PointerExited(object sender, PointerRoutedEventArgs e)
     {
-        _hovered = null;
-        Highlight(null);
-        ItemHovered?.Invoke(this, null);
+        _pointer = null;
+        Hover(null);
+    }
+
+    private void Hover(TreemapItem? item)
+    {
+        _hovered = item;
+        Highlight(item);
+        ItemHovered?.Invoke(this, item);
     }
 
     private void Surface_Tapped(object sender, TappedRoutedEventArgs e)

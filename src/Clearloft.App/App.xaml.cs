@@ -63,9 +63,9 @@ public partial class App : Application
 
         string[] commandLine = Environment.GetCommandLineArgs();
         string? path = StartupScanPath(commandLine);
-        if (path is not null && main.ScanCommand.CanExecute(path))
+        if (path is not null)
         {
-            main.ScanCommand.Execute(path);
+            main.ScanCommand.Execute(new ScanRequest(path));
         }
 
         // The first launch can carry the same arguments as a redirected one. Skip the program path.
@@ -114,6 +114,10 @@ public partial class App : Application
         services.AddSingleton<Win32DiskScanner>();
         services.AddSingleton<MftDiskScanner>();
         services.AddSingleton<IDiskScanner, AutoDiskScanner>();
+
+        // One folder is always read with the folder scanner: the MFT scanner reads a whole drive.
+        services.AddSingleton<Func<string, string, CancellationToken, Task<FolderRead>>>(provider =>
+            (scannedRoot, path, ct) => FolderReader.ReadAsync(provider.GetRequiredService<Win32DiskScanner>(), scannedRoot, path, ct));
         services.AddSingleton<IDriveService, DriveService>();
 
         services.AddSingleton<IRuleCatalogSource, DefaultRuleCatalogSource>();
@@ -130,6 +134,7 @@ public partial class App : Application
         services.AddSingleton<OperationViewModel>();
         services.AddSingleton<ItemActionsViewModel>();
         services.AddSingleton<TreemapViewModel>();
+        services.AddSingleton<FollowViewModel>();
         services.AddSingleton<IAgentLauncher, AgentLauncher>();
         services.AddSingleton<IUpdateService, VelopackUpdateService>();
         services.AddSingleton<UpdateViewModel>();
