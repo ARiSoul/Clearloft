@@ -65,6 +65,7 @@ Prefer no installation? Download `Clearloft-win-Portable.zip`, unzip it anywhere
 - **Apps that start with Windows.** Lists them with their memory and publisher, and turns them off or on again with the same setting as Task Manager.
 - **Search, filters and sorting.** Every list has a search box and sorts by any column (see [Search, filters and sorting](#search-filters-and-sorting)).
 - **English, Spanish and Portuguese.** Follows the Windows display language, or the language you choose in the app.
+- **Light or dark.** Follows the Windows color mode, or the theme you choose under **Theme** at the bottom left. The change applies at once.
 - **Private.** Clearloft sends no telemetry. Its only network access is the check of this repository's GitHub releases, for installed copies: at startup, and every 6 hours from the helper in the notification area.
 - **Modern UI.** Windows 11 look with Mica, light and dark themes.
 
@@ -216,7 +217,7 @@ Use the switch in the **Starts** column to turn an app off or on again. Clearlof
 
 | What | Where |
 |---|---|
-| Settings (language, Memory view layout) | `%LOCALAPPDATA%\Clearloft\settings.json` |
+| Settings (language, theme, Memory view layout) | `%LOCALAPPDATA%\Clearloft\settings.json` |
 | Crash reports | `%LOCALAPPDATA%\Clearloft\logs` |
 | Original memory priorities, while focus mode is on | `%LOCALAPPDATA%\Clearloft\focus.json` |
 | Cleanup rules | `rules.json`, next to `Clearloft.exe` |

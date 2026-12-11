@@ -8,6 +8,9 @@ public sealed record AppSettings
     /// <summary>"en", "es", "pt", or null to follow the Windows display language.</summary>
     public string? Language { get; init; }
 
+    /// <summary>"light", "dark", or null to follow the Windows setting.</summary>
+    public string? Theme { get; init; }
+
     /// <summary>The height of the Memory view's top pane set with its divider, or null for its natural height.</summary>
     public double? MemoryTopPaneHeight { get; init; }
 

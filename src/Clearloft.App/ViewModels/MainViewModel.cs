@@ -110,6 +110,8 @@ public sealed partial class MainViewModel : ObservableObject
         string? language = settings.Load().Language;
         _startupLanguageIndex = Math.Max(0, Languages.ToList().FindIndex(o => o.Code == language));
         SelectedLanguageIndex = _startupLanguageIndex;
+        string? theme = AppThemes.Normalize(settings.Load().Theme);
+        SelectedThemeIndex = Math.Max(0, Themes.ToList().FindIndex(o => o.Code == theme));
     }
 
     /// <summary>Raised when the Folders search box must be emptied (a reveal, a new scan).</summary>
@@ -232,6 +234,11 @@ public sealed partial class MainViewModel : ObservableObject
 
     public IReadOnlyList<LanguageOption> Languages { get; } = AppLanguages.Options();
 
+    public IReadOnlyList<ThemeOption> Themes { get; } = AppThemes.Options();
+
+    /// <summary>The chosen theme: <see cref="AppThemes.Light"/>, <see cref="AppThemes.Dark"/>, or null for Windows'.</summary>
+    public string? Theme => SelectedThemeIndex >= 0 && SelectedThemeIndex < Themes.Count ? Themes[SelectedThemeIndex].Code : null;
+
     [ObservableProperty]
     public partial string Title { get; set; }
 
@@ -259,6 +266,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsRestartNeeded { get; set; }
 
+    /// <summary>The index in <see cref="Themes"/>. A change applies at once, with no restart.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Theme))]
+    public partial int SelectedThemeIndex { get; set; }
+
     partial void OnIsScanningChanged(bool value)
     {
         CanSearchFolders = (!value || IsRefreshing) && _root is not null;
@@ -279,6 +291,14 @@ public sealed partial class MainViewModel : ObservableObject
 
         _settings.Save(_settings.Load() with { Language = Languages[value].Code });
         IsRestartNeeded = value != _startupLanguageIndex;
+    }
+
+    partial void OnSelectedThemeIndexChanged(int value)
+    {
+        if (value >= 0 && value < Themes.Count && _settings.Load().Theme != Themes[value].Code)
+        {
+            _settings.Save(_settings.Load() with { Theme = Themes[value].Code });
+        }
     }
 
     [RelayCommand]

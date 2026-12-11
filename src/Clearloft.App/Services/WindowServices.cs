@@ -51,6 +51,13 @@ public interface IDialogService
 
 public sealed class ContentDialogService(WindowContext window) : IDialogService
 {
+    /// <summary>
+    /// The theme of the window's content. A dialog opens in a popup layer that does not inherit the theme chosen in
+    /// Clearloft, so it is given that theme.
+    /// </summary>
+    public static ElementTheme ThemeOf(XamlRoot? root) =>
+        root?.Content is FrameworkElement content ? content.ActualTheme : ElementTheme.Default;
+
     public async Task<bool> ConfirmAsync(string title, string message, string confirmText, string? acknowledgement = null)
     {
         var content = new StackPanel { Spacing = 16 };
@@ -65,6 +72,7 @@ public sealed class ContentDialogService(WindowContext window) : IDialogService
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = window.XamlRoot,
             Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
+            RequestedTheme = ThemeOf(window.XamlRoot),
         };
 
         if (acknowledgement is not null)

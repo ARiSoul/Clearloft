@@ -66,3 +66,26 @@ public static class AppLanguages
         CultureInfo.CurrentUICulture = culture;
     }
 }
+
+public sealed record ThemeOption(string? Code, string DisplayName);
+
+/// <summary>The color themes: "light", "dark", or null to follow the Windows setting.</summary>
+public static class AppThemes
+{
+    public const string Light = "light";
+    public const string Dark = "dark";
+
+    /// <summary>The options for a theme picker. The first one follows Windows.</summary>
+    public static IReadOnlyList<ThemeOption> Options() =>
+    [
+        new(null, Loc.Get("App_ThemeSystem")),
+        new(Light, Loc.Get("App_ThemeLight")),
+        new(Dark, Loc.Get("App_ThemeDark")),
+    ];
+
+    /// <summary>The saved choice as a known code, or null (follow Windows) for anything else.</summary>
+    public static string? Normalize(string? code) =>
+        string.Equals(code, Light, StringComparison.OrdinalIgnoreCase) ? Light
+        : string.Equals(code, Dark, StringComparison.OrdinalIgnoreCase) ? Dark
+        : null;
+}

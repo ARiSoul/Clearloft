@@ -54,6 +54,15 @@ public sealed partial class MainWindow : Window
         RootGrid.Loaded += (_, _) => windowContext.XamlRoot = RootGrid.XamlRoot;
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
+        ApplyTheme();
+        RootGrid.ActualThemeChanged += (_, _) => UpdateCaptionButtons();
+        ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.Theme))
+            {
+                ApplyTheme();
+            }
+        };
         AppWindow.Resize(new SizeInt32(1280, 820));
 
         // Narrower than this, the number columns of the folder and file lists are cut at the right edge
@@ -465,5 +474,47 @@ public sealed partial class MainWindow : Window
         }
 
         _folderColumns.BarVisibility = Ui.VisibleIf(width >= needed);
+    }
+
+    /// <summary>Applies the chosen theme to the whole window, at once. Null follows the Windows setting.</summary>
+    private void ApplyTheme()
+    {
+        RootGrid.RequestedTheme = ViewModel.Theme switch
+        {
+            AppThemes.Light => ElementTheme.Light,
+            AppThemes.Dark => ElementTheme.Dark,
+            _ => ElementTheme.Default,
+        };
+        UpdateCaptionButtons();
+    }
+
+    /// <summary>
+    /// Windows draws the minimise, maximise and close buttons in its own theme. Give them the colors of the app's
+    /// theme, or they stay light on a dark window (or the other way round).
+    /// </summary>
+    private void UpdateCaptionButtons()
+    {
+        if (!AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
+
+        bool dark = RootGrid.ActualTheme == ElementTheme.Dark;
+        AppWindowTitleBar titleBar = AppWindow.TitleBar;
+        Windows.UI.Color foreground = dark ? Microsoft.UI.Colors.White : Microsoft.UI.Colors.Black;
+        titleBar.ButtonForegroundColor = foreground;
+        titleBar.ButtonHoverForegroundColor = foreground;
+        titleBar.ButtonPressedForegroundColor = foreground;
+        titleBar.ButtonInactiveForegroundColor = dark
+            ? Windows.UI.Color.FromArgb(255, 0x9A, 0x9A, 0x9A)
+            : Windows.UI.Color.FromArgb(255, 0x6E, 0x6E, 0x6E);
+        titleBar.ButtonBackgroundColor = Microsoft.UI.Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        titleBar.ButtonHoverBackgroundColor = dark
+            ? Windows.UI.Color.FromArgb(0x15, 0xFF, 0xFF, 0xFF)
+            : Windows.UI.Color.FromArgb(0x0F, 0x00, 0x00, 0x00);
+        titleBar.ButtonPressedBackgroundColor = dark
+            ? Windows.UI.Color.FromArgb(0x0B, 0xFF, 0xFF, 0xFF)
+            : Windows.UI.Color.FromArgb(0x0A, 0x00, 0x00, 0x00);
     }
 }
