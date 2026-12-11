@@ -4,6 +4,10 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+### Added
+
+- **Theme.** Choose **Light** or **Dark** under **Theme** at the bottom left, or keep **Automatic (system)** to follow Windows. The change applies at once, also to dialogs and the title bar buttons.
+
 ## [0.1.8] - 2026-12-10
 
 ### Added

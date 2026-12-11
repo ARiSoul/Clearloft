@@ -24,6 +24,18 @@
   <data name="App_Language" xml:space="preserve">
     <value>Idioma</value>
   </data>
+  <data name="App_Theme" xml:space="preserve">
+    <value>Tema</value>
+  </data>
+  <data name="App_ThemeSystem" xml:space="preserve">
+    <value>Automático (sistema)</value>
+  </data>
+  <data name="App_ThemeLight" xml:space="preserve">
+    <value>Claro</value>
+  </data>
+  <data name="App_ThemeDark" xml:space="preserve">
+    <value>Escuro</value>
+  </data>
   <data name="App_LanguageSystem" xml:space="preserve">
     <value>Automático (sistema)</value>
   </data>

@@ -112,6 +112,7 @@ public static class MemoryHelp
                 CloseButtonText = Loc.Get("Help_Close"),
                 DefaultButton = ContentDialogButton.Close,
                 Style = (Style)Application.Current.Resources["DefaultContentDialogStyle"],
+                RequestedTheme = Services.ContentDialogService.ThemeOf(root),
             };
 
             if (target is not null)

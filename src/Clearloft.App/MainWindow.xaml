@@ -127,7 +127,7 @@
                         </StackPanel>
                     </Button>
 
-                    <!-- Language -->
+                    <!-- Language and theme -->
                     <StackPanel Grid.Row="3" Spacing="8">
                         <Button
                             HorizontalAlignment="Stretch"
@@ -146,6 +146,17 @@
                             SelectedIndex="{x:Bind ViewModel.SelectedLanguageIndex, Mode=TwoWay}">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="loc:LanguageOption">
+                                    <TextBlock Text="{x:Bind DisplayName}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <ComboBox
+                            HorizontalAlignment="Stretch"
+                            Header="{x:Bind loc:Loc.Get('App_Theme')}"
+                            ItemsSource="{x:Bind ViewModel.Themes}"
+                            SelectedIndex="{x:Bind ViewModel.SelectedThemeIndex, Mode=TwoWay}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="loc:ThemeOption">
                                     <TextBlock Text="{x:Bind DisplayName}" />
                                 </DataTemplate>
                             </ComboBox.ItemTemplate>
