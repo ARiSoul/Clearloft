@@ -4,6 +4,8 @@ All notable changes to Clearloft are listed here. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-11
+
 ### Added
 
 - **Theme.** Choose **Light** or **Dark** under **Theme** at the bottom left, or keep **Automatic (system)** to follow Windows. The change applies at once, also to dialogs and the title bar buttons.
@@ -128,7 +130,8 @@ The first release.
 
 - A last safety check refuses drive roots, Windows and the main user folders before any deletion, whatever the rules say ([#1](https://github.com/ARiSoul/Clearloft/pull/1)).
 
-[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/ARiSoul/Clearloft/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/ARiSoul/Clearloft/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/ARiSoul/Clearloft/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/ARiSoul/Clearloft/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/ARiSoul/Clearloft/compare/v0.1.5...v0.1.6
